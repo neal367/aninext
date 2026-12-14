@@ -30,7 +30,7 @@ export async function MediaEpisodesSection({ id }: { id: number | null }) {
   const upcoming = media.airingSchedule.nodes;
 
   return (
-    <div className="mx-auto w-full max-w-[1100px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
+    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <Link
         href={animeHref(media.id)}
         transitionTypes={["nav-back"]}
@@ -67,11 +67,11 @@ export async function MediaEpisodesSection({ id }: { id: number | null }) {
       {upcoming.length > 0 && (
         <section aria-label="Upcoming episodes" className="mt-12">
           <SectionHeader title="Upcoming" />
-          <div className="divide-y divide-border-soft border-t border-border-soft">
+          <div className="grid grid-cols-1 gap-x-10 border-t border-border-soft sm:grid-cols-2 xl:grid-cols-3">
             {upcoming.map((schedule) => (
               <div
                 key={schedule.episode}
-                className="flex items-baseline justify-between gap-4 py-3"
+                className="flex items-baseline justify-between gap-4 border-b border-border-soft py-3"
               >
                 <p className="font-serif text-[1.05rem] text-foreground">
                   Episode {schedule.episode}
@@ -92,7 +92,7 @@ export async function MediaEpisodesSection({ id }: { id: number | null }) {
         {episodes.length === 0 ? (
           <EmptyState icon={PlayIcon} title="No streams indexed" />
         ) : (
-          <div className="divide-y divide-border-soft border-t border-border-soft">
+          <div className="grid grid-cols-1 gap-x-10 border-t border-border-soft xl:grid-cols-2 [&>*]:border-b [&>*]:border-border-soft">
             {episodes.map((episode, index) => (
               <a
                 key={`${episode.url}-${index}`}
@@ -139,7 +139,7 @@ export async function MediaEpisodesSection({ id }: { id: number | null }) {
 
 export function MediaEpisodesSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-[1100px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
+    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <div className="space-y-4">
         <div className="shimmer h-4 w-24 rounded-[2px]" />
         <div className="shimmer h-12 w-2/3 rounded-[2px]" />

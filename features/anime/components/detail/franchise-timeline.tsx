@@ -59,7 +59,7 @@ export function FranchisePage({
   const kind = mediaType === "MANGA" ? "manga" : "anime";
 
   return (
-    <div className="mx-auto w-full max-w-[1000px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
+    <div className="mx-auto w-full max-w-[1400px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <Link
         href={mediaHref(media)}
         transitionTypes={["nav-back"]}
@@ -204,7 +204,7 @@ function FranchiseTimeline({
 
 export function FranchiseSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-[1000px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
+    <div className="mx-auto w-full max-w-[1400px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <div className="shimmer h-3 w-28 rounded-[2px]" />
       <div className="mt-6 border-b border-border-soft pb-6">
         <div className="shimmer h-3 w-16 rounded-[2px]" />
