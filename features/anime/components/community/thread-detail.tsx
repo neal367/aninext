@@ -12,7 +12,7 @@ import { formatReviewDate, prepareThreadMarkdown } from "@/features/anime/lib/re
 import { safeRead } from "@/features/anime/lib/safe-read";
 import { mediaHref, threadHref, threadsHref, userHref } from "@/lib/routes";
 
-import { ReviewBody } from "./review-body";
+import { ReviewBody } from "./review-body-lazy";
 
 import type { ThreadCommentItem } from "@/features/anime/types/anime";
 

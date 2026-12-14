@@ -21,7 +21,7 @@ import { safeRead } from "@/features/anime/lib/safe-read";
 import { mediaHref, userHref } from "@/lib/routes";
 
 import { MediaScore } from "../shared/media-score";
-import { ReviewBody } from "./review-body";
+import { ReviewBody } from "./review-body-lazy";
 
 import type { Review } from "@/features/anime/types/anime";
 
