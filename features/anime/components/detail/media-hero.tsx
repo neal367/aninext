@@ -1,4 +1,10 @@
-import { ExternalLinkIcon, PlayIcon } from "lucide-react";
+import {
+  CalendarIcon,
+  ClapperboardIcon,
+  ExternalLinkIcon,
+  ListOrderedIcon,
+  PlayIcon,
+} from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { ViewTransition } from "react";
@@ -17,7 +23,15 @@ import {
   getStreamingLinks,
   stripHtml,
 } from "@/features/anime/lib/media-helpers";
-import { staffHref, studioHref } from "@/lib/routes";
+import {
+  calendarHref,
+  episodesHref,
+  franchiseHref,
+  mediaCastHref,
+  mediaReviewsHref,
+  staffHref,
+  studioHref,
+} from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 import { MediaScore } from "../shared/media-score";
@@ -242,6 +256,49 @@ export function MediaHero({
                     </a>
                   );
                 })}
+                <Link
+                  href={episodesHref(media.id)}
+                  className="inline-flex min-h-9 items-center gap-1.5 font-mono text-[0.8125rem] uppercase tracking-[0.14em] text-white/75 transition-colors hover:text-white focus-ring"
+                >
+                  <ClapperboardIcon className="size-3.5" /> Episodes
+                </Link>
+                {media.nextAiringEpisode && (
+                  <a
+                    href={calendarHref(media.id)}
+                    className="inline-flex min-h-9 items-center gap-1.5 font-mono text-[0.8125rem] uppercase tracking-[0.14em] text-white/75 transition-colors hover:text-white focus-ring"
+                  >
+                    <CalendarIcon className="size-3.5" /> Calendar
+                  </a>
+                )}
+                <Link
+                  href={franchiseHref(media.id, "ANIME")}
+                  className="inline-flex min-h-9 items-center gap-1.5 font-mono text-[0.8125rem] uppercase tracking-[0.14em] text-white/75 transition-colors hover:text-white focus-ring"
+                >
+                  <ListOrderedIcon className="size-3.5" /> Watch order
+                </Link>
+              </div>
+            )}
+
+            {isManga && (
+              <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2">
+                <Link
+                  href={franchiseHref(media.id, "MANGA")}
+                  className="inline-flex min-h-9 items-center gap-1.5 font-mono text-[0.8125rem] uppercase tracking-[0.14em] text-white/75 transition-colors hover:text-white focus-ring"
+                >
+                  <ListOrderedIcon className="size-3.5" /> Read order
+                </Link>
+                <Link
+                  href={mediaCastHref(media)}
+                  className="inline-flex min-h-9 items-center gap-1.5 font-mono text-[0.8125rem] uppercase tracking-[0.14em] text-white/75 transition-colors hover:text-white focus-ring"
+                >
+                  <ClapperboardIcon className="size-3.5" /> Full cast
+                </Link>
+                <Link
+                  href={mediaReviewsHref(media)}
+                  className="inline-flex min-h-9 items-center gap-1.5 font-mono text-[0.8125rem] uppercase tracking-[0.14em] text-white/75 transition-colors hover:text-white focus-ring"
+                >
+                  All reviews
+                </Link>
               </div>
             )}
           </div>

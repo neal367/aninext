@@ -25,6 +25,7 @@ import { AnimeReviews, AnimeReviewsSkeleton } from "./anime-reviews";
 import { AnimeStaff, AnimeStaffSkeleton } from "./anime-staff";
 import { AnimeStats, AnimeStatsSkeleton } from "./anime-stats";
 import { AnimeTags, AnimeTagsSkeleton } from "./anime-tags";
+import { DetailAnchorNav } from "./detail-anchor-nav";
 import { MangaAbout } from "./manga-about";
 import { MediaLinks } from "./media-links";
 
@@ -55,19 +56,33 @@ function MangaDetail({ batch }: { batch: MangaPageBatch }) {
   const hasLinks = (media.externalLinks ?? []).length > 0;
   const authors = getPrimaryAuthors(staff);
 
+  const anchorItems = [
+    { id: "about", label: "About" },
+    { id: "characters", label: "Characters" },
+    { id: "reviews", label: "Reviews" },
+    { id: "more-like-this", label: "More like this" },
+    ...(hasStats ? [{ id: "stats", label: "Stats" }] : []),
+    { id: "related", label: "Related" },
+    { id: "staff", label: "Staff" },
+    ...(hasTags ? [{ id: "tags", label: "Tags" }] : []),
+    { id: "genres", label: "Genres" },
+    ...(hasLinks ? [{ id: "links", label: "Links" }] : []),
+  ];
+
   return (
     <div className="mx-auto w-full max-w-[1760px] px-4 sm:px-7 lg:px-10">
       <JsonLd data={mangaJsonLd(media, authors)} />
+      <DetailAnchorNav items={anchorItems} />
 
-      <section className="rule py-10 sm:py-12" aria-label="About">
-        <SectionHeader title="About" />
+      <section aria-labelledby="about" className="rule scroll-mt-36 py-10 sm:py-12">
+        <SectionHeader id="about" title="About" />
         <MangaAbout media={media} authors={authors} />
       </section>
 
       <div className="grid grid-cols-1 gap-14 pb-16 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-16">
         <div className="min-w-0 space-y-14">
-          <section aria-label="Characters">
-            <SectionHeader title="Characters" />
+          <section aria-labelledby="characters" className="scroll-mt-36">
+            <SectionHeader id="characters" title="Characters" />
             <ErrorBoundary title="Characters failed to load">
               <Suspense fallback={<AnimeCharactersSkeleton />}>
                 <AnimeCharacters edges={characters} castHref={mediaCastHref(media)} />
@@ -75,8 +90,9 @@ function MangaDetail({ batch }: { batch: MangaPageBatch }) {
             </ErrorBoundary>
           </section>
 
-          <section aria-label="Reviews" className="rule pt-12">
+          <section aria-labelledby="reviews" className="rule scroll-mt-36 pt-12">
             <SectionHeader
+              id="reviews"
               title="Reviews"
               action={
                 <Link
@@ -94,8 +110,9 @@ function MangaDetail({ batch }: { batch: MangaPageBatch }) {
             </ErrorBoundary>
           </section>
 
-          <section aria-label="More like this" className="rule pt-12">
+          <section aria-labelledby="more-like-this" className="rule scroll-mt-36 pt-12">
             <SectionHeader
+              id="more-like-this"
               title="More like this"
               action={
                 <Link
@@ -116,14 +133,15 @@ function MangaDetail({ batch }: { batch: MangaPageBatch }) {
 
         <aside className="min-w-0 space-y-12 lg:border-l lg:border-border-soft lg:pl-8">
           {hasStats && (
-            <section aria-label="Stats">
-              <SectionHeader title="Stats" />
+            <section aria-labelledby="stats" className="scroll-mt-36">
+              <SectionHeader id="stats" title="Stats" />
               <AnimeStats media={media} kind="manga" />
             </section>
           )}
 
-          <section aria-label="Related manga">
+          <section aria-labelledby="related" className="scroll-mt-36">
             <SectionHeader
+              id="related"
               title="Related"
               action={
                 <Link
@@ -141,8 +159,8 @@ function MangaDetail({ batch }: { batch: MangaPageBatch }) {
             </ErrorBoundary>
           </section>
 
-          <section aria-label="Staff">
-            <SectionHeader title="Staff" />
+          <section aria-labelledby="staff" className="scroll-mt-36">
+            <SectionHeader id="staff" title="Staff" />
             <ErrorBoundary title="Staff failed to load">
               <Suspense fallback={<AnimeStaffSkeleton />}>
                 <AnimeStaff edges={staff} />
@@ -151,20 +169,20 @@ function MangaDetail({ batch }: { batch: MangaPageBatch }) {
           </section>
 
           {hasTags && (
-            <section aria-label="Tags">
-              <SectionHeader title="Tags" />
+            <section aria-labelledby="tags" className="scroll-mt-36">
+              <SectionHeader id="tags" title="Tags" />
               <AnimeTags tags={media.tags ?? []} mediaType="MANGA" />
             </section>
           )}
 
-          <section aria-label="Genres">
-            <SectionHeader title="Genres" />
+          <section aria-labelledby="genres" className="scroll-mt-36">
+            <SectionHeader id="genres" title="Genres" />
             <GenreList genres={media.genres} />
           </section>
 
           {hasLinks && (
-            <section aria-label="Links">
-              <SectionHeader title="Links" />
+            <section aria-labelledby="links" className="scroll-mt-36">
+              <SectionHeader id="links" title="Links" />
               <MediaLinks links={media.externalLinks} />
             </section>
           )}

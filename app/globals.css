@@ -440,6 +440,12 @@
 /* View transitions (React <ViewTransition>)                          */
 /* ------------------------------------------------------------------ */
 
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
 ::view-transition {
   pointer-events: none;
 }
