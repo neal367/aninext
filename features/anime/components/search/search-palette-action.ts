@@ -1,10 +1,9 @@
 "use server";
 
 import { type } from "arktype";
-import { checkBotId } from "botid/server";
-import { headers } from "next/headers";
 
 import { getPaletteSearch } from "@/features/anime/anime-queries";
+import { allowReadAction } from "@/features/anime/lib/allow-read-action";
 import { formatCount } from "@/features/anime/lib/entity-format";
 import { MAX_SEARCH_CHARS } from "@/features/anime/lib/filter-limits";
 import { getMediaCover, getMediaMetaLine, getMediaTitle } from "@/features/anime/lib/media-helpers";
@@ -14,20 +13,6 @@ import { characterHref, mediaHref, staffHref, studioHref, userHref } from "@/lib
 
 import type { PaletteItem, PaletteSearchResult } from "./search-palette-types";
 
-// Same fail-open BotID guard as the other Server Actions: only a positive bot
-// verdict refuses; missing challenge infra in dev must not block readers.
-async function assertNotBot(): Promise<void> {
-  const requestHeaders = await headers();
-  if (!requestHeaders.has("next-action")) return;
-  let isBot = false;
-  try {
-    isBot = (await checkBotId()).isBot;
-  } catch {
-    return;
-  }
-  if (isBot) throw new Error("Too many requests");
-}
-
 /** Type-ahead results for the command palette, grouped by entity kind. */
 export async function searchPalette(queryRaw: unknown): Promise<PaletteSearchResult> {
   const parsed = paletteQueryInput(queryRaw);
@@ -35,8 +20,8 @@ export async function searchPalette(queryRaw: unknown): Promise<PaletteSearchRes
 
   const query = parsed.trim().slice(0, MAX_SEARCH_CHARS);
   if (query.length < 2) return { ok: true, items: [] };
+  if (!(await allowReadAction())) return { ok: false };
 
-  await assertNotBot();
   const result = await safeRead(() => getPaletteSearch(query));
   if ("error" in result) return { ok: false };
 

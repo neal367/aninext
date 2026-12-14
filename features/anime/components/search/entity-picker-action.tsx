@@ -1,7 +1,5 @@
 "use server";
 
-import { checkBotId } from "botid/server";
-import { headers } from "next/headers";
 import Link from "next/link";
 
 import { MediaImage } from "@/components/ui/media-image";
@@ -10,26 +8,13 @@ import {
   getCharacterProfile,
   getStudioProfile,
 } from "@/features/anime/anime-queries";
+import { allowReadAction } from "@/features/anime/lib/allow-read-action";
 import { formatCount } from "@/features/anime/lib/entity-format";
 import { MAX_SEARCH_CHARS } from "@/features/anime/lib/filter-limits";
 import { safeRead } from "@/features/anime/lib/safe-read";
 
 import type { Route } from "next";
 import type { ReactNode } from "react";
-
-// Same fail-open BotID guard as browse-page-action: only a positive bot
-// verdict refuses; missing challenge infra in dev must not block readers.
-async function assertNotBot(): Promise<void> {
-  const requestHeaders = await headers();
-  if (!requestHeaders.has("next-action")) return;
-  let isBot = false;
-  try {
-    isBot = (await checkBotId()).isBot;
-  } catch {
-    return;
-  }
-  if (isBot) throw new Error("Too many requests");
-}
 
 function safeQuery(value: unknown): string {
   return typeof value === "string" ? value.trim().slice(0, MAX_SEARCH_CHARS) : "";
@@ -50,7 +35,7 @@ export async function renderStudioOptions(
   queryRaw: unknown,
   pathnameRaw: unknown,
 ): Promise<ReactNode> {
-  await assertNotBot();
+  if (!(await allowReadAction())) return null;
   const query = safeQuery(queryRaw);
   const pathname = safePathname(pathnameRaw);
   if (!query) return null;
@@ -95,7 +80,7 @@ export async function renderCharacterOptions(
   queryRaw: unknown,
   pathnameRaw: unknown,
 ): Promise<ReactNode> {
-  await assertNotBot();
+  if (!(await allowReadAction())) return null;
   const query = safeQuery(queryRaw);
   const pathname = safePathname(pathnameRaw);
   if (!query) return null;
@@ -148,7 +133,7 @@ export async function renderCharacterOptions(
 
 /** Display name for an already-selected studio id (chip label). */
 export async function resolveStudioName(idRaw: unknown): Promise<string | null> {
-  await assertNotBot();
+  if (!(await allowReadAction())) return null;
   const id = safeId(idRaw);
   if (id === null) return null;
   const result = await safeRead(() => getStudioProfile(id));
@@ -157,7 +142,7 @@ export async function resolveStudioName(idRaw: unknown): Promise<string | null> 
 
 /** Display name for an already-selected character id (chip label). */
 export async function resolveCharacterName(idRaw: unknown): Promise<string | null> {
-  await assertNotBot();
+  if (!(await allowReadAction())) return null;
   const id = safeId(idRaw);
   if (id === null) return null;
   const result = await safeRead(() => getCharacterProfile(id));

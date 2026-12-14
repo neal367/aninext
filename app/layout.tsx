@@ -27,8 +27,10 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image" },
 };
 
-// Server Action posts land on the collection route the action runs from.
-const BOT_PROTECTED_ROUTES = [{ path: "/anime/*", method: "POST" }];
+// Server Action posts land on the page route that invoked them, and the
+// command palette is available on every route. Any path omitted here makes
+// checkBotId classify real users as bots, so protect every POST.
+const BOT_PROTECTED_ROUTES = [{ path: "/*", method: "POST" }];
 
 // BotID's client script is served by Vercel's BotID routing. Anywhere else the
 // challenge request 404s, and the SDK's patched fetch then waits on a challenge
@@ -65,8 +67,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <link rel="preconnect" href="https://i.ytimg.com" crossOrigin="" />
         <link rel="preconnect" href="https://www.google.com" crossOrigin="" />
         {/* Turbopack ignores the instrumentation-client file convention, so the
-            BotID challenge is mounted here instead. Only the infinite-scroll
-            Server Action is protected; page views stay CDN-cached. */}
+            BotID challenge is mounted here instead. Reads are protected;
+            page views stay CDN-cached. */}
         {BOTID_ENABLED && <BotIdClient protect={BOT_PROTECTED_ROUTES} />}
       </head>
       <body className="font-sans antialiased">

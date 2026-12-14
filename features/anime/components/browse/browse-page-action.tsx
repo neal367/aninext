@@ -1,12 +1,12 @@
 "use server";
 
-import { checkBotId } from "botid/server";
 import { io } from "next/cache";
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 
 import { getBrowseCollection } from "@/features/anime/anime-queries";
 import { MediaGrid } from "@/features/anime/components/shared/media-grid";
 import { parseAiringOffset } from "@/features/anime/lib/airing";
+import { allowReadAction } from "@/features/anime/lib/allow-read-action";
 import { resolveBrowseRequest } from "@/features/anime/lib/browse-request";
 import { normalizeFilters } from "@/features/anime/lib/filter-core";
 import { collectionJsonLd } from "@/features/anime/lib/json-ld";
@@ -33,28 +33,6 @@ async function getRequestSeason() {
   return getCurrentSeason(parseAiringOffset(cookieOffset));
 }
 
-// Protect the only non-GET endpoint the site has. BotID is fail-open on
-// purpose: a missing verdict (local dev, non-Vercel hosting, cached client
-// bundle without the challenge) must never stop a real reader from loading the
-// next page, so only a positive "this is a bot" classification refuses.
-async function assertNotBot(): Promise<void> {
-  // The same function also runs during the initial server render of the
-  // collection page, where there is no BotID challenge on the request. Only a
-  // Server Action POST carries the next-action header, so check that request.
-  const requestHeaders = await headers();
-  if (!requestHeaders.has("next-action")) return;
-
-  let isBot = false;
-  try {
-    isBot = (await checkBotId()).isBot;
-  } catch {
-    // No verdict available (local development, non-Vercel host, missing OIDC
-    // token): fail open so a reader can still load the next page.
-    return;
-  }
-  if (isBot) throw new Error("Too many requests");
-}
-
 export async function renderBrowsePage(
   collection: BrowseCollection,
   filters: AnimeFilters,
@@ -71,7 +49,9 @@ export async function renderBrowsePage(
   const safeMediaType = request.mediaType;
   const safeFilters = normalizeFilters(filters);
 
-  await assertNotBot();
+  if (!(await allowReadAction())) {
+    return { hasMore: false, hasItems: false, node: <MediaGrid items={[]} /> };
+  }
   await io();
   const isTop100 = safeCollection === "top100";
 
