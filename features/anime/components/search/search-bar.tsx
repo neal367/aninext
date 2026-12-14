@@ -45,7 +45,7 @@ export function SearchBar({ mediaType = "ANIME" }: { mediaType?: MediaType }) {
     },
     [router],
   );
-  const debouncedUpdate = useDebouncedCallback(updateSearch, 300);
+  const debouncedUpdate = useDebouncedCallback(updateSearch, 450);
 
   useEffect(() => {
     forgetSearch();

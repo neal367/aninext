@@ -53,6 +53,7 @@ export {
   popularCharactersResponseSchema,
   popularStaffResponseSchema,
   popularStudiosResponseSchema,
+  sitemapBucketsResponseSchema,
   sitemapIdsResponseSchema,
   tagCollectionResponseSchema,
 } from "./schemas/search";

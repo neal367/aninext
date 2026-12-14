@@ -122,7 +122,7 @@ const PALETTE_SEARCH_QUERY = `  query PaletteSearch($search: String) {
 export async function getGlobalSearch(query: string): Promise<GlobalSearchResults> {
   "use cache: remote";
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.search);
-  cacheLife("home");
+  cacheLife("static");
 
   const search = query.trim().slice(0, MAX_SEARCH_CHARS);
   if (!search) {
@@ -146,14 +146,16 @@ export async function getGlobalSearch(query: string): Promise<GlobalSearchResult
 export async function getPaletteSearch(query: string): Promise<GlobalSearchResults> {
   "use cache: remote";
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.search);
-  cacheLife("home");
+  cacheLife("static");
 
   const search = query.trim().slice(0, MAX_SEARCH_CHARS);
   if (search.length < 2) {
     return { anime: [], manga: [], characters: [], staff: [], studios: [], users: [] };
   }
 
-  const data = await anilistFetch<unknown>(PALETTE_SEARCH_QUERY, { search });
+  // Palette lookups are speculative: one retry and low queue priority keep a
+  // typing burst from delaying the page read the reader actually opened.
+  const data = await anilistFetch<unknown>(PALETTE_SEARCH_QUERY, { search }, 1, "low");
   const parsed = parseAniList(globalSearchResponseSchema, data);
 
   return {
@@ -252,7 +254,7 @@ export async function getAdvancedSearch(params: SearchParamsState): Promise<Adva
     .map((value) => (value === undefined ? "" : encodeURIComponent(String(value))))
     .join(":");
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.search, ANIME_CACHE.searchQuery(hash));
-  cacheLife("home");
+  cacheLife("static");
 
   if (params.type === "anime" || params.type === "manga") {
     const isManga = params.type === "manga";

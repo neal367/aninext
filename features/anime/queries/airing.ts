@@ -6,6 +6,7 @@ import {
   addDays,
   calendarDayFromEpoch,
   calendarDayFromEpochLocal,
+  calendarDayToUtc,
   normalizeOffset,
 } from "@/lib/date";
 
@@ -170,14 +171,19 @@ export async function getAiringWeek(
   const anchor = day >= today && day <= addDays(today, 6) ? today : day;
   const days = Array.from({ length: 7 }, (_, i) => addDays(anchor, i));
 
-  const bounds = getAiringDayBounds(anchor, safeOffset);
-  if (!bounds) {
+  // Fetch one canonical UTC window rather than a local-midnight window. A
+  // local-day window shifts by the visitor offset, which made every timezone
+  // create its own copy of the same week (and its own origin request). A
+  // UTC day with one day of padding covers the full local week for every
+  // offset (±14h), so all visitors share the cached week.
+  const windowStartDate = calendarDayToUtc(addDays(anchor, -1));
+  if (!windowStartDate) {
     return { days: days.map((d) => ({ day: d, count: 0 })), schedules: {} };
   }
-
+  const windowStart = Math.floor(windowStartDate.getTime() / 1000);
   const { items: weekItems, truncated } = await getAiringWeekItems(
-    bounds.start,
-    bounds.start + 86400 * 7,
+    windowStart,
+    windowStart + 86400 * 9,
   );
 
   const counts = new Array<number>(7).fill(0);

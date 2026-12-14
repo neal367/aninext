@@ -2,7 +2,7 @@ import { connection } from "next/server";
 
 import { getAiringWeekItems } from "@/features/anime/anime-queries";
 import { airingCalendar } from "@/features/anime/lib/ics";
-import { epochSecondsForDayStart, formatUtcDay } from "@/lib/date";
+import { calendarDayToUtc, epochSecondsForDayStart, formatUtcDay } from "@/lib/date";
 
 /**
  * Seven days of airing events as an iCalendar feed.
@@ -17,8 +17,15 @@ export async function GET() {
   const today = formatUtcDay(new Date(now * 1000));
   const start = epochSecondsForDayStart(today) ?? now;
   const end = start + 7 * 86_400;
-  const { items } = await getAiringWeekItems(start, end);
-  const body = airingCalendar(items, now);
+  // Share the airing page's padded 9-day UTC window, then trim to this feed's
+  // seven-day range; a separate 7-day window was a second origin cache entry.
+  const paddedStartDate = calendarDayToUtc(today);
+  const paddedStart = paddedStartDate
+    ? Math.floor(paddedStartDate.getTime() / 1000) - 86_400
+    : start - 86_400;
+  const { items } = await getAiringWeekItems(paddedStart, paddedStart + 9 * 86_400);
+  const feedItems = items.filter((item) => item.airingAt >= start && item.airingAt < end);
+  const body = airingCalendar(feedItems, now);
 
   return new Response(body, {
     headers: {

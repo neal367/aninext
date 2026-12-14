@@ -33,7 +33,7 @@ export function SearchForm({ params }: { params: SearchParamsState }) {
       router.replace(searchHref({ ...base, query, page: 1 }), { scroll: false });
     });
   };
-  const debounced = useDebouncedCallback(commit, 350);
+  const debounced = useDebouncedCallback(commit, 500);
 
   useEffect(() => {
     if (!focusedRef.current && !pendingRef.current) setValue(params.query);

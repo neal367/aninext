@@ -7,20 +7,31 @@ const USER_AGENT = "AniNext/0.1 (+https://ani-next.vercel.app)";
 // Per-attempt network cap. Short enough that a stalled socket can be retried
 // inside the total budget instead of consuming it whole (a 15s cap left ~5s —
 // not enough for a second full attempt, so one stall failed the render).
-const REQUEST_TIMEOUT_MS = 8_000;
+const REQUEST_TIMEOUT_MS = 7_000;
 // Budget for work actually spent on AniList: network attempts plus their
 // backoffs. Time queued behind the concurrency cap or held by a 429 gate is
 // excluded, so a cold render no longer reports a timeout for a request that
-// never got a chance to run.
-const TOTAL_BUDGET_MS = 20_000;
+// never got a chance to run. Two 7s attempts fit here; a third would not.
+const TOTAL_BUDGET_MS = 15_000;
 // Hard cap on waiting for a concurrency slot, so a saturated queue fails loudly
-// instead of hanging the render.
-const MAX_QUEUE_WAIT_MS = 10_000;
+// instead of hanging the render. Kept below the attempt budget so queued readers
+// receive a circuit/stale answer before their function timeout.
+const MAX_QUEUE_WAIT_MS = 8_000;
+
+// Last successful payload per query/variables. This is a process-local safety
+// net, not a freshness contract: it is read only when a later origin attempt
+// fails transiently, and only for six hours. Next's remote cache remains the
+// primary cache; this keeps a warm instance serving the last known schedule
+// instead of turning an AniList timeout into an error page.
+const STALE_RESPONSE_MAX_AGE_MS = 6 * 60 * 60 * 1000;
+const STALE_RESPONSE_LIMIT = 40;
 // A 429 gate longer than this is surfaced as rate_limited instead of being
 // slept through.
 const MAX_RATE_LIMIT_WAIT_MS = 10_000;
 
 const MAX_CONCURRENT = 3;
+
+type RequestPriority = "high" | "low";
 
 // Degraded upstream: 30 req/min. Live header check on 2026-12-14 still reported
 // `X-RateLimit-Limit: 30`, so keep the conservative budget. Pace request starts
@@ -43,7 +54,7 @@ const MAX_WORTH_RETRYING_MS = 8_000;
 
 interface AniListRuntimeState {
   activeRequestCount: number;
-  requestQueue: (() => void)[];
+  requestQueue: { wake: () => void; priority: RequestPriority }[];
   lastRequestStartMs: number;
   rateLimitedUntilMs: number;
   requestLog: number[];
@@ -54,6 +65,7 @@ interface AniListRuntimeState {
   isHalfOpen: boolean;
   currentOpenDurationMs: number;
   inFlightMap: Map<string, Promise<unknown>>;
+  staleResponses: Map<string, { data: unknown; storedAt: number }>;
   originStats: { requests: number; retries429: number; dedupHits: number; circuitOpens: number };
 }
 
@@ -77,6 +89,7 @@ const state = (globalForAniList.__aniNextAniListState ??= {
   isHalfOpen: false,
   currentOpenDurationMs: OPEN_DURATION_MS,
   inFlightMap: new Map<string, Promise<unknown>>(),
+  staleResponses: new Map(),
   originStats: { requests: 0, retries429: 0, dedupHits: 0, circuitOpens: 0 },
 });
 
@@ -221,6 +234,36 @@ function onUltimateFailure() {
   }
 }
 
+function rememberSuccessfulResponse(key: string, data: unknown) {
+  // Re-insert so the map order stays least-recently-SUCCEEDED first.
+  state.staleResponses.delete(key);
+  state.staleResponses.set(key, { data, storedAt: Date.now() });
+  while (state.staleResponses.size > STALE_RESPONSE_LIMIT) {
+    const oldest = state.staleResponses.keys().next().value;
+    if (oldest === undefined) break;
+    state.staleResponses.delete(oldest);
+  }
+}
+
+function canServeStale(error: unknown): boolean {
+  if (!(error instanceof AniListError)) return true;
+  // A wrong query or a missing id will fail identically every time; stale data
+  // cannot make it correct.
+  if (error.kind === "graphql") return false;
+  if (error.kind === "network" && error.status === 404) return false;
+  return true;
+}
+
+function staleResponse(key: string): unknown | undefined {
+  const entry = state.staleResponses.get(key);
+  if (!entry) return undefined;
+  if (Date.now() - entry.storedAt > STALE_RESPONSE_MAX_AGE_MS) {
+    state.staleResponses.delete(key);
+    return undefined;
+  }
+  return entry.data;
+}
+
 function checkCircuitBreaker() {
   const now = Date.now();
   if (state.circuitOpenUntil > now) {
@@ -233,20 +276,23 @@ function checkCircuitBreaker() {
   }
 }
 
-async function track<T>(run: () => Promise<T>): Promise<T> {
+async function track<T>(run: () => Promise<T>, priority: RequestPriority = "high"): Promise<T> {
   let acquired = false;
-  if (state.activeRequestCount >= MAX_CONCURRENT) {
+  if (state.activeRequestCount >= MAX_CONCURRENT || state.requestQueue.length > 0) {
     await new Promise<void>((resolve, reject) => {
-      const wake = () => {
-        clearTimeout(timer);
-        resolve();
+      const entry = {
+        priority,
+        wake: () => {
+          clearTimeout(timer);
+          resolve();
+        },
       };
       const timer = setTimeout(() => {
-        const index = state.requestQueue.indexOf(wake);
+        const index = state.requestQueue.indexOf(entry);
         if (index !== -1) state.requestQueue.splice(index, 1);
         reject(new AniListError("AniList request queue is full", "network"));
       }, MAX_QUEUE_WAIT_MS);
-      state.requestQueue.push(wake);
+      state.requestQueue.push(entry);
     });
     // A wake() hands its slot over; a timeout never did.
     acquired = true;
@@ -262,8 +308,11 @@ async function track<T>(run: () => Promise<T>): Promise<T> {
     // timeout dropped state.activeRequestCount below the real in-flight count, so the
     // next request skipped the queue while MAX_CONCURRENT were still running.
     if (acquired) {
-      const next = state.requestQueue.shift();
-      if (next) next();
+      // Page data outranks palette type-ahead. A queued high-priority read can
+      // overtake queued low-priority work instead of inheriting its wait.
+      const highIndex = state.requestQueue.findIndex((entry) => entry.priority === "high");
+      const next = state.requestQueue.splice(highIndex >= 0 ? highIndex : 0, 1)[0];
+      if (next) next.wake();
       else state.activeRequestCount -= 1;
     }
   }
@@ -273,6 +322,7 @@ export async function anilistFetch<T>(
   query: string,
   variables: Record<string, unknown>,
   retries = 2,
+  priority: RequestPriority = "high",
 ): Promise<T> {
   const key = `${query}:${JSON.stringify(variables)}`;
 
@@ -287,7 +337,15 @@ export async function anilistFetch<T>(
     return existing as Promise<T>;
   }
 
-  checkCircuitBreaker();
+  try {
+    checkCircuitBreaker();
+  } catch (error) {
+    if (canServeStale(error)) {
+      const stale = staleResponse(key);
+      if (stale !== undefined) return stale as T;
+    }
+    throw error;
+  }
 
   const promise = (async (): Promise<T> => {
     // Only the network attempts and their backoffs count against the budget —
@@ -317,7 +375,7 @@ export async function anilistFetch<T>(
           }).finally(() => {
             spentMs += Date.now() - dispatchedAt;
           });
-        });
+        }, priority);
       } catch (error) {
         fetchError = error;
       }
@@ -420,6 +478,7 @@ export async function anilistFetch<T>(
 
       if (json.data != null) {
         onSuccess();
+        rememberSuccessfulResponse(key, json.data);
         return json.data;
       }
 
@@ -439,7 +498,12 @@ export async function anilistFetch<T>(
 
     // The wall-clock race is gone: it fired while requests were still queued.
     // Each attempt is bounded by what is left of the network budget instead.
-    return attempt(retries);
+    return attempt(retries).catch((error: unknown) => {
+      if (!canServeStale(error)) throw error;
+      const stale = staleResponse(key);
+      if (stale === undefined) throw error;
+      return stale as T;
+    });
   })().finally(() => {
     state.inFlightMap.delete(key);
   });

@@ -54,6 +54,28 @@ export const sitemapIdsResponseSchema = type({
   }),
 });
 
+const sitemapIdBucket = type({
+  media: type({ id: "number.integer" })
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value) => compact(value).map((media) => media.id)),
+});
+
+/** One batched sitemap fetch: ten query aliases instead of ten round trips. */
+export const sitemapBucketsResponseSchema = type({
+  animeTop100a: sitemapIdBucket,
+  animeTop100b: sitemapIdBucket,
+  animeAllTimePopular: sitemapIdBucket,
+  animeAllTimePopular2: sitemapIdBucket,
+  animeTrending: sitemapIdBucket,
+  animeUpcoming: sitemapIdBucket,
+  mangaPopular: sitemapIdBucket,
+  mangaTop: sitemapIdBucket,
+  mangaTrending: sitemapIdBucket,
+  mangaNewest: sitemapIdBucket,
+});
+
 export const searchUser = type({
   id: "number.integer",
   name: "string",

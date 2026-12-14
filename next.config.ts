@@ -48,10 +48,12 @@ const nextConfig: NextConfig = {
     // rate limit returns.
     // Revalidate windows doubled: the stale window still serves instantly, so
     // visitors see the same thing while origin calls per day halve.
-    trending: { stale: 300, revalidate: 3600, expire: 7200 },
+    // Keep expired entries around for a day so a transient AniList outage
+    // serves the last good payload instead of an error page.
+    trending: { stale: 300, revalidate: 3600, expire: 86400 },
     home: { stale: 300, revalidate: 3600, expire: 86400 },
     static: { stale: 3600, revalidate: 43200, expire: 604800 },
-    airing: { stale: 300, revalidate: 3600, expire: 7200 },
+    airing: { stale: 300, revalidate: 3600, expire: 86400 },
     max: { stale: 86400, revalidate: 604800, expire: 1209600 },
     // Detail pages are long-tail: most are read by crawlers a handful of times
     // a day, so keep them cached for a week and revalidate every 6 hours

@@ -18,7 +18,7 @@ import {
   formatLandingResponseSchema,
   genreLandingResponseSchema,
   seasonRankingsResponseSchema,
-  sitemapIdsResponseSchema,
+  sitemapBucketsResponseSchema,
   tagCollectionResponseSchema,
   birthdaysResponseSchema,
 } from "../lib/anime-schemas";
@@ -276,40 +276,84 @@ export async function getBrowseCollection(
   };
 }
 
-// The sitemap only needs ids. Reusing the card query here fetched 50 full
-// descriptions + studio lists per collection, which AniList regularly failed
-// to answer inside the build's request budget.
-const SITEMAP_IDS_QUERY = `
-  query SitemapIds($type: MediaType, $page: Int, $perPage: Int, $sort: [MediaSort], $status: MediaStatus) {
-    Page(page: $page, perPage: $perPage) {
-      media(type: $type, sort: $sort, status: $status, isAdult: false) {
-        id
-      }
+// The sitemap only needs ids. Ten separate collection reads used to mean ten
+// paced origin calls whenever this static route was regenerated; one request
+// with aliases carries the same ids without competing with live page reads.
+const SITEMAP_BUCKETS_QUERY = `
+  query SitemapBuckets {
+    animeTop100a: Page(page: 1, perPage: 50) {
+      media(type: ANIME, sort: [SCORE_DESC], isAdult: false) { id }
+    }
+    animeTop100b: Page(page: 2, perPage: 50) {
+      media(type: ANIME, sort: [SCORE_DESC], isAdult: false) { id }
+    }
+    animeAllTimePopular: Page(page: 1, perPage: 50) {
+      media(type: ANIME, sort: [POPULARITY_DESC], isAdult: false) { id }
+    }
+    animeAllTimePopular2: Page(page: 2, perPage: 50) {
+      media(type: ANIME, sort: [POPULARITY_DESC], isAdult: false) { id }
+    }
+    animeTrending: Page(page: 1, perPage: 50) {
+      media(type: ANIME, sort: [TRENDING_DESC], isAdult: false) { id }
+    }
+    animeUpcoming: Page(page: 1, perPage: 50) {
+      media(type: ANIME, status: NOT_YET_RELEASED, sort: [POPULARITY_DESC], isAdult: false) { id }
+    }
+    mangaPopular: Page(page: 1, perPage: 50) {
+      media(type: MANGA, sort: [POPULARITY_DESC], isAdult: false) { id }
+    }
+    mangaTop: Page(page: 1, perPage: 50) {
+      media(type: MANGA, sort: [SCORE_DESC], isAdult: false) { id }
+    }
+    mangaTrending: Page(page: 1, perPage: 50) {
+      media(type: MANGA, sort: [TRENDING_DESC], isAdult: false) { id }
+    }
+    mangaNewest: Page(page: 1, perPage: 50) {
+      media(type: MANGA, sort: [START_DATE_DESC], isAdult: false) { id }
     }
   }
 `;
 
-export async function getSitemapIds(
-  collection: BrowseCollection,
-  page: number,
-  perPage = 50,
-  mediaType: MediaType = "ANIME",
-): Promise<number[]> {
+export async function getSitemapIdLists(): Promise<{ anime: number[]; manga: number[] }> {
   "use cache: remote";
-  cacheTag(ANIME_CACHE.all, ANIME_CACHE.browse(collection, mediaType));
-  const config = getCollectionConfig(collection, undefined, mediaType);
-  cacheLife(config.cacheLife as Parameters<typeof cacheLife>[0]);
+  cacheTag(
+    ANIME_CACHE.all,
+    ANIME_CACHE.browse("top100"),
+    ANIME_CACHE.browse("alltimepopular"),
+    ANIME_CACHE.browse("trending"),
+    ANIME_CACHE.browse("upcoming"),
+    ANIME_CACHE.browse("popular", "MANGA"),
+    ANIME_CACHE.browse("top100", "MANGA"),
+    ANIME_CACHE.browse("trending", "MANGA"),
+    ANIME_CACHE.browse("newest", "MANGA"),
+  );
+  cacheLife("static");
 
-  const data = await anilistFetch<unknown>(SITEMAP_IDS_QUERY, {
-    type: mediaType,
-    page,
-    perPage,
-    sort: config.sort,
-    status: config.status,
-  });
-  const parsed = parseAniList(sitemapIdsResponseSchema, data);
+  // Crawler-triggered regeneration is background work; keep it behind live
+  // page reads and don't spend a second retry on it.
+  const data = await anilistFetch<unknown>(SITEMAP_BUCKETS_QUERY, {}, 1, "low");
+  const parsed = parseAniList(sitemapBucketsResponseSchema, data);
 
-  return parsed.Page.media.map((media) => media.id);
+  return {
+    anime: [
+      ...new Set([
+        ...parsed.animeTop100a.media,
+        ...parsed.animeTop100b.media,
+        ...parsed.animeAllTimePopular.media,
+        ...parsed.animeAllTimePopular2.media,
+        ...parsed.animeTrending.media,
+        ...parsed.animeUpcoming.media,
+      ]),
+    ],
+    manga: [
+      ...new Set([
+        ...parsed.mangaPopular.media,
+        ...parsed.mangaTop.media,
+        ...parsed.mangaTrending.media,
+        ...parsed.mangaNewest.media,
+      ]),
+    ],
+  };
 }
 
 const TAG_COLLECTION_QUERY = `

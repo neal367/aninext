@@ -266,6 +266,33 @@ describe("anilistFetch — request dedup", () => {
   });
 });
 
+describe("anilistFetch — stale fallback", () => {
+  test("serves the last successful payload when a later transient attempt fails", async () => {
+    const client = await freshClient();
+    const stub = stubFetch([ok({ lastGood: true }), () => new Response("boom", { status: 503 })]);
+
+    expect(await settle(client.anilistFetch("stale-key", {}, 0))).toEqual({ lastGood: true });
+    expect(await settle(client.anilistFetch("stale-key", {}, 0))).toEqual({ lastGood: true });
+    expect(stub.count).toBe(2);
+  });
+
+  test("does not hide a GraphQL error behind stale data", async () => {
+    const client = await freshClient();
+    stubFetch([
+      ok({ lastGood: true }),
+      () =>
+        new Response(JSON.stringify({ errors: [{ message: "Invalid field" }] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+    ]);
+
+    await settle(client.anilistFetch("graphql-key", {}, 0));
+    const error = await captureError(settle(client.anilistFetch("graphql-key", {}, 0)));
+    expect(error.kind).toBe("graphql");
+  });
+});
+
 describe("anilistFetch — error taxonomy", () => {
   test("403 becomes an outage carrying the upstream message", async () => {
     const client = await freshClient();

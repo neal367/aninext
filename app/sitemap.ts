@@ -1,4 +1,4 @@
-import { getSitemapIds } from "@/features/anime/anime-queries";
+import { getSitemapIdLists } from "@/features/anime/anime-queries";
 import { COLLECTIONS, MANGA_COLLECTIONS } from "@/features/anime/lib/collection-config";
 import { FILTER_DECADES } from "@/features/anime/lib/filter-core";
 import { GENRES } from "@/features/anime/lib/genres";
@@ -16,47 +16,6 @@ const BASE = SITE_URL;
 // of the pages people actually land on beats thousands of unseen ones.
 const DETAIL_LIMIT = 300;
 const MANGA_DETAIL_LIMIT = 150;
-
-/**
- * Detail pages worth submitting. Until now the sitemap listed only the eight
- * static routes, so every /anime/<id> was discoverable by link-following alone —
- * which is also how crawlers ended up wandering the long tail.
- */
-async function detailIds(): Promise<number[]> {
-  const ids = new Set<number>();
-
-  // Highest rated of all time, most popular ever, what is trending and what is
-  // coming — the sets that cover most search demand for a title page. Every read
-  // goes through a cached query; calling a time-reading helper out here would
-  // make this route dynamic and hand crawlers a render per request.
-  const lists = await Promise.all([
-    getSitemapIds("top100", 1),
-    getSitemapIds("top100", 2),
-    getSitemapIds("alltimepopular", 1),
-    getSitemapIds("alltimepopular", 2),
-    getSitemapIds("trending", 1),
-    getSitemapIds("upcoming", 1),
-  ]);
-  for (const list of lists) {
-    for (const id of list) ids.add(id);
-  }
-
-  return [...ids];
-}
-
-async function mangaDetailIds(): Promise<number[]> {
-  const ids = new Set<number>();
-  const lists = await Promise.all([
-    getSitemapIds("popular", 1, 50, "MANGA"),
-    getSitemapIds("top100", 1, 50, "MANGA"),
-    getSitemapIds("trending", 1, 50, "MANGA"),
-    getSitemapIds("newest", 1, 50, "MANGA"),
-  ]);
-  for (const list of lists) {
-    for (const id of list) ids.add(id);
-  }
-  return [...ids];
-}
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes: MetadataRoute.Sitemap = [
@@ -92,12 +51,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let detailRoutes: MetadataRoute.Sitemap = [];
   let mangaDetailRoutes: MetadataRoute.Sitemap = [];
   try {
-    detailRoutes = (await detailIds()).slice(0, DETAIL_LIMIT).map((id) => ({
+    // Highest rated, most popular, trending and upcoming — the sets that cover
+    // most search demand for a title page. One cached batched read serves both
+    // media types, so a crawl does not burst the 30 req/min origin budget.
+    const lists = await getSitemapIdLists();
+    detailRoutes = lists.anime.slice(0, DETAIL_LIMIT).map((id) => ({
       url: `${BASE}/anime/${id}`,
       changeFrequency: "weekly",
       priority: 0.6,
     }));
-    mangaDetailRoutes = (await mangaDetailIds()).slice(0, MANGA_DETAIL_LIMIT).map((id) => ({
+    mangaDetailRoutes = lists.manga.slice(0, MANGA_DETAIL_LIMIT).map((id) => ({
       url: `${BASE}/manga/${id}`,
       changeFrequency: "weekly",
       priority: 0.6,
