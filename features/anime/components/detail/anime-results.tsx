@@ -1,6 +1,8 @@
 import { JsonLd } from "@/components/ui/json-ld";
 import { renderBrowsePage } from "@/features/anime/components/browse/browse-page-action";
+import { formatCount } from "@/features/anime/lib/entity-format";
 import { buildFilterHash } from "@/features/anime/lib/filter-core";
+import { collectionHref } from "@/lib/routes";
 
 import { BrowsePaginator } from "../browse/browse-paginator";
 import { EmptySearch, EmptyFilters, EmptyUpcoming } from "../shared/empty-states";
@@ -31,13 +33,30 @@ export async function AnimeResults({
   // `use()`, just from an already-resolved promise. `jsonLd` is stripped before
   // the value crosses to the client: it is rendered below, not shipped.
   const firstPage = await renderBrowsePage(collection, filters, 1, pageSize, mediaType);
-  const { jsonLd, ...initialPage } = firstPage;
+  const { jsonLd, total, ...initialPage } = firstPage;
   const listJsonLd =
     jsonLd && jsonLdName && jsonLdUrl ? { ...jsonLd, name: jsonLdName, url: jsonLdUrl } : jsonLd;
 
   return (
     <>
       {listJsonLd ? <JsonLd data={listJsonLd} /> : null}
+      {firstPage.hasItems && total !== undefined && (
+        <p
+          className="mb-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
+          aria-live="polite"
+        >
+          {formatCount(total)} results
+          {filters.search ? (
+            <>
+              {" "}
+              for{" "}
+              <span className="normal-case tracking-normal text-foreground">
+                “{filters.search}”
+              </span>
+            </>
+          ) : null}
+        </p>
+      )}
       <BrowsePaginator
         key={buildFilterHash(filters)}
         initialPage={Promise.resolve(initialPage)}
@@ -46,15 +65,20 @@ export async function AnimeResults({
         mediaType={mediaType}
         pageSize={pageSize}
         skeleton={<MediaGridSkeleton count={pageSize} />}
-        emptyComponent={getEmptyComponent(collection, filters)}
+        emptyComponent={getEmptyComponent(collection, filters, mediaType)}
       />
     </>
   );
 }
 
-function getEmptyComponent(collection: BrowseCollection, filters: AnimeFilters) {
+function getEmptyComponent(
+  collection: BrowseCollection,
+  filters: AnimeFilters,
+  mediaType: MediaType,
+) {
+  const clearHref = collectionHref(collection, mediaType);
   if (filters.search) {
-    return <EmptySearch />;
+    return <EmptySearch clearHref={clearHref} />;
   }
   if (
     filters.genre?.length ||
@@ -77,10 +101,10 @@ function getEmptyComponent(collection: BrowseCollection, filters: AnimeFilters) 
     filters.characterId !== undefined ||
     filters.decade !== undefined
   ) {
-    return <EmptyFilters />;
+    return <EmptyFilters clearHref={clearHref} />;
   }
   if (collection === "upcoming") {
     return <EmptyUpcoming />;
   }
-  return <EmptySearch />;
+  return <EmptySearch clearHref={clearHref} />;
 }

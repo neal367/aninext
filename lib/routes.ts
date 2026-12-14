@@ -1,5 +1,13 @@
 import type { Route } from "next";
 
+/** Bare collection URL with every filter cleared (empty-state recovery). */
+export function collectionHref(
+  collection: string,
+  mediaType: "ANIME" | "MANGA" = "ANIME",
+): Route<string> {
+  return (mediaType === "MANGA" ? `/manga/${collection}` : `/anime/${collection}`) as Route<string>;
+}
+
 /**
  * Canonical link to an anime detail page.
  *

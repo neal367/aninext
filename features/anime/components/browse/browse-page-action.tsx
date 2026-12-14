@@ -19,6 +19,8 @@ export type BrowsePage = {
   node: ReactNode;
   // Only page 1 carries it: the ItemList describes the first screen of results.
   jsonLd?: Record<string, unknown> | null;
+  // Only page 1 carries it: the total is a first-screen summary, like jsonLd.
+  total?: number | undefined;
   hasMore: boolean;
   hasItems: boolean;
 };
@@ -101,6 +103,7 @@ export async function renderBrowsePage(
   return {
     hasMore: pageInfo.hasNextPage && canLoadNextPage,
     hasItems: visibleItems.length > 0,
+    total: safePage === 1 ? pageInfo.total : undefined,
     jsonLd:
       safePage === 1 && visibleItems.length > 0
         ? collectionJsonLd(

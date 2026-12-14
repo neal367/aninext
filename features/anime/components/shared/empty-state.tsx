@@ -13,10 +13,12 @@ export function EmptyState({
   icon: Icon,
   title,
   description,
+  action,
 }: {
   icon: ComponentType<{ className?: string }>;
   title: string;
   description?: string;
+  action?: React.ReactNode;
 }) {
   "use memo";
   return (
@@ -27,9 +29,10 @@ export function EmptyState({
         </EmptyMedia>
         <EmptyTitle className="font-serif text-lg font-normal">{title}</EmptyTitle>
       </EmptyHeader>
-      {description && (
+      {(description || action) && (
         <EmptyContent>
-          <EmptyDescription>{description}</EmptyDescription>
+          {description && <EmptyDescription>{description}</EmptyDescription>}
+          {action}
         </EmptyContent>
       )}
     </Empty>
