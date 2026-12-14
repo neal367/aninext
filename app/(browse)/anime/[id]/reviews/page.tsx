@@ -1,13 +1,12 @@
 import { Suspense } from "react";
 
 import { ErrorBoundary } from "@/components/ui/error-boundary";
-import { getAnimePageBatch } from "@/features/anime/anime-queries";
+import { mediaMetadata } from "@/features/anime/anime-metadata";
 import {
   MediaReviewsSection,
   MediaReviewsSkeleton,
 } from "@/features/anime/components/community/media-reviews";
 import { parseEntityId } from "@/features/anime/lib/entity";
-import { getMediaTitle } from "@/features/anime/lib/media-helpers";
 import { parsePageParam } from "@/lib/page-params";
 
 import type { MediaReviewSort } from "@/features/anime/types/anime";
@@ -22,20 +21,13 @@ export async function generateMetadata({
 }: Pick<PageProps<"/anime/[id]/reviews">, "params">): Promise<Metadata> {
   const { id } = await params;
   const animeId = parseEntityId(id);
-  if (animeId === null) return {};
-
-  try {
-    const { media } = await getAnimePageBatch(animeId);
-    if (!media) return {};
-    const title = getMediaTitle(media);
-    return {
-      title: `${title} reviews`,
-      description: `Community reviews of ${title}.`,
-      alternates: { canonical: `/anime/${animeId}/reviews` },
-    };
-  } catch {
-    return {};
-  }
+  return animeId === null
+    ? {}
+    : mediaMetadata(animeId, "ANIME", {
+        label: "reviews",
+        path: "/reviews",
+        description: (title) => `Community reviews of ${title}.`,
+      });
 }
 
 export default function AnimeReviewsPage({

@@ -9,6 +9,7 @@ import {
 } from "./anime-queries";
 import { getTitle, stripHtml } from "./lib/media-helpers";
 
+import type { MediaType } from "./types/anime";
 import type { Metadata } from "next";
 
 function profileMetadata({
@@ -16,11 +17,15 @@ function profileMetadata({
   description,
   image,
   path,
+  ogTitle,
+  robots,
 }: {
   title: string;
   description?: string | undefined;
   image?: string | undefined;
   path: string;
+  ogTitle?: string | undefined;
+  robots?: Metadata["robots"];
 }): Metadata {
   const body = stripHtml(description)?.slice(0, 160) ?? "";
 
@@ -28,57 +33,46 @@ function profileMetadata({
     title,
     description: body,
     openGraph: {
-      title,
+      title: ogTitle ?? title,
       description: body,
       images: image ? [{ url: image }] : [],
     },
     alternates: { canonical: path },
+    ...(robots ? { robots } : {}),
   };
 }
 
-export async function getAnimeMetadata(id: number): Promise<Metadata> {
-  try {
-    const { media } = await getAnimePageBatch(id);
-    if (!media) return {};
-
-    const title = media.title.english ?? media.title.romaji ?? "Unknown";
-    const description = stripHtml(media.description)?.slice(0, 160) ?? "";
-
-    return {
-      title,
-      description,
-      openGraph: {
-        title,
-        description,
-        images: media.bannerImage ? [{ url: media.bannerImage }] : [],
-      },
-      alternates: { canonical: `/anime/${id}` },
-    };
-  } catch {
-    // Metadata should not prevent the page from rendering its own retryable
-    // error state when AniList is unavailable.
-    return {};
-  }
+export interface MediaMetadataSuffix {
+  /** Appended to the title, e.g. `"cast"` → `"One Piece cast"`. */
+  label: string;
+  /** Appended to the canonical detail path, e.g. `"/cast"`. */
+  path: string;
+  description: (title: string) => string;
 }
 
-export async function getMangaMetadata(id: number): Promise<Metadata> {
+/**
+ * Metadata for a media detail page or one of its sub-pages (cast, reviews,
+ * franchise, episodes). One cached batch read serves every variant; AniList
+ * failures degrade to empty metadata so the page renders its own error state.
+ */
+export async function mediaMetadata(
+  id: number,
+  mediaType: MediaType,
+  suffix?: MediaMetadataSuffix | undefined,
+): Promise<Metadata> {
   try {
-    const { media } = await getMangaPageBatch(id);
+    const batch = mediaType === "MANGA" ? await getMangaPageBatch(id) : await getAnimePageBatch(id);
+    const media = batch.media;
     if (!media) return {};
 
-    const title = media.title.english ?? media.title.romaji ?? "Unknown";
-    const description = stripHtml(media.description)?.slice(0, 160) ?? "";
-
-    return {
-      title,
-      description,
-      openGraph: {
-        title,
-        description,
-        images: media.bannerImage ? [{ url: media.bannerImage }] : [],
-      },
-      alternates: { canonical: `/manga/${id}` },
-    };
+    const baseTitle = getTitle(media.title);
+    const basePath = mediaType === "MANGA" ? `/manga/${id}` : `/anime/${id}`;
+    return profileMetadata({
+      title: suffix ? `${baseTitle} ${suffix.label}` : baseTitle,
+      description: suffix ? suffix.description(baseTitle) : media.description,
+      image: media.bannerImage,
+      path: suffix ? `${basePath}${suffix.path}` : basePath,
+    });
   } catch {
     return {};
   }
@@ -132,18 +126,14 @@ export async function getUserMetadata(name: string): Promise<Metadata> {
   try {
     const user = await getUserProfile(name);
     if (!user) return {};
-    const description = stripHtml(user.about)?.slice(0, 160) ?? "";
-    return {
+    return profileMetadata({
       title: `${user.name} — AniList profile`,
-      description,
-      openGraph: {
-        title: `${user.name} on AniList`,
-        description,
-        images: user.bannerImage ? [{ url: user.bannerImage }] : [],
-      },
-      alternates: { canonical: `/user/${encodeURIComponent(user.name)}` },
+      ogTitle: `${user.name} on AniList`,
+      description: user.about,
+      image: user.bannerImage,
+      path: `/user/${encodeURIComponent(user.name)}`,
       robots: { index: false, follow: true },
-    };
+    });
   } catch {
     return {};
   }
@@ -153,13 +143,12 @@ export async function getReviewMetadata(id: number): Promise<Metadata> {
   try {
     const review = await getReview(id);
     if (!review) return {};
-    const title = review.media ? `${getTitle(review.media.title)} review` : "AniList review";
-    return {
-      title,
-      description: stripHtml(review.summary)?.slice(0, 160) ?? "",
-      alternates: { canonical: `/review/${id}` },
+    return profileMetadata({
+      title: review.media ? `${getTitle(review.media.title)} review` : "AniList review",
+      description: stripHtml(review.summary),
+      path: `/review/${id}`,
       robots: { index: false, follow: true },
-    };
+    });
   } catch {
     return {};
   }

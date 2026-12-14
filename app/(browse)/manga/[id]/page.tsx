@@ -2,7 +2,7 @@ import { Suspense } from "react";
 
 import { PageTransition } from "@/components/ui/crossfade";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
-import { getMangaMetadata } from "@/features/anime/anime-metadata";
+import { mediaMetadata } from "@/features/anime/anime-metadata";
 import {
   MangaDetailBot,
   MangaDetailSkeleton,
@@ -17,7 +17,7 @@ export async function generateMetadata({
 }: Pick<PageProps<"/manga/[id]">, "params">): Promise<Metadata> {
   const { id } = await params;
   const mangaId = parseEntityId(id);
-  return mangaId === null ? {} : getMangaMetadata(mangaId);
+  return mangaId === null ? {} : mediaMetadata(mangaId, "MANGA");
 }
 
 export default function MangaDetailPage({ params }: PageProps<"/manga/[id]">) {

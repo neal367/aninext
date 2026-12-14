@@ -1,13 +1,12 @@
 import { Suspense } from "react";
 
 import { ErrorBoundary } from "@/components/ui/error-boundary";
-import { getFranchise } from "@/features/anime/anime-queries";
+import { mediaMetadata } from "@/features/anime/anime-metadata";
 import {
   FranchiseSection,
   FranchiseSkeleton,
 } from "@/features/anime/components/detail/franchise-timeline";
 import { parseEntityId } from "@/features/anime/lib/entity";
-import { getMediaTitle } from "@/features/anime/lib/media-helpers";
 
 import type { Metadata } from "next";
 
@@ -16,20 +15,13 @@ export async function generateMetadata({
 }: Pick<PageProps<"/anime/[id]/franchise">, "params">): Promise<Metadata> {
   const { id } = await params;
   const animeId = parseEntityId(id);
-  if (animeId === null) return {};
-
-  try {
-    const { media } = await getFranchise(animeId);
-    if (!media) return {};
-    const title = getMediaTitle(media);
-    return {
-      title: `${title} watch order`,
-      description: `Chronological franchise order for ${title}.`,
-      alternates: { canonical: `/anime/${animeId}/franchise` },
-    };
-  } catch {
-    return {};
-  }
+  return animeId === null
+    ? {}
+    : mediaMetadata(animeId, "ANIME", {
+        label: "watch order",
+        path: "/franchise",
+        description: (title) => `Chronological franchise order for ${title}.`,
+      });
 }
 
 export default function FranchisePage({
