@@ -1,8 +1,36 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
+
 import { SearchBar } from "@/features/anime/components/search/search-bar";
 
+import { useFilterActions } from "../../hooks/use-filter-actions";
+import { sortOptionsForMediaType } from "../../lib/filter-constants";
+
 import type { MediaType } from "@/features/anime/types/anime";
+
+function SortSelect({ mediaType }: { mediaType: MediaType }) {
+  const searchParams = useSearchParams();
+  const { updateFilter, isPending } = useFilterActions();
+  return (
+    <label className="relative shrink-0">
+      <span className="sr-only">Sort results</span>
+      <select
+        aria-label="Sort results"
+        value={searchParams.get("sort") ?? ""}
+        disabled={isPending}
+        onChange={(event) => updateFilter("sort", event.target.value || undefined)}
+        className="h-11 max-w-36 truncate rounded-[2px] border border-border-soft bg-surface-1 pl-3 pr-7 font-mono text-[0.75rem] uppercase tracking-[0.08em] text-foreground focus-ring sm:max-w-48"
+      >
+        {sortOptionsForMediaType(mediaType).map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
 
 /**
  * Sticky collection toolbar: one search field (desktop sidebar and mobile
@@ -24,6 +52,7 @@ export function BrowseToolbar({
         <div className="min-w-0 flex-1">
           <SearchBar mediaType={mediaType} />
         </div>
+        <SortSelect mediaType={mediaType} />
         {filterSlot}
       </div>
     </div>

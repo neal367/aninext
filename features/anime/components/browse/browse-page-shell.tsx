@@ -5,14 +5,7 @@ import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { getExternalLinkSources, getTagCollection } from "@/features/anime/anime-queries";
 import { ActiveFilters } from "@/features/anime/components/browse/active-filters";
 import { CollectionNav } from "@/features/anime/components/browse/collection-nav";
-import {
-  FilterSidebar,
-  FilterSidebarSkeleton,
-} from "@/features/anime/components/browse/filter-sidebar";
-import {
-  MobileFilterDrawer,
-  MobileFilterDrawerFallback,
-} from "@/features/anime/components/browse/mobile-filter-drawer";
+import { FilterPanel, FilterPanelFallback } from "@/features/anime/components/browse/filter-panel";
 import { AnimeResults } from "@/features/anime/components/detail/anime-results";
 import { SearchBarFallback } from "@/features/anime/components/search/search-bar";
 import { MediaGridSkeleton } from "@/features/anime/components/shared/media-grid";
@@ -64,27 +57,15 @@ export function BrowsePageShell({
         <BrowseToolbar
           mediaType={mediaType}
           filterSlot={
-            <span className="md:hidden">
-              <Suspense fallback={<MobileFilterDrawerFallback />}>
-                <MobileFilterDrawerWithTags collection={collection} mediaType={mediaType} />
-              </Suspense>
-            </span>
+            <Suspense fallback={<FilterPanelFallback />}>
+              <FilterPanelWithTags collection={collection} mediaType={mediaType} />
+            </Suspense>
           }
         />
       </Suspense>
 
-      <div className="mt-8 grid grid-cols-1 gap-10 md:grid-cols-[240px_minmax(0,1fr)] md:gap-10 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-14">
-        <aside className="hidden min-w-0 md:block">
-          <div className="sticky top-[8.5rem] max-h-[calc(100vh-9.5rem)] overflow-x-hidden overflow-y-auto pr-1 scrollbar-thin">
-            <Suspense fallback={<FilterSidebarSkeleton />}>
-              <FilterSidebarWithTags collection={collection} mediaType={mediaType} />
-            </Suspense>
-          </div>
-        </aside>
-
-        <div className="min-w-0">
-          <PageTransition>{children}</PageTransition>
-        </div>
+      <div className="mt-8 min-w-0">
+        <PageTransition>{children}</PageTransition>
       </div>
     </div>
   );
@@ -100,7 +81,7 @@ async function getProviders(): Promise<ExternalLinkSourceOption[]> {
   return "data" in result ? result.data : [];
 }
 
-async function FilterSidebarWithTags({
+async function FilterPanelWithTags({
   collection,
   mediaType,
 }: {
@@ -109,26 +90,7 @@ async function FilterSidebarWithTags({
 }) {
   const [tags, providers] = await Promise.all([getTags(), getProviders()]);
   return (
-    <FilterSidebar
-      collection={collection}
-      genres={GENRES}
-      tags={tags}
-      providers={providers}
-      mediaType={mediaType}
-    />
-  );
-}
-
-async function MobileFilterDrawerWithTags({
-  collection,
-  mediaType,
-}: {
-  collection: BrowseCollection;
-  mediaType: MediaType;
-}) {
-  const [tags, providers] = await Promise.all([getTags(), getProviders()]);
-  return (
-    <MobileFilterDrawer
+    <FilterPanel
       collection={collection}
       genres={GENRES}
       tags={tags}
