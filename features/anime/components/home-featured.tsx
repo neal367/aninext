@@ -13,6 +13,7 @@ import { AiringHomeSection } from "./airing-home-section";
 import { HeroCarousel } from "./hero-carousel";
 import {
   GenreIndex,
+  HomeReviews,
   RankingList,
   SeasonMosaic,
   TrendingIndex,
@@ -87,6 +88,27 @@ export async function HomeRanking() {
   const { error, feed } = await readHomeFeed("Ranking");
   if (error || !feed) return error;
   return <RankingList title="Top 100" href="/anime/top100" items={feed.top100} />;
+}
+
+export async function HomeManga() {
+  const { error, feed } = await readHomeFeed("Manga");
+  if (error || !feed) return error;
+  return (
+    <SeasonMosaic
+      title="Trending manga"
+      href="/manga/trending"
+      items={feed.mangaTrending.slice(0, 5)}
+      id="manga"
+      index="05"
+      actionLabel="All manga"
+    />
+  );
+}
+
+export async function HomeAllReviews() {
+  const { error, feed } = await readHomeFeed("Reviews");
+  if (error || !feed) return error;
+  return <HomeReviews reviews={feed.reviews} />;
 }
 
 export async function HomeUpcoming() {

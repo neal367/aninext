@@ -3,7 +3,7 @@ import { isGenre } from "./genres";
 
 import type { Route } from "next";
 
-export type SearchType = "all" | "anime" | "manga" | "characters" | "staff" | "studios";
+export type SearchType = "all" | "anime" | "manga" | "characters" | "staff" | "studios" | "users";
 
 export interface SearchParamsState {
   query: string;
@@ -21,6 +21,7 @@ export const SEARCH_TYPE_TABS: readonly { value: SearchType; label: string }[] =
   { value: "characters", label: "Characters" },
   { value: "staff", label: "Staff" },
   { value: "studios", label: "Studios" },
+  { value: "users", label: "Users" },
 ];
 
 const TYPE_VALUES = new Set(SEARCH_TYPE_TABS.map((tab) => tab.value));

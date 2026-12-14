@@ -30,6 +30,7 @@ import type {
   RecommendationNode,
   RelationEdge,
   Review,
+  SearchUser,
   StaffLanguage,
   StaffRoleEdge,
   StaffVoiceEdge,
@@ -717,6 +718,31 @@ export const reviewResponseSchema = type({
   }),
 });
 
+const searchUser = type({
+  id: "number.integer",
+  name: "string",
+  avatar: type({ "medium?": optionalString, "large?": optionalString })
+    .or("null")
+    .pipe((value) => value ?? {}),
+  "statistics?": type({
+    "anime?": type({ "count?": optionalNumber, "minutesWatched?": optionalNumber })
+      .or("null")
+      .pipe((value) => value ?? undefined),
+    "manga?": type({ "count?": optionalNumber, "chaptersRead?": optionalNumber })
+      .or("null")
+      .pipe((value) => value ?? undefined),
+  })
+    .or("null")
+    .pipe((value) => value ?? undefined),
+}).pipe((value): SearchUser => ({
+  id: value.id,
+  name: value.name,
+  avatar: value.avatar,
+  animeCount: value.statistics?.anime?.count,
+  minutesWatched: value.statistics?.anime?.minutesWatched,
+  chaptersRead: value.statistics?.manga?.chaptersRead,
+}));
+
 export const globalSearchResponseSchema = type({
   anime: type({
     media: mediaSchema
@@ -752,6 +778,13 @@ export const globalSearchResponseSchema = type({
       .array()
       .or("null")
       .pipe((value) => value ?? []),
+  }),
+  users: type({
+    users: searchUser
+      .or("null")
+      .array()
+      .or("null")
+      .pipe((value) => compact(value)),
   }),
 });
 
@@ -814,6 +847,28 @@ export const advancedPeopleSearchResponseSchema = type({
       .or("null")
       .pipe((value) => compact(value)),
     "staff?": searchPerson
+      .or("null")
+      .array()
+      .or("null")
+      .pipe((value) => compact(value)),
+  }),
+});
+
+export const advancedUserSearchResponseSchema = type({
+  Page: type({
+    pageInfo,
+    users: searchUser
+      .or("null")
+      .array()
+      .or("null")
+      .pipe((value) => compact(value)),
+  }),
+});
+
+export const popularStudiosResponseSchema = type({
+  Page: type({
+    pageInfo,
+    studios: searchStudio
       .or("null")
       .array()
       .or("null")
@@ -985,6 +1040,10 @@ export const homeFeedResponseSchema = type({
   upcoming: pageMedia,
   alltimepopular: pageMedia,
   top100: pageMedia,
+  mangaTrending: pageMedia,
+  reviews: type({
+    reviews: reviewConnection,
+  }),
   airing: type({
     airingSchedules: airingSchedule
       .or("null")

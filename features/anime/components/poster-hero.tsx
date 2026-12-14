@@ -3,7 +3,7 @@ import { ViewTransition } from "react";
 
 import { MediaImage } from "@/components/ui/media-image";
 import { getMediaCover, getMediaMetaLine, getMediaTitle } from "@/features/anime/lib/media-helpers";
-import { animeHref } from "@/lib/routes";
+import { mediaHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 import { MediaScore } from "./media-score";
@@ -55,7 +55,7 @@ export function PosterHero({
 
   return (
     <Link
-      href={animeHref(media.id)}
+      href={mediaHref(media)}
       className={cn(
         "group relative block overflow-hidden rounded-[3px] bg-surface-1 focus-ring-wide",
         className,

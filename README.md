@@ -31,8 +31,9 @@ An anime and manga discovery platform on [Next.js 16.5](https://nextjs.org/blog/
 - **Profile insights** — list-status and release-year breakdowns for both anime and manga, rendered as compact bars beside the profile stats.
 - **Studio catalogs** — `/studio/[id]` productions now sort by popularity, score, or release date, page 24 at a time, and switch between main productions and all credits.
 - **Genre pages** — `/genre/[genre]` landing pages with top anime and manga picks, linked from every genre pill.
-- **Top people** — `/character/top` and `/staff/top` rank the most-favourited characters and staff, with pagination.
-- **Advanced search** — `/search` now has All / Anime / Manga / Characters / Staff / Studios tabs, plus genre, year, and score filters and pagination for typed results.
+- **Top people** — `/character/top`, `/staff/top`, and `/studio/top` rank the most-favourited characters, staff, and studios, with pagination.
+- **Advanced search** — `/search` now has All / Anime / Manga / Characters / Staff / Studios / Users tabs, plus genre, year, and score filters and pagination for typed results. The ⌘K palette and global search cover users too.
+- **Homepage manga + community rails** — the hourly home feed now also carries trending manga and top-rated reviews in the same single batched request, rendered as a manga mosaic and a “From the community” review section.
 - **Mixed franchise view** — franchise timelines can include anime and manga together, not just the current media type.
 - **Per-title calendar** — airing anime detail pages offer an `.ics` feed containing that show’s upcoming episodes.
 - **Daily extras** — a “Today’s birthdays” rail, full external-links panel, alternative titles, source material, and a 30-day trend sparkline on detail pages.

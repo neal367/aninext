@@ -7,9 +7,11 @@ import { AiringHomeSectionSkeleton } from "@/features/anime/components/airing-ho
 import { BirthdaysRail, BirthdaysRailSkeleton } from "@/features/anime/components/birthdays-rail";
 import { HeroCarouselSkeleton } from "@/features/anime/components/hero-carousel";
 import {
+  HomeAllReviews,
   HomeFeaturedShell,
   HomeGenres,
   HomeHero,
+  HomeManga,
   HomeRanking,
   HomeSeason,
   HomeTonight,
@@ -67,8 +69,16 @@ export default function HomePage() {
               <HomeRanking />
             </Suspense>
 
+            <Suspense fallback={<HomeSectionSkeleton kind="mosaic" />}>
+              <HomeManga />
+            </Suspense>
+
             <Suspense fallback={<HomeSectionSkeleton kind="wide" />}>
               <HomeUpcoming />
+            </Suspense>
+
+            <Suspense fallback={<HomeSectionSkeleton kind="list" />}>
+              <HomeAllReviews />
             </Suspense>
 
             <Suspense fallback={<HomeSectionSkeleton kind="wide" />}>

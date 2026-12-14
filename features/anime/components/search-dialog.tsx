@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Building2Icon,
   CalendarIcon,
   ClockIcon,
   MessageSquareIcon,
@@ -136,6 +137,10 @@ export function SearchDialog({
             <CommandItem onSelect={() => navigateTo("/staff/top")}>
               <UserIcon aria-hidden="true" />
               Top staff
+            </CommandItem>
+            <CommandItem onSelect={() => navigateTo("/studio/top")}>
+              <Building2Icon aria-hidden="true" />
+              Top studios
             </CommandItem>
           </CommandGroup>
         </CommandList>

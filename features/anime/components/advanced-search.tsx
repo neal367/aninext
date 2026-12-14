@@ -15,7 +15,7 @@ import { characterHref, staffHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 import { EmptyState } from "./empty-state";
-import { SearchPersonRow, SearchStudioRow } from "./global-search";
+import { SearchPersonRow, SearchStudioRow, SearchUserRow } from "./global-search";
 import { MediaCard } from "./media-card";
 import { MediaGridSkeleton } from "./media-grid";
 import { SectionHeader } from "./section-header";
@@ -25,6 +25,7 @@ import type {
   AdvancedPeopleSearch,
   AdvancedSearchResult,
   AdvancedStudioSearch,
+  AdvancedUserSearch,
 } from "@/features/anime/types/anime";
 
 const SCORE_OPTIONS = [60, 70, 80, 90] as const;
@@ -187,6 +188,8 @@ function AdvancedSearchView({
 
 function Results({ result }: { result: AdvancedSearchResult }) {
   switch (result.type) {
+    case "users":
+      return <UserResults result={result} />;
     case "studios":
       return <StudioResults result={result} />;
     case "characters":
@@ -200,6 +203,8 @@ function Results({ result }: { result: AdvancedSearchResult }) {
 
 function resultCount(result: AdvancedSearchResult): number {
   switch (result.type) {
+    case "users":
+      return result.users.length;
     case "studios":
       return result.studios.length;
     case "characters":
@@ -208,6 +213,16 @@ function resultCount(result: AdvancedSearchResult): number {
     default:
       return result.media.length;
   }
+}
+
+function UserResults({ result }: { result: AdvancedUserSearch }) {
+  return (
+    <div className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
+      {result.users.map((user) => (
+        <SearchUserRow key={user.id} user={user} />
+      ))}
+    </div>
+  );
 }
 
 function StudioResults({ result }: { result: AdvancedStudioSearch }) {

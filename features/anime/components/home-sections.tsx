@@ -4,14 +4,15 @@ import Link from "next/link";
 import { MediaImage } from "@/components/ui/media-image";
 import { ViewAllLink } from "@/components/ui/view-all-link";
 import { getMediaCover, getMediaMetaLine, getMediaTitle } from "@/features/anime/lib/media-helpers";
-import { animeHref } from "@/lib/routes";
+import { mediaHref } from "@/lib/routes";
 
 import { MediaCard } from "./media-card";
 import { MediaScore } from "./media-score";
 import { PosterHero } from "./poster-hero";
+import { ReviewCard } from "./review-card";
 import { SectionHeader } from "./section-header";
 
-import type { Media } from "@/features/anime/types/anime";
+import type { Media, Review } from "@/features/anime/types/anime";
 import type { Route } from "next";
 
 /** 01 — a large still plus a quiet, numbered ledger. */
@@ -50,7 +51,7 @@ export function TrendingIndex({ items }: { items: Media[] }) {
             return (
               <li key={item.id}>
                 <Link
-                  href={animeHref(item.id)}
+                  href={mediaHref(item)}
                   className="group flex items-center gap-4 py-4 focus-ring"
                 >
                   <span className="w-6 shrink-0 font-mono text-[0.8125rem] tabular-nums text-muted-foreground">
@@ -97,10 +98,16 @@ export function SeasonMosaic({
   title,
   href,
   items,
+  id = "season",
+  index = "02",
+  actionLabel = "Full season",
 }: {
   title: string;
   href: Route<string>;
   items: Media[];
+  id?: string | undefined;
+  index?: string | undefined;
+  actionLabel?: string | undefined;
 }) {
   "use memo";
   if (items.length === 0) return null;
@@ -109,12 +116,12 @@ export function SeasonMosaic({
   if (!lead) return null;
 
   return (
-    <section aria-labelledby="season">
+    <section aria-labelledby={id}>
       <SectionHeader
-        id="season"
-        index="02"
+        id={id}
+        index={index}
         title={title}
-        action={<ViewAllLink href={href}>Full season</ViewAllLink>}
+        action={<ViewAllLink href={href}>{actionLabel}</ViewAllLink>}
       />
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-5">
         <PosterHero
@@ -159,7 +166,7 @@ export function RankingList({
           return (
             <li key={item.id} className="border-b border-border-soft">
               <Link
-                href={animeHref(item.id)}
+                href={mediaHref(item)}
                 className="group flex items-baseline gap-4 py-3.5 focus-ring"
               >
                 <span className="w-7 shrink-0 font-serif text-lg italic tabular-nums text-muted-foreground">
@@ -185,7 +192,7 @@ export function RankingList({
   );
 }
 
-/** 05 — wide, cinematic anticipation cards. */
+/** 06 — wide, cinematic anticipation cards. */
 export function UpcomingStrip({
   title,
   href,
@@ -202,7 +209,7 @@ export function UpcomingStrip({
     <section aria-labelledby="upcoming">
       <SectionHeader
         id="upcoming"
-        index="05"
+        index="06"
         title={title}
         action={<ViewAllLink href={href}>Coming soon</ViewAllLink>}
       />
@@ -213,7 +220,7 @@ export function UpcomingStrip({
           return (
             <Link
               key={item.id}
-              href={animeHref(item.id)}
+              href={mediaHref(item)}
               className="group relative block aspect-[16/10] overflow-hidden rounded-[3px] bg-surface-1 focus-ring-wide"
             >
               {banner && (
@@ -243,14 +250,36 @@ export function UpcomingStrip({
   );
 }
 
-/** 06 — an index, not a marketing panel. */
+/** 07 — the community's highest-rated recent reviews. */
+export function HomeReviews({ reviews }: { reviews: Review[] }) {
+  "use memo";
+  if (reviews.length === 0) return null;
+
+  return (
+    <section aria-labelledby="home-reviews">
+      <SectionHeader
+        id="home-reviews"
+        index="07"
+        title="From the community"
+        action={<ViewAllLink href="/reviews">All reviews</ViewAllLink>}
+      />
+      <div className="grid grid-cols-1 gap-x-12 lg:grid-cols-2">
+        {reviews.slice(0, 4).map((review) => (
+          <ReviewCard key={review.id} review={review} showMedia />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** 08 — an index, not a marketing panel. */
 export function GenreIndex({ genres }: { genres: string[] }) {
   "use memo";
   if (genres.length === 0) return null;
 
   return (
     <section aria-labelledby="genres">
-      <SectionHeader id="genres" index="06" title="By mood" />
+      <SectionHeader id="genres" index="08" title="By mood" />
       <div className="flex flex-wrap gap-x-6 gap-y-3">
         {genres.map((genre) => (
           <Link

@@ -19,6 +19,7 @@ import {
   advancedMediaSearchResponseSchema,
   advancedPeopleSearchResponseSchema,
   advancedStudioSearchResponseSchema,
+  advancedUserSearchResponseSchema,
   animeCalendarResponseSchema,
   animePageBatchResponseSchema,
   birthdaysResponseSchema,
@@ -36,6 +37,7 @@ import {
   parseAniList,
   popularCharactersResponseSchema,
   popularStaffResponseSchema,
+  popularStudiosResponseSchema,
   reviewResponseSchema,
   reviewsIndexResponseSchema,
   seasonRankingsResponseSchema,
@@ -75,6 +77,8 @@ import type {
   RelationEdge,
   Review,
   SearchPerson,
+  SearchStudio,
+  SearchUser,
   StaffEdge,
   StaffProfile,
   StudioProfile,
@@ -456,6 +460,16 @@ export async function getGenreLanding(genre: string): Promise<GenreLanding> {
   };
 }
 
+const SEARCH_USER_FIELDS = `
+  id
+  name
+  avatar { medium large }
+  statistics {
+    anime { count minutesWatched }
+    manga { count chaptersRead }
+  }
+`;
+
 const GLOBAL_SEARCH_QUERY = `  query GlobalSearch($search: String) {
     anime: Page(page: 1, perPage: 12) {
       media(type: ANIME, search: $search, isAdult: false) {
@@ -489,6 +503,11 @@ const GLOBAL_SEARCH_QUERY = `  query GlobalSearch($search: String) {
         favourites
       }
     }
+    users: Page(page: 1, perPage: 12) {
+      users(search: $search, sort: [SEARCH_MATCH]) {
+        ${SEARCH_USER_FIELDS}
+      }
+    }
   }
 `;
 
@@ -500,7 +519,7 @@ export async function getGlobalSearch(query: string): Promise<GlobalSearchResult
 
   const search = query.trim().slice(0, MAX_SEARCH_CHARS);
   if (!search) {
-    return { anime: [], manga: [], characters: [], staff: [], studios: [] };
+    return { anime: [], manga: [], characters: [], staff: [], studios: [], users: [] };
   }
 
   const data = await anilistFetch<unknown>(GLOBAL_SEARCH_QUERY, { search });
@@ -512,6 +531,7 @@ export async function getGlobalSearch(query: string): Promise<GlobalSearchResult
     characters: compact(parsed.characters.characters),
     staff: compact(parsed.staff.staff),
     studios: compact(parsed.studios.studios),
+    users: compact(parsed.users.users),
   };
 }
 
@@ -563,6 +583,17 @@ const ADVANCED_STAFF_SEARCH_QUERY = `
         name { full native }
         image { medium large }
         favourites
+      }
+    }
+  }
+`;
+
+const ADVANCED_USER_SEARCH_QUERY = `
+  query AdvancedUserSearch($search: String, $page: Int, $perPage: Int) {
+    Page(page: $page, perPage: $perPage) {
+      pageInfo { total hasNextPage }
+      users(search: $search, sort: [SEARCH_MATCH]) {
+        ${SEARCH_USER_FIELDS}
       }
     }
   }
@@ -630,6 +661,16 @@ export async function getAdvancedSearch(params: SearchParamsState): Promise<Adva
         params.type === "characters" ? (parsed.Page.characters ?? []) : (parsed.Page.staff ?? []),
       pageInfo: parsed.Page.pageInfo,
     };
+  }
+
+  if (params.type === "users") {
+    const data = await anilistFetch<unknown>(ADVANCED_USER_SEARCH_QUERY, {
+      search: params.query,
+      page: params.page,
+      perPage: 24,
+    });
+    const parsed = parseAniList(advancedUserSearchResponseSchema, data);
+    return { type: "users", users: parsed.Page.users, pageInfo: parsed.Page.pageInfo };
   }
 
   const data = await anilistFetch<unknown>(ADVANCED_STUDIO_SEARCH_QUERY, {
@@ -961,6 +1002,25 @@ const HOME_FEED_QUERY = `
         ${MEDIA_CARD_FIELDS}
       }
     }
+    mangaTrending: Page(page: 1, perPage: 7) {
+      media(type: MANGA, sort: [TRENDING_DESC], isAdult: false) {
+        ${MEDIA_CARD_FIELDS}
+      }
+    }
+    reviews: Page(page: 1, perPage: 5) {
+      reviews(sort: [RATING_DESC]) {
+        id
+        summary
+        rating
+        ratingAmount
+        score
+        createdAt
+        updatedAt
+        siteUrl
+        user { id name avatar { medium } }
+        media { id type title { romaji english userPreferred } coverImage { large medium color } }
+      }
+    }
     airing: Page(perPage: 12) {
       airingSchedules(airingAt_greater: $airingStart, airingAt_lesser: $airingEnd, sort: [TIME]) {
         episode
@@ -980,6 +1040,8 @@ export interface HomeFeed {
   upcoming: Media[];
   alltimepopular: Media[];
   top100: Media[];
+  mangaTrending: Media[];
+  reviews: Review[];
   airingSchedules: AiringScheduleNode[];
 }
 
@@ -1021,6 +1083,8 @@ export async function getHomeFeed(
     upcoming: trimCardList(parsed.upcoming.media),
     alltimepopular: trimCardList(parsed.alltimepopular.media),
     top100: trimCardList(parsed.top100.media),
+    mangaTrending: trimCardList(parsed.mangaTrending.media),
+    reviews: parsed.reviews.reviews,
     airingSchedules: compact(parsed.airing.airingSchedules),
   };
 }
@@ -1517,6 +1581,35 @@ export async function getPopularStaff(page = 1): Promise<PopularPeople> {
   const data = await anilistFetch<unknown>(POPULAR_STAFF_QUERY, { page });
   const parsed = parseAniList(popularStaffResponseSchema, data);
   return { people: compact(parsed.Page.staff), pageInfo: parsed.Page.pageInfo };
+}
+
+const POPULAR_STUDIOS_QUERY = `
+  query PopularStudios($page: Int) {
+    Page(page: $page, perPage: 50) {
+      pageInfo { total hasNextPage }
+      studios(sort: [FAVOURITES_DESC]) {
+        id
+        name
+        isAnimationStudio
+        favourites
+      }
+    }
+  }
+`;
+
+export interface PopularStudios {
+  studios: SearchStudio[];
+  pageInfo: { total: number; hasNextPage: boolean };
+}
+
+export async function getPopularStudios(page = 1): Promise<PopularStudios> {
+  "use cache: remote";
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.popularPeople("studios", page));
+  cacheLife("home");
+
+  const data = await anilistFetch<unknown>(POPULAR_STUDIOS_QUERY, { page });
+  const parsed = parseAniList(popularStudiosResponseSchema, data);
+  return { studios: parsed.Page.studios, pageInfo: parsed.Page.pageInfo };
 }
 
 const USER_PROFILE_QUERY = `

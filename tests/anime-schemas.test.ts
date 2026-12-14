@@ -5,6 +5,7 @@ import {
   advancedMediaSearchResponseSchema,
   advancedPeopleSearchResponseSchema,
   advancedStudioSearchResponseSchema,
+  advancedUserSearchResponseSchema,
   animeCalendarResponseSchema,
   birthdaysResponseSchema,
   browseResponseSchema,
@@ -18,6 +19,7 @@ import {
   parseAniList,
   popularCharactersResponseSchema,
   popularStaffResponseSchema,
+  popularStudiosResponseSchema,
   reviewResponseSchema,
   reviewsIndexResponseSchema,
   seasonRankingsResponseSchema,
@@ -208,6 +210,20 @@ describe("AniList schemas", () => {
       studios: {
         studios: [{ id: 3, name: "WIT STUDIO", isAnimationStudio: true, favourites: 10 }],
       },
+      users: {
+        users: [
+          {
+            id: 7,
+            name: "KaizokuOtaku",
+            avatar: { medium: "a.jpg" },
+            statistics: {
+              anime: { count: 42, minutesWatched: 6000 },
+              manga: { count: 3, chaptersRead: 120 },
+            },
+          },
+          null,
+        ],
+      },
     });
 
     expect(search.anime.media).toHaveLength(1);
@@ -215,6 +231,30 @@ describe("AniList schemas", () => {
     expect(search.characters.characters[0]?.name.full).toBe("Eren Yeager");
     expect(search.staff.staff[0]?.image).toEqual({});
     expect(search.studios.studios[0]?.name).toBe("WIT STUDIO");
+    expect(search.users.users).toHaveLength(1);
+    expect(search.users.users[0]?.animeCount).toBe(42);
+    expect(search.users.users[0]?.minutesWatched).toBe(6000);
+    expect(search.users.users[0]?.chaptersRead).toBe(120);
+  });
+
+  test("parses popular studios and advanced user search pages", () => {
+    const studios = parseAniList(popularStudiosResponseSchema, {
+      Page: {
+        pageInfo: { total: 2, hasNextPage: false },
+        studios: [{ id: 858, name: "WIT STUDIO", isAnimationStudio: true, favourites: 5000 }, null],
+      },
+    });
+    expect(studios.Page.studios).toHaveLength(1);
+    expect(studios.Page.studios[0]?.name).toBe("WIT STUDIO");
+
+    const users = parseAniList(advancedUserSearchResponseSchema, {
+      Page: {
+        pageInfo: { total: 1, hasNextPage: false },
+        users: [{ id: 7, name: "KaizokuOtaku", avatar: null, statistics: null }],
+      },
+    });
+    expect(users.Page.users[0]?.avatar).toEqual({});
+    expect(users.Page.users[0]?.animeCount).toBeUndefined();
   });
 
   test("parses synonyms, trends, and birthdays", () => {

@@ -60,6 +60,13 @@ describe("advanced search params", () => {
     );
   });
 
+  test("parses the users type", () => {
+    expect(parseSearchParams({ q: "kaizo", type: "users" }).type).toBe("users");
+    expect(searchHref({ query: "kaizo", type: "users", page: 1 })).toBe(
+      "/search?q=kaizo&type=users",
+    );
+  });
+
   test("recognises media result types", () => {
     expect(isMediaSearch("anime")).toBe(true);
     expect(isMediaSearch("manga")).toBe(true);

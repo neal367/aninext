@@ -8,14 +8,14 @@ import { getGlobalSearch } from "@/features/anime/anime-queries";
 import { formatCount } from "@/features/anime/lib/entity-format";
 import { MAX_SEARCH_CHARS } from "@/features/anime/lib/filter-limits";
 import { safeRead } from "@/features/anime/lib/safe-read";
-import { characterHref, staffHref, studioHref } from "@/lib/routes";
+import { characterHref, staffHref, studioHref, userHref } from "@/lib/routes";
 
 import { EmptyState } from "./empty-state";
 import { MediaCard } from "./media-card";
 import { MediaGridSkeleton } from "./media-grid";
 import { SectionHeader } from "./section-header";
 
-import type { SearchPerson, SearchStudio } from "@/features/anime/types/anime";
+import type { SearchPerson, SearchStudio, SearchUser } from "@/features/anime/types/anime";
 import type { Route } from "next";
 
 function matchLabel(count: number): string {
@@ -41,8 +41,8 @@ export function SearchForm({ query, type = "all" }: { query: string; type?: stri
           name="q"
           defaultValue={query}
           maxLength={MAX_SEARCH_CHARS}
-          placeholder="Search anime, manga, characters, staff, studios"
-          aria-label="Search anime, manga, characters, staff, and studios"
+          placeholder="Search anime, manga, characters, staff, studios, users"
+          aria-label="Search anime, manga, characters, staff, studios, and users"
           autoComplete="off"
           className="h-11 w-full rounded-[2px] border border-border-soft bg-surface-1 pl-10 pr-3 font-mono text-[0.875rem] text-foreground placeholder:text-muted-foreground focus-ring"
         />
@@ -61,8 +61,9 @@ export async function SearchResults({ query }: { query: string }) {
   const result = await safeRead(() => getGlobalSearch(query));
   if ("error" in result) return <SourceErrorPanel info={result.error} />;
 
-  const { anime, manga, characters, staff, studios } = result.data;
-  const total = anime.length + manga.length + characters.length + staff.length + studios.length;
+  const { anime, manga, characters, staff, studios, users } = result.data;
+  const total =
+    anime.length + manga.length + characters.length + staff.length + studios.length + users.length;
   if (total === 0) return <SearchEmpty query={query} />;
 
   return (
@@ -121,7 +122,59 @@ export async function SearchResults({ query }: { query: string }) {
           </div>
         </section>
       )}
+
+      {users.length > 0 && (
+        <section aria-label="User results">
+          <SectionHeader title="Users" description={matchLabel(users.length)} />
+          <div className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
+            {users.map((user) => (
+              <SearchUserRow key={user.id} user={user} />
+            ))}
+          </div>
+        </section>
+      )}
     </div>
+  );
+}
+
+export function SearchUserRow({ user }: { user: SearchUser }) {
+  const meta = [
+    user.animeCount !== undefined ? `${formatCount(user.animeCount)} anime` : undefined,
+    user.chaptersRead !== undefined && user.chaptersRead > 0
+      ? `${formatCount(user.chaptersRead)} chapters`
+      : undefined,
+    user.minutesWatched !== undefined && user.minutesWatched > 0
+      ? `${formatCount(Math.round(user.minutesWatched / 60))}h watched`
+      : undefined,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  return (
+    <Link
+      href={userHref(user.name)}
+      className="group flex items-center gap-3 border-b border-border-soft py-2.5"
+    >
+      <div className="relative size-10 shrink-0 overflow-hidden rounded-full bg-surface-2">
+        {user.avatar.medium ? (
+          <MediaImage
+            src={user.avatar.medium}
+            alt={user.name}
+            fill
+            sizes="40px"
+            className="object-cover"
+          />
+        ) : (
+          <span className="flex size-full items-center justify-center font-mono text-[0.875rem] text-muted-foreground">
+            {user.name.charAt(0)}
+          </span>
+        )}
+      </div>
+      <div className="min-w-0">
+        <p className="row-name">{user.name}</p>
+        {meta && <p className="row-sub">{meta}</p>}
+      </div>
+    </Link>
   );
 }
 
@@ -183,7 +236,7 @@ export function SearchEmpty({ query }: { query?: string | undefined }) {
         description={
           query
             ? "Try a shorter name or a different spelling."
-            : "Find anime, manga, characters, staff, and studios."
+            : "Find anime, manga, characters, staff, studios, and users."
         }
       />
     </div>

@@ -48,7 +48,7 @@ export const ANIME_CACHE = {
   /** Today's AniList birthdays. */
   birthdays: "anime:birthdays",
   /** One page of the most-favourited characters or staff. */
-  popularPeople: (kind: "characters" | "staff", page: number) =>
+  popularPeople: (kind: "characters" | "staff" | "studios", page: number) =>
     `anime:people:popular:${kind}:${page}` as const,
   /** One title's complete relation graph for the franchise timeline. */
   franchise: (id: number) => `anime:franchise:${id}` as const,

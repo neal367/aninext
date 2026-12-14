@@ -583,12 +583,22 @@ export interface SearchStudio {
   favourites?: number | undefined;
 }
 
+export interface SearchUser {
+  id: number;
+  name: string;
+  avatar: { medium?: string | undefined; large?: string | undefined };
+  animeCount?: number | undefined;
+  minutesWatched?: number | undefined;
+  chaptersRead?: number | undefined;
+}
+
 export interface GlobalSearchResults {
   anime: Media[];
   manga: Media[];
   characters: SearchPerson[];
   staff: SearchPerson[];
   studios: SearchStudio[];
+  users: SearchUser[];
 }
 
 export interface AdvancedMediaSearch {
@@ -609,7 +619,14 @@ export interface AdvancedStudioSearch {
   pageInfo: PageInfo;
 }
 
+export interface AdvancedUserSearch {
+  type: "users";
+  users: SearchUser[];
+  pageInfo: PageInfo;
+}
+
 export type AdvancedSearchResult =
   | AdvancedMediaSearch
   | AdvancedPeopleSearch
-  | AdvancedStudioSearch;
+  | AdvancedStudioSearch
+  | AdvancedUserSearch;
