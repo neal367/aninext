@@ -45,7 +45,7 @@ export async function ThreadListSection({ sort, page }: { sort: ThreadSortParam;
       <div
         role="group"
         aria-label="Thread sort"
-        className="mt-6 inline-flex rounded-[2px] border border-border-soft p-0.5"
+        className="sticky top-[4.25rem] z-30 mt-6 inline-flex rounded-[2px] border border-border-soft bg-background/85 p-0.5 shadow-sm backdrop-blur-2xl"
       >
         {SORT_TABS.map((tab) => (
           <Link

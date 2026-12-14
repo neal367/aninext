@@ -56,7 +56,7 @@ function UserLists({
     params.status;
 
   return (
-    <section aria-label={`${typeLabel} list`} className="rule pt-12">
+    <section id="lists" aria-label={`${typeLabel} list`} className="rule scroll-mt-32 pt-12">
       <SectionHeader
         title={`${typeLabel} list`}
         description={`${statusLabel} · showing ${data.entries.length}`}

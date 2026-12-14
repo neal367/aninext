@@ -32,7 +32,7 @@ export async function UserCustomListsSection({ name }: { name: string }) {
   if (anime?.length === 0 && manga?.length === 0) return null;
 
   return (
-    <section aria-label="Custom lists" className="rule pt-12">
+    <section id="custom-lists" aria-label="Custom lists" className="rule scroll-mt-32 pt-12">
       <SectionHeader title="Custom lists" />
       {anime && anime.length > 0 && <CustomGroups title="Anime" groups={anime} mediaType="ANIME" />}
       {manga && manga.length > 0 && <CustomGroups title="Manga" groups={manga} mediaType="MANGA" />}
@@ -136,7 +136,7 @@ function CustomEntryRow({ entry, mediaType }: { entry: UserListEntry; mediaType:
 
 export function UserCustomListsSkeleton() {
   return (
-    <section aria-label="Custom lists" className="rule pt-12">
+    <section id="custom-lists" aria-label="Custom lists" className="rule scroll-mt-32 pt-12">
       <div className="mb-6 border-b border-border-soft pb-4">
         <div className="shimmer h-8 w-40 rounded-[2px]" />
       </div>

@@ -111,7 +111,11 @@ export function EntityWorkRow({ media, meta }: { media: EntityMedia; meta?: stri
     .join(" · ");
 
   return (
-    <Link href={mediaHref(media)} className="group flex items-center gap-3 py-2.5">
+    <Link
+      href={mediaHref(media)}
+      transitionTypes={["nav-forward"]}
+      className="group flex min-h-14 items-center gap-3 py-3 focus-ring"
+    >
       <div className="relative h-14 w-10 shrink-0 overflow-hidden rounded-[2px] bg-surface-2">
         {cover ? (
           <MediaImage

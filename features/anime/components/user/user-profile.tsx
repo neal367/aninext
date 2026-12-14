@@ -22,6 +22,7 @@ import {
   userFavouritesHref,
 } from "@/lib/routes";
 
+import { DetailAnchorNav } from "../detail/detail-anchor-nav";
 import { MediaCard } from "../shared/media-card";
 import { SectionHeader } from "../shared/section-header";
 import { UserCustomListsSection, UserCustomListsSkeleton } from "./user-custom-lists";
@@ -63,6 +64,12 @@ export function UserProfile({
 }) {
   const about = stripHtml(user.about);
   const joined = formatReviewDate(user.createdAt);
+  const hasFavourites =
+    user.favourites.anime.length > 0 ||
+    user.favourites.manga.length > 0 ||
+    user.favourites.characters.length > 0 ||
+    user.favourites.staff.length > 0 ||
+    user.favourites.studios.length > 0;
   const site = isSafeExternalUrl(user.siteUrl) ? user.siteUrl : undefined;
   const avatar = user.avatar.large ?? user.avatar.medium;
   const banner = user.bannerImage;
@@ -148,7 +155,19 @@ export function UserProfile({
         )}
       </section>
 
-      <section aria-label="Statistics" className="mt-10 grid gap-4 sm:grid-cols-2">
+      <DetailAnchorNav
+        items={[
+          { id: "statistics", label: "Statistics" },
+          { id: "lists", label: "Lists" },
+          ...(hasFavourites ? [{ id: "favourites", label: "Favourites" }] : []),
+        ]}
+      />
+
+      <section
+        id="statistics"
+        aria-label="Statistics"
+        className="mt-10 grid scroll-mt-32 gap-4 sm:grid-cols-2"
+      >
         <StatCard title="Anime" stats={user.statistics.anime} kind="anime" />
         <StatCard title="Manga" stats={user.statistics.manga} kind="manga" />
       </section>
@@ -224,7 +243,7 @@ function Favourites({ name, favourites }: { name: string; favourites: UserFavour
   }
 
   return (
-    <section aria-label="Favourites" className="rule pt-12">
+    <section id="favourites" aria-label="Favourites" className="rule scroll-mt-32 pt-12">
       <SectionHeader
         title="Favourites"
         action={

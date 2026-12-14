@@ -77,7 +77,7 @@ export async function ActivityFeedSection({
       <div
         role="group"
         aria-label="Activity type"
-        className="mt-6 inline-flex rounded-[2px] border border-border-soft p-0.5"
+        className="sticky top-[4.25rem] z-30 mt-6 inline-flex rounded-[2px] border border-border-soft bg-background/85 p-0.5 shadow-sm backdrop-blur-2xl"
       >
         {TYPE_TABS.map((tab) => (
           <Link
