@@ -63,6 +63,29 @@ export function shiftSeason(
   return { season: SEASONS[nextIndex] ?? SEASONS[0], seasonYear };
 }
 
+/**
+ * FuzzyDateInt bounds for one season, for media types with no `seasonYear`
+ * (manga). Mirrors the calendar-quarter mapping `getCurrentSeason` uses:
+ * `greater` is the day before the season's first day, `lesser` the first
+ * day after it (both exclusive upstream, hence the day-before/less-than
+ * shape already used by browse year/decade bounds).
+ */
+export function seasonDateBounds(
+  season: Season,
+  year: number,
+): { greater: number; lesser: number } {
+  switch (season) {
+    case "WINTER":
+      return { greater: (year - 1) * 10_000 + 1231, lesser: year * 10_000 + 401 };
+    case "SPRING":
+      return { greater: year * 10_000 + 331, lesser: year * 10_000 + 701 };
+    case "SUMMER":
+      return { greater: year * 10_000 + 630, lesser: year * 10_000 + 1001 };
+    case "FALL":
+      return { greater: year * 10_000 + 930, lesser: (year + 1) * 10_000 + 101 };
+  }
+}
+
 /** `FALL` → `Fall`. */
 export function formatSeasonLabel(season: Season): string {
   return season.charAt(0) + season.slice(1).toLowerCase();

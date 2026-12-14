@@ -75,8 +75,13 @@ export function reviewsHref(page: number): Route<string> {
 }
 
 /** One season's rankings; the season is lowercased for a readable URL. */
-export function rankingsHref(season: string, year: number): Route<string> {
-  return `/rankings?season=${season.toLowerCase()}&year=${year}` as Route<string>;
+export function rankingsHref(
+  season: string,
+  year: number,
+  mediaType: "ANIME" | "MANGA" = "ANIME",
+): Route<string> {
+  const typeParam = mediaType === "MANGA" ? "&type=manga" : "";
+  return `/rankings?season=${season.toLowerCase()}&year=${year}${typeParam}` as Route<string>;
 }
 
 /** One anime's upcoming episodes as an iCalendar feed. */

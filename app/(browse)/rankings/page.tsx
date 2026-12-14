@@ -24,26 +24,33 @@ function resolveSeason(sp: Record<string, string | string[] | undefined>) {
   return { season, year };
 }
 
+function parseMediaType(value: string | string[] | undefined): "ANIME" | "MANGA" {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return raw?.trim().toLowerCase() === "manga" ? "MANGA" : "ANIME";
+}
+
 export async function generateMetadata({
   searchParams,
 }: Pick<PageProps<"/rankings">, "searchParams">): Promise<Metadata> {
   const sp = await searchParams;
   const season = parseSeason(typeof sp["season"] === "string" ? sp["season"] : undefined);
   const year = parseYear(sp["year"]);
+  const mediaType = parseMediaType(sp["type"]);
+  const noun = mediaType === "MANGA" ? "manga" : "anime";
 
   if (!season || year === undefined) {
     return {
-      title: "Anime rankings",
-      description: "Top-rated and most popular anime by season.",
+      title: `${noun === "anime" ? "Anime" : "Manga"} rankings`,
+      description: `Top-rated and most popular ${noun} by season.`,
       alternates: { canonical: "/rankings" },
     };
   }
 
   const label = `${formatSeasonLabel(season)} ${year}`;
   return {
-    title: `${label} anime rankings`,
-    description: `The highest-rated and most popular anime of ${label}.`,
-    alternates: { canonical: rankingsHref(season, year) },
+    title: `${label} ${noun} rankings`,
+    description: `The highest-rated and most popular ${noun} of ${label}.`,
+    alternates: { canonical: rankingsHref(season, year, mediaType) },
   };
 }
 
@@ -64,5 +71,5 @@ async function RankingsResolver({ sp }: { sp: Record<string, string | string[] |
   // route can still prerender its instant shell.
   await io();
   const { season, year } = resolveSeason(sp);
-  return <SeasonRankingsView season={season} year={year} />;
+  return <SeasonRankingsView season={season} year={year} mediaType={parseMediaType(sp["type"])} />;
 }

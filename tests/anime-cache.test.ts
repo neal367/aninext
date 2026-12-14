@@ -45,6 +45,9 @@ describe("ANIME_CACHE", () => {
     expect(ANIME_CACHE.mediaCast(21, 3)).toBe("anime:cast:21:3");
     expect(ANIME_CACHE.mediaEpisodes(21)).toBe("anime:episodes:21");
     expect(ANIME_CACHE.rankings("FALL", 2026)).toBe("anime:rankings:FALL:2026");
+    expect(ANIME_CACHE.rankings("FALL", 2026, "MANGA")).toBe("anime:rankings:manga:FALL:2026");
+    expect(ANIME_CACHE.yearLanding(1998)).toBe("anime:year:1998");
+    expect(ANIME_CACHE.decadeLanding(1990)).toBe("anime:decade:1990");
     expect(ANIME_CACHE.birthdays).toBe("anime:birthdays");
     expect(ANIME_CACHE.franchise(21)).toBe("anime:franchise:21");
   });

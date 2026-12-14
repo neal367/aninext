@@ -1,5 +1,6 @@
 import { getSitemapIds } from "@/features/anime/anime-queries";
 import { COLLECTIONS, MANGA_COLLECTIONS } from "@/features/anime/lib/collection-config";
+import { FILTER_DECADES } from "@/features/anime/lib/filter-core";
 import { GENRES } from "@/features/anime/lib/genres";
 import { COUNTRY_LANDINGS, FORMAT_LANDINGS, SOURCE_LANDINGS } from "@/features/anime/lib/landings";
 import { SITE_URL } from "@/lib/site";
@@ -119,6 +120,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })),
     ...SOURCE_LANDINGS.map((def) => ({
       url: `${BASE}/source/${def.param}`,
+      changeFrequency: "weekly" as const,
+      priority: 0.6,
+    })),
+    ...FILTER_DECADES.map((decade) => ({
+      url: `${BASE}/decade/${decade}`,
       changeFrequency: "weekly" as const,
       priority: 0.6,
     })),

@@ -1,8 +1,10 @@
 import {
   FILTER_COUNTRIES,
+  FILTER_DECADES,
   FILTER_FORMATS,
   FILTER_SOURCES,
   MANGA_FILTER_FORMATS,
+  isValidFilterYear,
 } from "./filter-core";
 import { formatCountry, formatFormat, formatSource } from "./labels";
 
@@ -41,4 +43,17 @@ export const parseSourceLanding = byParam(SOURCE_LANDINGS);
 
 export function countryLandingLabel(code: MediaCountry): string {
   return formatCountry(code);
+}
+
+/** `/year/[year]` accepts any well-formed filter year (1900–2100). */
+export function parseYearLanding(param: string | null | undefined): number | null {
+  if (!param || !isValidFilterYear(param.trim())) return null;
+  return Number(param.trim());
+}
+
+/** `/decade/[decade]` accepts the browse decade vocabulary (1980s–2020s). */
+export function parseDecadeLanding(param: string | null | undefined): number | null {
+  if (!param) return null;
+  const value = Number(param.trim());
+  return (FILTER_DECADES as readonly number[]).includes(value) ? value : null;
 }

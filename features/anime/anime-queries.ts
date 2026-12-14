@@ -65,7 +65,7 @@ import { getCollectionConfig } from "./lib/collection-config";
 import { buildFilterHash, formatsForMediaType } from "./lib/filter-core";
 import { MAX_SEARCH_CHARS } from "./lib/filter-limits";
 import { stripHtml } from "./lib/media-helpers";
-import { shiftSeason } from "./lib/season";
+import { seasonDateBounds, shiftSeason } from "./lib/season";
 import { studioSortToApi } from "./lib/studio";
 
 import type { SearchParamsState } from "./lib/advanced-search";
@@ -652,6 +652,43 @@ export async function getSourceLanding(source: MediaSource): Promise<FacetLandin
   return { anime: trimCardList(parsed.anime.media), manga: trimCardList(parsed.manga.media) };
 }
 
+const DATE_WINDOW_LANDING_QUERY = `
+  query DateWindowLanding($greater: FuzzyDateInt, $lesser: FuzzyDateInt) {
+    anime: Page(page: 1, perPage: 12) {
+      media(type: ANIME, startDate_greater: $greater, startDate_lesser: $lesser, sort: [SCORE_DESC], isAdult: false) {
+        ${LANDING_MEDIA_FIELDS}
+      }
+    }
+    manga: Page(page: 1, perPage: 12) {
+      media(type: MANGA, startDate_greater: $greater, startDate_lesser: $lesser, sort: [SCORE_DESC], isAdult: false) {
+        ${LANDING_MEDIA_FIELDS}
+      }
+    }
+  }
+`;
+
+async function getDateWindowLanding(greater: number, lesser: number): Promise<FacetLanding> {
+  const data = await anilistFetch<unknown>(DATE_WINDOW_LANDING_QUERY, { greater, lesser });
+  const parsed = parseAniList(formatLandingResponseSchema, data);
+  return { anime: trimCardList(parsed.anime.media), manga: trimCardList(parsed.manga.media) };
+}
+
+/** Top titles that started in one calendar year. */
+export async function getYearLanding(year: number): Promise<FacetLanding> {
+  "use cache: remote";
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.yearLanding(year));
+  cacheLife("static");
+  return getDateWindowLanding((year - 1) * 10_000 + 1231, (year + 1) * 10_000 + 101);
+}
+
+/** Top titles that started in one decade (bounds mirror the browse filter). */
+export async function getDecadeLanding(decade: number): Promise<FacetLanding> {
+  "use cache: remote";
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.decadeLanding(decade));
+  cacheLife("static");
+  return getDateWindowLanding((decade - 1) * 10_000 + 1231, (decade + 10) * 10_000 + 101);
+}
+
 const RECOMMENDATIONS_QUERY = `
   query Recommendations($page: Int, $mediaId: Int) {
     Page(page: $page, perPage: 24) {
@@ -1134,6 +1171,29 @@ const SEASON_RANKINGS_QUERY = `
   }
 `;
 
+const MANGA_SEASON_RANKINGS_QUERY = `
+  query MangaSeasonRankings(
+    $ratedGreater: FuzzyDateInt, $ratedLesser: FuzzyDateInt,
+    $nextGreater: FuzzyDateInt, $nextLesser: FuzzyDateInt
+  ) {
+    rated: Page(page: 1, perPage: 10) {
+      media(type: MANGA, startDate_greater: $ratedGreater, startDate_lesser: $ratedLesser, sort: [SCORE_DESC], isAdult: false) {
+        ${MEDIA_SUMMARY_FIELDS}
+      }
+    }
+    popular: Page(page: 1, perPage: 10) {
+      media(type: MANGA, startDate_greater: $ratedGreater, startDate_lesser: $ratedLesser, sort: [POPULARITY_DESC], isAdult: false) {
+        ${MEDIA_SUMMARY_FIELDS}
+      }
+    }
+    upcoming: Page(page: 1, perPage: 10) {
+      media(type: MANGA, startDate_greater: $nextGreater, startDate_lesser: $nextLesser, sort: [POPULARITY_DESC], isAdult: false) {
+        ${MEDIA_SUMMARY_FIELDS}
+      }
+    }
+  }
+`;
+
 export interface SeasonRankings {
   rated: Media[];
   popular: Media[];
@@ -1147,18 +1207,29 @@ export interface SeasonRankings {
 export async function getSeasonRankings(
   season: MediaSeason,
   year: number,
+  mediaType: MediaType = "ANIME",
 ): Promise<SeasonRankings> {
   "use cache: remote";
-  cacheTag(ANIME_CACHE.all, ANIME_CACHE.rankings(season, year));
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.rankings(season, year, mediaType));
   cacheLife("home");
 
   const next = shiftSeason(season, year, 1);
-  const data = await anilistFetch<unknown>(SEASON_RANKINGS_QUERY, {
-    season,
-    year,
-    nextSeason: next.season,
-    nextYear: next.seasonYear,
-  });
+  // Manga carries no seasonYear, so its "season" is a start-date window
+  // (calendar quarters, matching getCurrentSeason) instead of enum args.
+  const data =
+    mediaType === "MANGA"
+      ? await anilistFetch<unknown>(MANGA_SEASON_RANKINGS_QUERY, {
+          ratedGreater: seasonDateBounds(season, year).greater,
+          ratedLesser: seasonDateBounds(season, year).lesser,
+          nextGreater: seasonDateBounds(next.season, next.seasonYear).greater,
+          nextLesser: seasonDateBounds(next.season, next.seasonYear).lesser,
+        })
+      : await anilistFetch<unknown>(SEASON_RANKINGS_QUERY, {
+          season,
+          year,
+          nextSeason: next.season,
+          nextYear: next.seasonYear,
+        });
   const parsed = parseAniList(seasonRankingsResponseSchema, data);
 
   return {

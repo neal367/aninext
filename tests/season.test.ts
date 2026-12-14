@@ -4,6 +4,7 @@ import {
   formatSeasonLabel,
   getCurrentSeason,
   parseSeason,
+  seasonDateBounds,
   shiftSeason,
 } from "@/features/anime/lib/season";
 
@@ -47,6 +48,25 @@ describe("shiftSeason", () => {
     expect(shiftSeason("FALL", 2026, 1)).toEqual({ season: "WINTER", seasonYear: 2027 });
     expect(shiftSeason("WINTER", 2026, -1)).toEqual({ season: "FALL", seasonYear: 2025 });
     expect(shiftSeason("SPRING", 2026, 4)).toEqual({ season: "SPRING", seasonYear: 2027 });
+  });
+});
+
+describe("seasonDateBounds", () => {
+  test("covers each calendar quarter with exclusive FuzzyDateInt bounds", () => {
+    expect(seasonDateBounds("WINTER", 2026)).toEqual({ greater: 20251231, lesser: 20260401 });
+    expect(seasonDateBounds("SPRING", 2026)).toEqual({ greater: 20260331, lesser: 20260701 });
+    expect(seasonDateBounds("SUMMER", 2026)).toEqual({ greater: 20260630, lesser: 20261001 });
+    expect(seasonDateBounds("FALL", 2026)).toEqual({ greater: 20260930, lesser: 20270101 });
+  });
+
+  test("quarters tile without gaps", () => {
+    // Apr 1 (winter's exclusive lesser) is the day after Mar 31 (spring's
+    // exclusive greater) — numeric FuzzyDateInt subtraction does not cross
+    // month boundaries, so compare ordinally instead.
+    const winter = seasonDateBounds("WINTER", 2026);
+    const spring = seasonDateBounds("SPRING", 2026);
+    expect(spring.greater).toBeLessThan(winter.lesser);
+    expect(winter.lesser - spring.greater).toBe(70);
   });
 });
 

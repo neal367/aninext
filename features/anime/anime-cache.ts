@@ -62,7 +62,14 @@ export const ANIME_CACHE = {
   /** Full streaming-episode list and upcoming schedule for one anime. */
   mediaEpisodes: (id: number) => `anime:episodes:${id}` as const,
   /** One season's ranking set. */
-  rankings: (season: string, year: number) => `anime:rankings:${season}:${year}` as const,
+  rankings: (season: string, year: number, mediaType: MediaType = "ANIME") =>
+    mediaType === "MANGA"
+      ? (`anime:rankings:manga:${season}:${year}` as const)
+      : (`anime:rankings:${season}:${year}` as const),
+  /** One release-year landing page with anime + manga picks. */
+  yearLanding: (year: number) => `anime:year:${year}` as const,
+  /** One decade landing page with anime + manga picks. */
+  decadeLanding: (decade: number) => `anime:decade:${decade}` as const,
   /** Today's AniList birthdays. */
   birthdays: "anime:birthdays",
   /** One page of the most-favourited characters or staff. */

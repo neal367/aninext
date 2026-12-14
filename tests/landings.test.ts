@@ -5,8 +5,10 @@ import {
   FORMAT_LANDINGS,
   SOURCE_LANDINGS,
   parseCountryLanding,
+  parseDecadeLanding,
   parseFormatLanding,
   parseSourceLanding,
+  parseYearLanding,
 } from "@/features/anime/lib/landings";
 
 describe("landing param parsing", () => {
@@ -30,6 +32,17 @@ describe("landing param parsing", () => {
     expect(parseSourceLanding("light_novel")?.value).toBe("LIGHT_NOVEL");
     expect(parseSourceLanding("PICTURE_BOOK")?.label).toBe("Picture book");
     expect(parseSourceLanding("book")).toBeNull();
+  });
+
+  test("years and decades validate like browse filters", () => {
+    expect(parseYearLanding("1998")).toBe(1998);
+    expect(parseYearLanding("98")).toBeNull();
+    expect(parseYearLanding("1899")).toBeNull();
+    expect(parseYearLanding("abcd")).toBeNull();
+    expect(parseDecadeLanding("1990")).toBe(1990);
+    expect(parseDecadeLanding("2020")).toBe(2020);
+    expect(parseDecadeLanding("1970")).toBeNull();
+    expect(parseDecadeLanding("2025")).toBeNull();
   });
 
   test("vocabularies are complete and unique", () => {

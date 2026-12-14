@@ -12,16 +12,31 @@ import { MediaCard } from "./media-card";
 import { MediaGridSkeleton } from "./media-grid";
 import { SectionHeader } from "./section-header";
 
-import type { MediaSeason } from "@/features/anime/types/anime";
+import type { MediaSeason, MediaType } from "@/features/anime/types/anime";
 
-export async function SeasonRankingsView({ season, year }: { season: MediaSeason; year: number }) {
-  const result = await safeRead(() => getSeasonRankings(season, year));
+export async function SeasonRankingsView({
+  season,
+  year,
+  mediaType = "ANIME",
+}: {
+  season: MediaSeason;
+  year: number;
+  mediaType?: MediaType | undefined;
+}) {
+  const result = await safeRead(() => getSeasonRankings(season, year, mediaType));
   if ("error" in result) return <SourceErrorPanel info={result.error} />;
 
-  return <SeasonRankingsContent rankings={result.data} />;
+  return <SeasonRankingsContent rankings={result.data} mediaType={mediaType} />;
 }
 
-export function SeasonRankingsContent({ rankings }: { rankings: SeasonRankings }) {
+export function SeasonRankingsContent({
+  rankings,
+  mediaType = "ANIME",
+}: {
+  rankings: SeasonRankings;
+  mediaType?: MediaType | undefined;
+}) {
+  const noun = mediaType === "MANGA" ? "manga" : "anime";
   const previous = shiftSeason(rankings.season, rankings.seasonYear, -1);
   const next = shiftSeason(rankings.season, rankings.seasonYear, 1);
 
@@ -35,17 +50,37 @@ export function SeasonRankingsContent({ rankings }: { rankings: SeasonRankings }
           {formatSeasonLabel(rankings.season)} {rankings.seasonYear}
         </h1>
         <p className="mt-4 max-w-xl text-[0.95rem] leading-7 text-muted-foreground">
-          The highest-rated and most popular anime of the season.
+          The highest-rated and most popular {noun} of the season.
         </p>
+        <div
+          role="group"
+          aria-label="Ranking type"
+          className="mt-5 inline-flex rounded-[2px] border border-border-soft p-0.5"
+        >
+          {(["ANIME", "MANGA"] as const).map((type) => (
+            <Link
+              key={type}
+              href={rankingsHref(rankings.season, rankings.seasonYear, type)}
+              {...(mediaType === type ? { "aria-current": "page" as const } : {})}
+              className={
+                mediaType === type
+                  ? "inline-flex min-h-8 items-center rounded-[2px] bg-signal px-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-white transition-colors focus-ring"
+                  : "inline-flex min-h-8 items-center rounded-[2px] px-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:text-foreground focus-ring"
+              }
+            >
+              {type === "ANIME" ? "Anime" : "Manga"}
+            </Link>
+          ))}
+        </div>
         <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground">
           <Link
-            href={rankingsHref(previous.season, previous.seasonYear)}
+            href={rankingsHref(previous.season, previous.seasonYear, mediaType)}
             className="underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
           >
             ← {formatSeasonLabel(previous.season)} {previous.seasonYear}
           </Link>
           <Link
-            href={rankingsHref(next.season, next.seasonYear)}
+            href={rankingsHref(next.season, next.seasonYear, mediaType)}
             className="underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
           >
             {formatSeasonLabel(next.season)} {next.seasonYear} →
