@@ -1,0 +1,65 @@
+import { Suspense } from "react";
+
+import { ErrorBoundary } from "@/components/ui/error-boundary";
+import { getAnimePageBatch } from "@/features/anime/anime-queries";
+import {
+  MediaReviewsSection,
+  MediaReviewsSkeleton,
+} from "@/features/anime/components/media-reviews";
+import { parseEntityId } from "@/features/anime/lib/entity";
+import { getMediaTitle } from "@/features/anime/lib/media-helpers";
+
+import type { MediaReviewSort } from "@/features/anime/types/anime";
+import type { Metadata } from "next";
+
+function parsePage(value: string | string[] | undefined): number {
+  if (typeof value !== "string" || !/^\d+$/.test(value)) return 1;
+  const page = Number(value);
+  if (!Number.isSafeInteger(page) || page <= 0) return 1;
+  return Math.min(page, 100);
+}
+
+function parseSort(value: string | string[] | undefined): MediaReviewSort {
+  return value === "newest" || value === "score" ? value : "rating";
+}
+
+export async function generateMetadata({
+  params,
+}: Pick<PageProps<"/anime/[id]/reviews">, "params">): Promise<Metadata> {
+  const { id } = await params;
+  const animeId = parseEntityId(id);
+  if (animeId === null) return {};
+
+  try {
+    const { media } = await getAnimePageBatch(animeId);
+    if (!media) return {};
+    const title = getMediaTitle(media);
+    return {
+      title: `${title} reviews`,
+      description: `Community reviews of ${title}.`,
+      alternates: { canonical: `/anime/${animeId}/reviews` },
+    };
+  } catch {
+    return {};
+  }
+}
+
+export default function AnimeReviewsPage({
+  params,
+  searchParams,
+}: PageProps<"/anime/[id]/reviews">) {
+  return (
+    <ErrorBoundary title="Reviews failed to load">
+      <Suspense fallback={<MediaReviewsSkeleton />}>
+        {Promise.all([params, searchParams]).then(([{ id }, sp]) => (
+          <MediaReviewsSection
+            id={parseEntityId(id)}
+            mediaType="ANIME"
+            page={parsePage(sp["page"])}
+            sort={parseSort(sp["sort"])}
+          />
+        ))}
+      </Suspense>
+    </ErrorBoundary>
+  );
+}

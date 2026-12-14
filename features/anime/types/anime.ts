@@ -81,6 +81,8 @@ export interface Media {
   synonyms?: string[] | undefined;
   averageScore?: number | undefined;
   meanScore?: number | undefined;
+  weightedScore?: number | undefined;
+  isLicensed?: boolean | undefined;
   popularity?: number | undefined;
   favourites?: number | undefined;
   source?: string | undefined;
@@ -127,18 +129,43 @@ export interface PageInfo {
   hasNextPage: boolean;
 }
 
+/**
+ * Dub languages fetched for `voiceActors(language:)`. AniList rejects more
+ * than eight aliases of one field in a single selection set ("may use at
+ * most 8 response keys"), so HEBREW and HUNGARIAN from the full
+ * `StaffLanguage` enum are deliberately not fetched.
+ */
+export type StaffLanguage =
+  | "JAPANESE"
+  | "ENGLISH"
+  | "KOREAN"
+  | "ITALIAN"
+  | "SPANISH"
+  | "PORTUGUESE"
+  | "FRENCH"
+  | "GERMAN";
+
+export const STAFF_LANGUAGES: readonly StaffLanguage[] = [
+  "JAPANESE",
+  "ENGLISH",
+  "KOREAN",
+  "ITALIAN",
+  "SPANISH",
+  "PORTUGUESE",
+  "FRENCH",
+  "GERMAN",
+] as const;
+
+export interface VoiceActorCredit {
+  id: number;
+  name: { full: string };
+  image: { medium: string };
+}
+
 export interface CharacterEdge {
   role: string;
-  voiceActors: {
-    id: number;
-    name: { full: string };
-    image: { medium: string };
-  }[];
-  voiceActorsEnglish: {
-    id: number;
-    name: { full: string };
-    image: { medium: string };
-  }[];
+  /** Voice credits keyed by dub language; absent languages have no dub cast. */
+  voiceActorsByLanguage: Partial<Record<StaffLanguage, VoiceActorCredit[]>>;
   node: {
     id: number;
     name: { full: string };
@@ -183,6 +210,9 @@ export interface RelationEdge {
 export interface RecommendationNode {
   /** AniList returns null when the recommended entry was removed or hidden. */
   mediaRecommendation: Media | null;
+  /** Community votes for this pairing. */
+  rating?: number | undefined;
+  user?: { id: number; name: string } | undefined;
 }
 
 export interface AiringScheduleNode {
@@ -239,6 +269,13 @@ export interface StatusDistribution {
 export interface MediaStats {
   scoreDistribution: ScoreDistribution[];
   statusDistribution: StatusDistribution[];
+  /** Average score after each episode; empty for manga and unreleased titles. */
+  airingProgression: AiringProgressionPoint[];
+}
+
+export interface AiringProgressionPoint {
+  episode: number;
+  score: number;
 }
 
 export interface Review {
@@ -249,6 +286,7 @@ export interface Review {
   ratingAmount?: number | undefined;
   score?: number | undefined;
   createdAt?: number | undefined;
+  updatedAt?: number | undefined;
   siteUrl?: string | undefined;
   user: {
     id?: number | undefined;
@@ -396,17 +434,35 @@ export interface StaffProfile {
   yearsActive?: number[] | undefined;
   homeTown?: string | undefined;
   bloodType?: string | undefined;
+  height?: HeightInfo | undefined;
   favourites?: number | undefined;
   siteUrl?: string | undefined;
   staffMedia: StaffRoleEdge[];
   characterMedia: StaffVoiceEdge[];
 }
 
+/** AniList `HeightValue`: metric centimeters plus a human imperial string. */
+export interface HeightValue {
+  metric?: number | undefined;
+  imperial?: string | undefined;
+}
+
+/** AniList `Height` object: a single stated height, or a min–max range. */
+export interface HeightInfo {
+  initial?: HeightValue | undefined;
+  min?: HeightValue | undefined;
+  max?: HeightValue | undefined;
+}
+
 export interface CharacterRoleEdge {
   characterRole: string;
   voiceActors: { id: number; name: { full: string } }[];
+  voiceActorsEnglish: { id: number; name: { full: string } }[];
   node: EntityMedia;
 }
+
+/** Sort modes for a per-title review listing; URL params stay lowercase. */
+export type MediaReviewSort = "rating" | "newest" | "score";
 
 export interface CharacterProfile {
   id: number;
@@ -421,6 +477,7 @@ export interface CharacterProfile {
   dateOfBirth?: FuzzyDate | undefined;
   age?: string | undefined;
   bloodType?: string | undefined;
+  height?: HeightInfo | undefined;
   favourites?: number | undefined;
   siteUrl?: string | undefined;
   appearances: CharacterRoleEdge[];

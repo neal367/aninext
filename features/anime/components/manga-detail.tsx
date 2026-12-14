@@ -9,7 +9,7 @@ import { getMangaPageBatch } from "@/features/anime/anime-queries";
 import { mangaJsonLd } from "@/features/anime/lib/json-ld";
 import { getPrimaryAuthors } from "@/features/anime/lib/manga";
 import { safeRead } from "@/features/anime/lib/safe-read";
-import { mediaFranchiseHref } from "@/lib/routes";
+import { mediaCastHref, mediaFranchiseHref, mediaReviewsHref } from "@/lib/routes";
 
 import { AnimeCharacters, AnimeCharactersSkeleton } from "./anime-characters";
 import { AnimeRecommendations, AnimeRecommendationsSkeleton } from "./anime-recommendations";
@@ -40,6 +40,7 @@ export function MangaDetail({ batch }: { batch: MangaPageBatch }) {
   const hasStats = Boolean(
     media.stats?.scoreDistribution.length ||
     media.stats?.statusDistribution.length ||
+    media.stats?.airingProgression.length ||
     media.rankings?.length ||
     media.trends?.length ||
     media.popularity !== undefined ||
@@ -64,7 +65,7 @@ export function MangaDetail({ batch }: { batch: MangaPageBatch }) {
             <SectionHeader title="Characters" />
             <ErrorBoundary title="Characters failed to load">
               <Suspense fallback={<AnimeCharactersSkeleton />}>
-                <AnimeCharacters edges={characters} />
+                <AnimeCharacters edges={characters} castHref={mediaCastHref(media)} />
               </Suspense>
             </ErrorBoundary>
           </section>
@@ -74,7 +75,7 @@ export function MangaDetail({ batch }: { batch: MangaPageBatch }) {
               title="Reviews"
               action={
                 <Link
-                  href="/reviews"
+                  href={mediaReviewsHref(media)}
                   className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
                 >
                   All reviews

@@ -9,7 +9,7 @@ import { getAnimePageBatch } from "@/features/anime/anime-queries";
 import { animeJsonLd } from "@/features/anime/lib/json-ld";
 import { getMediaTitle } from "@/features/anime/lib/media-helpers";
 import { safeRead } from "@/features/anime/lib/safe-read";
-import { franchiseHref } from "@/lib/routes";
+import { franchiseHref, mediaCastHref, mediaReviewsHref } from "@/lib/routes";
 
 import { AnimeAiringSchedule, AnimeAiringScheduleSkeleton } from "./anime-airing-schedule";
 import { AnimeCharacters, AnimeCharactersSkeleton } from "./anime-characters";
@@ -46,6 +46,7 @@ export function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAni
   const hasStats = Boolean(
     media.stats?.scoreDistribution.length ||
     media.stats?.statusDistribution.length ||
+    media.stats?.airingProgression.length ||
     media.rankings?.length ||
     media.trends?.length ||
     media.popularity !== undefined ||
@@ -79,7 +80,7 @@ export function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAni
             <SectionHeader title="Characters and voices" />
             <ErrorBoundary title="Characters failed to load">
               <Suspense fallback={<AnimeCharactersSkeleton />}>
-                <AnimeCharacters edges={characters} />
+                <AnimeCharacters edges={characters} castHref={mediaCastHref(media)} />
               </Suspense>
             </ErrorBoundary>
           </section>
@@ -89,7 +90,7 @@ export function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAni
               title="Reviews"
               action={
                 <Link
-                  href="/reviews"
+                  href={mediaReviewsHref(media)}
                   className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
                 >
                   All reviews

@@ -1,11 +1,13 @@
 import { ExternalLinkIcon, PlayIcon } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 
 import {
   isSafeExternalUrl,
   getStreamingLinks,
   getFaviconUrl,
 } from "@/features/anime/lib/media-helpers";
+import { episodesHref } from "@/lib/routes";
 
 import { EmptyState } from "./empty-state";
 
@@ -15,7 +17,8 @@ export function AnimeStreamingEpisodes({ media }: { media: Media }) {
   "use memo";
   const episodes = media.streamingEpisodes?.filter(hasSafeStreamingUrl);
 
-  if (episodes && episodes.length > 0) return <EpisodeList episodes={episodes} />;
+  if (episodes && episodes.length > 0)
+    return <EpisodeList episodes={episodes} totalEpisodes={media.episodes} mediaId={media.id} />;
 
   // AniList rarely indexes per-episode entries for current-season titles
   // (verified: trending rows return []) while externalLinks still carries
@@ -28,7 +31,15 @@ export function AnimeStreamingEpisodes({ media }: { media: Media }) {
   return <EmptyState icon={PlayIcon} title="No streams" />;
 }
 
-function EpisodeList({ episodes }: { episodes: (StreamingEpisode & { url: string })[] }) {
+function EpisodeList({
+  episodes,
+  totalEpisodes,
+  mediaId,
+}: {
+  episodes: (StreamingEpisode & { url: string })[];
+  totalEpisodes?: number | undefined;
+  mediaId: number;
+}) {
   return (
     <div className="max-h-[420px] overflow-y-auto scrollbar-thin">
       <div className="divide-y divide-border-soft border-t border-border-soft">
@@ -68,6 +79,14 @@ function EpisodeList({ episodes }: { episodes: (StreamingEpisode & { url: string
           </a>
         ))}
       </div>
+      {totalEpisodes !== undefined && totalEpisodes > episodes.length && (
+        <Link
+          href={episodesHref(mediaId)}
+          className="inline-flex min-h-10 items-center px-1 pt-3 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+        >
+          All {totalEpisodes} episodes
+        </Link>
+      )}
     </div>
   );
 }

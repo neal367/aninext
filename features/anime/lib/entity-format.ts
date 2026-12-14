@@ -1,4 +1,4 @@
-import type { FuzzyDate } from "../types/anime";
+import type { FuzzyDate, HeightInfo } from "../types/anime";
 
 const compactNumber = new Intl.NumberFormat("en-US", {
   notation: "compact",
@@ -45,4 +45,16 @@ export function formatYearsActive(years: number[] | undefined): string | undefin
 
 export function formatCount(value: number | undefined): string | undefined {
   return value === undefined ? undefined : compactNumber.format(value);
+}
+
+/** AniList heights arrive as one stated value or a min–max range, in cm. */
+export function formatHeight(height: HeightInfo | undefined): string | undefined {
+  if (!height) return undefined;
+  const cm = (value: HeightInfo["initial"]): string | undefined =>
+    value?.metric !== undefined ? `${Math.round(value.metric)} cm` : (value?.imperial ?? undefined);
+  if (height.initial) return cm(height.initial);
+  const min = cm(height.min);
+  const max = cm(height.max);
+  if (min && max) return min === max ? min : `${min}–${max}`;
+  return min ?? max;
 }

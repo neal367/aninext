@@ -51,8 +51,14 @@ describe("AniList schemas", () => {
       status: null,
       season: null,
       studios: null,
+      weightedScore: 88,
+      isLicensed: true,
+      idMal: 21,
     });
 
+    expect(parsed.weightedScore).toBe(88);
+    expect(parsed.isLicensed).toBe(true);
+    expect(parsed.idMal).toBe(21);
     expect(parsed.title).toEqual({});
     expect(parsed.coverImage).toEqual({});
     expect(parsed.genres).toEqual([]);
@@ -138,6 +144,7 @@ describe("AniList schemas", () => {
             {
               characterRole: "MAIN",
               voiceActors: [{ id: 95672, name: { full: "Yuuki Kaji" } }],
+              voiceActorsEnglish: [{ id: 95003, name: { full: "Bryce Papenbrook" } }],
               node: entityMedia,
             },
           ],
@@ -147,6 +154,9 @@ describe("AniList schemas", () => {
 
     expect(character.Character?.age).toBe("19");
     expect(character.Character?.media.edges[0]?.voiceActors[0]?.name.full).toBe("Yuuki Kaji");
+    expect(character.Character?.media.edges[0]?.voiceActorsEnglish[0]?.name.full).toBe(
+      "Bryce Papenbrook",
+    );
 
     const studio = parseAniList(studioProfileResponseSchema, {
       Studio: {
@@ -334,7 +344,20 @@ describe("AniList schemas", () => {
         countryOfOrigin: "JP",
         endDate: { year: 2022, month: 7, day: 4 },
         characters: {
-          edges: [{ role: "MAIN", voiceActors: [], voiceActorsEnglish: [], node: person }],
+          edges: [
+            {
+              role: "MAIN",
+              vaJAPANESE: [{ id: 2, name: { full: "VA" }, image: { medium: "va.jpg" } }],
+              vaENGLISH: [],
+              vaKOREAN: [],
+              vaITALIAN: [],
+              vaSPANISH: [],
+              vaPORTUGUESE: [],
+              vaFRENCH: [],
+              vaGERMAN: [],
+              node: person,
+            },
+          ],
         },
         staff: { edges: [{ role: "Story & Art", node: person }] },
         relations: { edges: [] },
@@ -357,6 +380,9 @@ describe("AniList schemas", () => {
     expect(parsed.Media?.volumes).toBe(105);
     expect(parsed.Media?.countryOfOrigin).toBe("JP");
     expect(parsed.Media?.staff.edges?.[0]?.role).toBe("Story & Art");
+    expect(
+      parsed.Media?.characters.edges?.[0]?.voiceActorsByLanguage["JAPANESE"]?.[0]?.name.full,
+    ).toBe("VA");
     expect(parsed.Media?.reviews.nodes[0]?.media?.type).toBe("MANGA");
   });
 
@@ -501,6 +527,7 @@ describe("AniList schemas", () => {
         stats: {
           scoreDistribution: [{ score: 90, amount: 120 }],
           statusDistribution: [{ status: "CURRENT", amount: 40 }],
+          airingProgression: [{ episode: 1, score: 82.5 }],
         },
         rankings: [
           {
@@ -529,7 +556,15 @@ describe("AniList schemas", () => {
             },
           ],
         },
-        recommendations: { nodes: [] },
+        recommendations: {
+          nodes: [
+            {
+              rating: 6219,
+              user: { id: 7, name: "Recommender" },
+              mediaRecommendation: media,
+            },
+          ],
+        },
         airingSchedule: { nodes: [] },
         reviews: {
           nodes: [
@@ -553,6 +588,9 @@ describe("AniList schemas", () => {
 
     expect(parsed.Media?.tags?.[0]?.name).toBe("Isekai");
     expect(parsed.Media?.stats?.scoreDistribution[0]?.amount).toBe(120);
+    expect(parsed.Media?.stats?.airingProgression[0]?.score).toBe(82.5);
+    expect(parsed.Media?.recommendations.nodes?.[0]?.rating).toBe(6219);
+    expect(parsed.Media?.recommendations.nodes?.[0]?.user?.name).toBe("Recommender");
     expect(parsed.Media?.rankings?.[0]?.rank).toBe(1);
     expect(parsed.Media?.reviews.nodes).toHaveLength(1);
     expect(parsed.Media?.relations.edges?.[0]?.node?.type).toBe("MANGA");

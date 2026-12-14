@@ -22,3 +22,9 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Derive TypeScript types from validators with `typeof T.infer`; don't hand-write a parallel interface.
 - ArkType definitions are precompiled by `@ark/aot` during `next build`. Fix precompile errors at the definition; don't use `allowUnsafe` or `runtime: "arktype"` to bypass them.
 - `bun run check:ark` checks precompilability without a full build.
+
+## Research first
+
+- Before implementing, use web search (`websearch`/`webfetch`) for current best practices and correctness — official docs first (Next.js in `node_modules/next/dist/docs/`, AniList at https://docs.anilist.co/). Training data goes stale; this stack moves fast.
+- AniList docs lag the live schema (e.g. `Height`/`HeightValue` undocumented; the 8-alias-per-field selection limit is undocumented). Treat live introspection + a real probe query as ground truth when docs and schema disagree, and note the discrepancy in the PR/commit description.
+- Hold senior-dev standards: correctness over cleverness, measure before optimizing, smallest complete change, verify live behaviour (build + smoke) not just types.

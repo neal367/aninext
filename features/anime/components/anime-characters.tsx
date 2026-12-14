@@ -5,27 +5,43 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { MediaImage } from "@/components/ui/media-image";
+import { formatStaffLanguage } from "@/features/anime/lib/labels";
+import {
+  STAFF_LANGUAGES,
+  type CharacterEdge,
+  type StaffLanguage,
+} from "@/features/anime/types/anime";
 import { characterHref, staffHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 import { EmptyState } from "./empty-state";
 
-import type { CharacterEdge } from "@/features/anime/types/anime";
+import type { Route } from "next";
 
 const INITIAL_ROWS = 8;
 
-type VoiceLanguage = "japanese" | "english";
-
-export function AnimeCharacters({ edges }: { edges: CharacterEdge[] }) {
+export function AnimeCharacters({
+  edges,
+  castHref,
+}: {
+  edges: CharacterEdge[];
+  /** Full paginated cast page; shown whenever the batch cap might hide rows. */
+  castHref?: Route<string> | undefined;
+}) {
   "use memo";
-  const [language, setLanguage] = useState<VoiceLanguage>("japanese");
+  const [language, setLanguage] = useState<StaffLanguage>("JAPANESE");
   const [expanded, setExpanded] = useState(false);
 
   if (edges.length === 0) {
     return <EmptyState icon={UsersIcon} title="No characters" />;
   }
 
-  const hasEnglish = edges.some((edge) => edge.voiceActorsEnglish.length > 0);
+  const availableLanguages = STAFF_LANGUAGES.filter((candidate) =>
+    edges.some((edge) => (edge.voiceActorsByLanguage[candidate]?.length ?? 0) > 0),
+  );
+  const effectiveLanguage = availableLanguages.includes(language)
+    ? language
+    : (availableLanguages[0] ?? "JAPANESE");
   const visible = expanded ? edges : edges.slice(0, INITIAL_ROWS);
 
   return (
@@ -34,26 +50,26 @@ export function AnimeCharacters({ edges }: { edges: CharacterEdge[] }) {
         <p className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground">
           {edges.length} characters
         </p>
-        {hasEnglish && (
+        {availableLanguages.length > 1 && (
           <div
             role="group"
             aria-label="Voice actor language"
-            className="inline-flex rounded-[2px] border border-border-soft p-0.5"
+            className="inline-flex flex-wrap rounded-[2px] border border-border-soft p-0.5"
           >
-            {(["japanese", "english"] as const).map((value) => (
+            {availableLanguages.map((value) => (
               <button
                 key={value}
                 type="button"
-                aria-pressed={language === value}
+                aria-pressed={effectiveLanguage === value}
                 onClick={() => setLanguage(value)}
                 className={cn(
                   "min-h-8 rounded-[2px] px-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors focus-ring",
-                  language === value
+                  effectiveLanguage === value
                     ? "bg-signal text-white"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {value === "japanese" ? "Japanese" : "English"}
+                {formatStaffLanguage(value)}
               </button>
             ))}
           </div>
@@ -62,7 +78,7 @@ export function AnimeCharacters({ edges }: { edges: CharacterEdge[] }) {
 
       <div className="grid grid-cols-1 gap-x-8 gap-y-0 xl:grid-cols-2">
         {visible.map((edge, index) => {
-          const voiceActors = language === "english" ? edge.voiceActorsEnglish : edge.voiceActors;
+          const voiceActors = edge.voiceActorsByLanguage[effectiveLanguage] ?? [];
           const voiceActor = voiceActors[0];
           return (
             <article
@@ -123,15 +139,27 @@ export function AnimeCharacters({ edges }: { edges: CharacterEdge[] }) {
         })}
       </div>
 
-      {!expanded && edges.length > INITIAL_ROWS && (
-        <button
-          type="button"
-          onClick={() => setExpanded(true)}
-          className="mt-4 inline-flex min-h-10 items-center gap-2 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:text-foreground focus-ring"
-        >
-          <ChevronDownIcon className="size-3" />
-          Show all {edges.length} characters
-        </button>
+      {(castHref || (!expanded && edges.length > INITIAL_ROWS)) && (
+        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+          {!expanded && edges.length > INITIAL_ROWS && (
+            <button
+              type="button"
+              onClick={() => setExpanded(true)}
+              className="inline-flex min-h-10 items-center gap-2 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:text-foreground focus-ring"
+            >
+              <ChevronDownIcon className="size-3" />
+              Show all {edges.length} characters
+            </button>
+          )}
+          {castHref && (
+            <Link
+              href={castHref}
+              className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+            >
+              Full cast
+            </Link>
+          )}
+        </div>
       )}
     </div>
   );

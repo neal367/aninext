@@ -8,6 +8,8 @@ import { preload } from "react-dom";
 import { MediaImage } from "@/components/ui/media-image";
 import { SourceErrorPanel } from "@/components/ui/source-error";
 import { getAnimePageBatch } from "@/features/anime/anime-queries";
+import { formatFuzzyDate } from "@/features/anime/lib/entity-format";
+import { formatCountry } from "@/features/anime/lib/labels";
 import {
   formatFormat,
   formatSource,
@@ -153,6 +155,11 @@ export function MediaHero({
                 </>
               )}
               {media.source && <span>{formatSource(media.source)}</span>}
+              {media.endDate && formatFuzzyDate(media.endDate) && (
+                <span>Ended {formatFuzzyDate(media.endDate)}</span>
+              )}
+              {media.countryOfOrigin && <span>{formatCountry(media.countryOfOrigin)}</span>}
+              {media.isLicensed && <span>Licensed</span>}
               {!isManga && studio && (
                 <Link
                   href={studioHref(studio.id)}
@@ -173,6 +180,16 @@ export function MediaHero({
                   )}
                   {formatStatus(media.status, isManga ? "MANGA" : "ANIME")}
                 </span>
+              )}
+              {media.idMal && (
+                <a
+                  href={`https://myanimelist.net/${isManga ? "manga" : "anime"}/${media.idMal}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-white/75 transition-colors hover:text-white focus-ring"
+                >
+                  MAL <ExternalLinkIcon className="size-3" />
+                </a>
               )}
             </div>
 

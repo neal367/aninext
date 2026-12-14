@@ -6,6 +6,7 @@ import { getStaffProfile } from "@/features/anime/anime-queries";
 import {
   formatCount,
   formatFuzzyDate,
+  formatHeight,
   formatYearsActive,
 } from "@/features/anime/lib/entity-format";
 import { staffJsonLd } from "@/features/anime/lib/json-ld";
@@ -40,6 +41,7 @@ export function StaffProfile({ staff }: { staff: StaffProfileData }) {
     born ? { label: "Born", value: born } : null,
     staff.age !== undefined ? { label: "Age", value: String(staff.age) } : null,
     staff.homeTown ? { label: "Hometown", value: staff.homeTown } : null,
+    formatHeight(staff.height) ? { label: "Height", value: formatHeight(staff.height) } : null,
     staff.bloodType ? { label: "Blood type", value: staff.bloodType } : null,
     active ? { label: "Active", value: active } : null,
     favourites ? { label: "Favourites", value: favourites } : null,

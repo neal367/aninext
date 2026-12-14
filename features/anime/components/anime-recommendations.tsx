@@ -1,10 +1,17 @@
 import { ThumbsUpIcon } from "lucide-react";
+import Link from "next/link";
 
 import { MediaCard, MediaCardSkeleton } from "@/features/anime/components/media-card";
+import { userHref } from "@/lib/routes";
 
 import { EmptyState } from "./empty-state";
 
 import type { RecommendationNode } from "@/features/anime/types/anime";
+
+const compactNumber = new Intl.NumberFormat("en-US", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
 
 export function AnimeRecommendations({ nodes }: { nodes: RecommendationNode[] }) {
   "use memo";
@@ -26,8 +33,24 @@ export function AnimeRecommendations({ nodes }: { nodes: RecommendationNode[] })
           // Removed or hidden entries come back as null recommendations.
           if (!media) return null;
           return (
-            <div key={media.id}>
+            <div key={media.id} className="space-y-1.5">
               <MediaCard media={media} />
+              {(node.rating !== undefined || node.user) && (
+                <p className="font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-muted-foreground">
+                  {node.rating !== undefined && (
+                    <span>{compactNumber.format(node.rating)} recommend</span>
+                  )}
+                  {node.rating !== undefined && node.user && <span> · </span>}
+                  {node.user && (
+                    <Link
+                      href={userHref(node.user.name)}
+                      className="normal-case tracking-normal underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+                    >
+                      {node.user.name}
+                    </Link>
+                  )}
+                </p>
+              )}
             </div>
           );
         })}

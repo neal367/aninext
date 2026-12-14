@@ -12,6 +12,7 @@ import {
 
 import { ANIME_CACHE } from "./anime-cache";
 import { getAiringDayBounds } from "./lib/airing";
+import { downsampleProgression } from "./lib/airing-progression";
 import { compact, compactEdges, compactRecommendations } from "./lib/anime-nodes";
 import {
   airingDayResponseSchema,
@@ -28,6 +29,9 @@ import {
   homeFeedResponseSchema,
   globalSearchResponseSchema,
   mangaPageBatchResponseSchema,
+  mediaCastResponseSchema,
+  mediaEpisodesResponseSchema,
+  mediaReviewsResponseSchema,
   parseAniList,
   popularCharactersResponseSchema,
   popularStaffResponseSchema,
@@ -62,6 +66,7 @@ import type {
   GlobalSearchResults,
   Media,
   MediaListStatus,
+  MediaReviewSort,
   MediaSeason,
   MediaType,
   RecommendationNode,
@@ -126,6 +131,17 @@ function trimHeroDescription(description: string | undefined): string | undefine
   const plain = stripHtml(description);
   if (!plain || plain.length <= HERO_SYNOPSIS_CHARS) return plain;
   return `${plain.slice(0, HERO_SYNOPSIS_CHARS).trimEnd()}…`;
+}
+
+function withProgressionLimit(media: Media): Media {
+  if (!media.stats?.airingProgression?.length) return media;
+  return {
+    ...media,
+    stats: {
+      ...media.stats,
+      airingProgression: downsampleProgression(media.stats.airingProgression),
+    },
+  };
 }
 
 function withEpisodeLimit(media: Media): Media {
@@ -635,6 +651,125 @@ export async function getReview(id: number): Promise<Review | null> {
   return parsed.Page.reviews[0] ?? null;
 }
 
+const MEDIA_REVIEWS_QUERY = `
+  query MediaReviews($id: Int, $page: Int, $sort: ReviewSort) {
+    Page(page: $page, perPage: 24) {
+      pageInfo { hasNextPage total }
+      reviews(mediaId: $id, sort: [$sort]) {
+        id
+        summary
+        rating
+        ratingAmount
+        score
+        createdAt
+        updatedAt
+        siteUrl
+        user { id name avatar { medium } }
+        media { id type title { romaji english userPreferred } coverImage { large medium color } }
+      }
+    }
+  }
+`;
+
+const MEDIA_REVIEW_SORTS = {
+  rating: "RATING_DESC",
+  newest: "CREATED_AT_DESC",
+  score: "SCORE_DESC",
+} as const satisfies Record<MediaReviewSort, string>;
+
+/** Every review of one title, paginated — the detail batch only carries three. */
+export async function getMediaReviews(
+  mediaId: number,
+  sort: MediaReviewSort = "rating",
+  page = 1,
+): Promise<{ items: Review[]; pageInfo: { total: number; hasNextPage: boolean } }> {
+  "use cache: remote";
+  const currentPage = Number.isSafeInteger(page) && page > 0 ? page : 1;
+  cacheTag(
+    ANIME_CACHE.all,
+    ANIME_CACHE.detail(mediaId),
+    ANIME_CACHE.subSection(mediaId, "reviews"),
+    ANIME_CACHE.mediaReviews(mediaId, currentPage, sort),
+  );
+  cacheLife("home");
+
+  const data = await anilistFetch<unknown>(MEDIA_REVIEWS_QUERY, {
+    id: mediaId,
+    page: currentPage,
+    sort: MEDIA_REVIEW_SORTS[sort],
+  });
+  const parsed = parseAniList(mediaReviewsResponseSchema, data);
+
+  return { items: parsed.Page.reviews, pageInfo: parsed.Page.pageInfo };
+}
+
+/** One page of a title's full cast connection, past the detail batch's 25. */
+export async function getMediaCast(
+  id: number,
+  mediaType: MediaType,
+  page = 1,
+): Promise<{ edges: CharacterEdge[]; pageInfo: { total: number; hasNextPage: boolean } }> {
+  "use cache: remote";
+  const currentPage = Number.isSafeInteger(page) && page > 0 ? page : 1;
+  cacheTag(
+    ANIME_CACHE.all,
+    ANIME_CACHE.detail(id),
+    ANIME_CACHE.characters(id),
+    ANIME_CACHE.mediaCast(id, currentPage),
+  );
+  cacheLife("detail");
+
+  const data = await anilistFetch<unknown>(MEDIA_CAST_QUERY, {
+    id,
+    page: currentPage,
+    type: mediaType,
+  });
+  const parsed = parseAniList(mediaCastResponseSchema, data);
+
+  return {
+    edges: parsed.Media ? compactEdges(parsed.Media.characters.edges) : [],
+    pageInfo: parsed.Media?.characters.pageInfo ?? { total: 0, hasNextPage: false },
+  };
+}
+
+const MEDIA_EPISODES_QUERY = `
+  query MediaEpisodes($id: Int) {
+    Media(id: $id, type: ANIME) {
+      id
+      title { romaji english userPreferred }
+      coverImage { medium large }
+      status
+      episodes
+      nextAiringEpisode { episode airingAt timeUntilAiring }
+      streamingEpisodes { title thumbnail url site }
+      airingSchedule(notYetAired: true, page: 1, perPage: 50) {
+        pageInfo { total hasNextPage }
+        nodes { episode airingAt }
+      }
+    }
+  }
+`;
+
+/**
+ * The full episode shelf for one anime. Unlike the detail batch this never
+ * trims `streamingEpisodes`: the dedicated page is the destination for the
+ * complete list, so its payload is spent only there.
+ */
+export async function getMediaEpisodes(id: number) {
+  "use cache: remote";
+  cacheTag(
+    ANIME_CACHE.all,
+    ANIME_CACHE.detail(id),
+    ANIME_CACHE.subSection(id, "airing"),
+    ANIME_CACHE.mediaEpisodes(id),
+  );
+  cacheLife("detail");
+
+  const data = await anilistFetch<unknown>(MEDIA_EPISODES_QUERY, { id });
+  const parsed = parseAniList(mediaEpisodesResponseSchema, data);
+  return parsed.Media;
+}
+
 const SEASON_RANKINGS_QUERY = `
   query SeasonRankings(
     $season: MediaSeason, $year: Int, $nextSeason: MediaSeason, $nextYear: Int
@@ -838,12 +973,15 @@ export async function getHomeFeed(
 
 const HERO_FIELDS = `
   id
+  idMal
   title { romaji english native userPreferred }
   coverImage { extraLarge large color }
   bannerImage
   description(asHtml: true)
   averageScore
   meanScore
+  weightedScore
+  isLicensed
   popularity
   favourites
   format
@@ -853,6 +991,8 @@ const HERO_FIELDS = `
   season
   seasonYear
   startDate { year month day }
+  endDate { year month day }
+  countryOfOrigin
   genres
   synonyms
   source
@@ -867,12 +1007,43 @@ const HERO_FIELDS = `
   }
 `;
 
+// The detail batch is the hot path: Japanese + English dubs only. The full
+// eight-language set lives on the dedicated cast page query below — AniList
+// rejects selection sets with more than eight aliases of one field, and
+// every extra alias is another resolver pass per cast edge.
 const CHARACTERS_SUBFIELDS = `
   edges {
     role
-    voiceActors(language: JAPANESE) { id name { full } image { medium } }
-    voiceActorsEnglish: voiceActors(language: ENGLISH) { id name { full } image { medium } }
+    vaJAPANESE: voiceActors(language: JAPANESE) { id name { full } image { medium } }
+    vaENGLISH: voiceActors(language: ENGLISH) { id name { full } image { medium } }
     node { id name { full } image { medium } }
+  }
+`;
+
+const CAST_CHARACTERS_SUBFIELDS = `
+  edges {
+    role
+    vaJAPANESE: voiceActors(language: JAPANESE) { id name { full } image { medium } }
+    vaENGLISH: voiceActors(language: ENGLISH) { id name { full } image { medium } }
+    vaKOREAN: voiceActors(language: KOREAN) { id name { full } image { medium } }
+    vaITALIAN: voiceActors(language: ITALIAN) { id name { full } image { medium } }
+    vaSPANISH: voiceActors(language: SPANISH) { id name { full } image { medium } }
+    vaPORTUGUESE: voiceActors(language: PORTUGUESE) { id name { full } image { medium } }
+    vaFRENCH: voiceActors(language: FRENCH) { id name { full } image { medium } }
+    vaGERMAN: voiceActors(language: GERMAN) { id name { full } image { medium } }
+    node { id name { full } image { medium } }
+  }
+`;
+
+const MEDIA_CAST_QUERY = `
+  query MediaCast($id: Int, $page: Int, $type: MediaType) {
+    Media(id: $id, type: $type) {
+      id
+      characters(page: $page, perPage: 50, sort: [ROLE, RELEVANCE]) {
+        pageInfo { total hasNextPage }
+        ${CAST_CHARACTERS_SUBFIELDS}
+      }
+    }
   }
 `;
 
@@ -909,6 +1080,8 @@ const RELATIONS_SUBFIELDS = `
 
 const RECOMMENDATIONS_SUBFIELDS = `
   nodes {
+    rating
+    user { id name }
     mediaRecommendation {
       ${MEDIA_SUMMARY_FIELDS}
     }
@@ -940,6 +1113,7 @@ const ANIME_PAGE_BATCH_QUERY = `
       stats {
         scoreDistribution { score amount }
         statusDistribution { status amount }
+        airingProgression { episode score }
       }
       rankings { rank type format year season allTime context }
       characters(page: 1, perPage: 25, sort: [ROLE, RELEVANCE]) {
@@ -1013,7 +1187,7 @@ export async function getAnimePageBatch(id: number): Promise<AnimePageBatch> {
     const parsed = parseAniList(animePageBatchResponseSchema, data);
     const m = parsed.Media;
     if (!m) return empty;
-    const media = withEpisodeLimit(m);
+    const media = withEpisodeLimit(withProgressionLimit(m));
     return {
       media,
       characters: compactEdges(m.characters.edges),
@@ -1071,6 +1245,7 @@ export async function getAnimeCalendar(id: number): Promise<AnimeCalendar | null
 const MANGA_PAGE_BATCH_QUERY = `  query MangaPageBatch($id: Int) {
     Media(id: $id, type: MANGA) {
       id
+      idMal
       type
       title { romaji english native userPreferred }
       coverImage { extraLarge large color }
@@ -1078,6 +1253,8 @@ const MANGA_PAGE_BATCH_QUERY = `  query MangaPageBatch($id: Int) {
       description(asHtml: true)
       averageScore
       meanScore
+      weightedScore
+      isLicensed
       popularity
       favourites
       format
@@ -1095,6 +1272,7 @@ const MANGA_PAGE_BATCH_QUERY = `  query MangaPageBatch($id: Int) {
       stats {
         scoreDistribution { score amount }
         statusDistribution { status amount }
+        airingProgression { episode score }
       }
       rankings { rank type format year season allTime context }
       trends(sort: [DATE_DESC], perPage: 30) {
@@ -1163,7 +1341,7 @@ export async function getMangaPageBatch(id: number): Promise<MangaPageBatch> {
     const m = parsed.Media;
     if (!m) return empty;
     return {
-      media: m,
+      media: withProgressionLimit(m),
       characters: compactEdges(m.characters.edges),
       staff: compactEdges(m.staff.edges),
       relations: compactEdges(m.relations.edges).slice(0, RELATIONS_LIMIT),
@@ -1476,6 +1654,7 @@ const STAFF_PROFILE_QUERY = `
       yearsActive
       homeTown
       bloodType
+      height { initial { metric imperial } min { metric imperial } max { metric imperial } }
       favourites
       siteUrl
       staffMedia(sort: [POPULARITY_DESC], page: 1, perPage: 24) {
@@ -1505,12 +1684,14 @@ const CHARACTER_PROFILE_QUERY = `
       dateOfBirth { year month day }
       age
       bloodType
+      height { initial { metric imperial } min { metric imperial } max { metric imperial } }
       favourites
       siteUrl
       media(sort: [POPULARITY_DESC], page: 1, perPage: 24) {
         edges {
           characterRole
           voiceActors(language: JAPANESE) { id name { full } }
+          voiceActorsEnglish: voiceActors(language: ENGLISH) { id name { full } }
           node { ${ENTITY_MEDIA_FIELDS} }
         }
       }

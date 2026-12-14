@@ -35,6 +35,9 @@ describe("ANIME_CACHE", () => {
     expect(ANIME_CACHE.subSection(21, "reviews")).toBe("anime:sub:21:reviews");
     expect(ANIME_CACHE.reviewsIndex(2)).toBe("anime:reviews:index:2");
     expect(ANIME_CACHE.review(4159)).toBe("anime:review:4159");
+    expect(ANIME_CACHE.mediaReviews(21, 2, "newest")).toBe("anime:reviews:media:21:newest:2");
+    expect(ANIME_CACHE.mediaCast(21, 3)).toBe("anime:cast:21:3");
+    expect(ANIME_CACHE.mediaEpisodes(21)).toBe("anime:episodes:21");
     expect(ANIME_CACHE.rankings("FALL", 2026)).toBe("anime:rankings:FALL:2026");
     expect(ANIME_CACHE.birthdays).toBe("anime:birthdays");
     expect(ANIME_CACHE.franchise(21)).toBe("anime:franchise:21");

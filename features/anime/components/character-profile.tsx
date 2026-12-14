@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { JsonLd } from "@/components/ui/json-ld";
 import { SourceErrorPanel } from "@/components/ui/source-error";
 import { getCharacterProfile } from "@/features/anime/anime-queries";
-import { formatCount, formatFuzzyDate } from "@/features/anime/lib/entity-format";
+import { formatCount, formatFuzzyDate, formatHeight } from "@/features/anime/lib/entity-format";
 import { characterJsonLd } from "@/features/anime/lib/json-ld";
 import { stripHtml } from "@/features/anime/lib/media-helpers";
 import { safeRead } from "@/features/anime/lib/safe-read";
@@ -31,6 +31,9 @@ export function CharacterProfile({ character }: { character: CharacterProfileDat
     character.gender ? { label: "Gender", value: character.gender } : null,
     born ? { label: "Born", value: born } : null,
     character.age ? { label: "Age", value: character.age } : null,
+    formatHeight(character.height)
+      ? { label: "Height", value: formatHeight(character.height) }
+      : null,
     character.bloodType ? { label: "Blood type", value: character.bloodType } : null,
     favourites ? { label: "Favourites", value: favourites } : null,
   ].filter((fact): fact is { label: string; value: string } => fact !== null);
@@ -54,10 +57,16 @@ export function CharacterProfile({ character }: { character: CharacterProfileDat
           title="Appearances"
           items={character.appearances}
           meta={(edge) => {
-            const voiceActor = edge.voiceActors[0];
+            const japanese = edge.voiceActors[0];
+            const english = edge.voiceActorsEnglish[0];
+            const voice = japanese ?? english;
             return [
               edge.characterRole,
-              voiceActor ? `voiced by ${voiceActor.name.full}` : undefined,
+              voice
+                ? japanese
+                  ? `voiced by ${voice.name.full}`
+                  : `voiced by ${voice.name.full} (English)`
+                : undefined,
             ]
               .filter(Boolean)
               .join(" · ");

@@ -8,9 +8,13 @@ import { FILTER_FORMATS, FILTER_STATUSES } from "./filter-core";
 import { SEASONS } from "./season";
 
 import type {
+  AiringProgressionPoint,
   AiringScheduleNode,
+  CharacterEdge,
   CharacterRoleEdge,
   FuzzyDate,
+  HeightInfo,
+  HeightValue,
   Media,
   MediaCountry,
   MediaExternalLink,
@@ -23,8 +27,10 @@ import type {
   MediaTag,
   MediaTrend,
   MediaType,
+  RecommendationNode,
   RelationEdge,
   Review,
+  StaffLanguage,
   StaffRoleEdge,
   StaffVoiceEdge,
   StreamingEpisode,
@@ -32,6 +38,7 @@ import type {
   StudioMediaEdge,
   Trailer,
   UserListEntry,
+  VoiceActorCredit,
 } from "@/features/anime/types/anime";
 
 const optionalString = type("string | null").pipe((value) => value ?? undefined);
@@ -190,6 +197,11 @@ const statusDistribution = type({
   amount: "number.integer",
 });
 
+const airingProgressionPoint = type({
+  episode: "number",
+  score: "number",
+});
+
 const mediaStats = type({
   scoreDistribution: scoreDistribution
     .array()
@@ -199,9 +211,16 @@ const mediaStats = type({
     .array()
     .or("null")
     .pipe((value) => value ?? []),
+  // Optional key: manga queries never select it, anime-only data.
+  "airingProgression?": airingProgressionPoint
+    .array()
+    .or("null")
+    .pipe((value): AiringProgressionPoint[] => value ?? []),
 })
   .or("null")
-  .pipe((value): MediaStats | undefined => value ?? undefined);
+  .pipe((value): MediaStats | undefined =>
+    value ? { ...value, airingProgression: value.airingProgression ?? [] } : undefined,
+  );
 
 const mediaTrend = type({
   date: "number.integer",
@@ -242,6 +261,7 @@ const review = type({
   "ratingAmount?": optionalNumber,
   "score?": optionalNumber,
   "createdAt?": optionalNumber,
+  "updatedAt?": optionalNumber,
   "siteUrl?": optionalString,
   user: reviewUser,
   "media?": reviewMedia.or("null").pipe((value): Review["media"] => value ?? undefined),
@@ -296,6 +316,21 @@ const searchStudio = type({
   isAnimationStudio: "boolean",
   "favourites?": optionalNumber,
 });
+
+const heightValue = type({
+  "metric?": optionalNumber,
+  "imperial?": optionalString,
+})
+  .or("null")
+  .pipe((value): HeightValue | undefined => value ?? undefined);
+
+const heightInfo = type({
+  "initial?": heightValue,
+  "min?": heightValue,
+  "max?": heightValue,
+})
+  .or("null")
+  .pipe((value): HeightInfo | undefined => value ?? undefined);
 
 const fuzzyDate = type({
   "year?": optionalNumber,
@@ -367,6 +402,7 @@ const staffProfile = type({
   "yearsActive?": type("number[] | null").pipe((value) => value ?? undefined),
   "homeTown?": optionalString,
   "bloodType?": optionalString,
+  "height?": heightInfo,
   "favourites?": optionalNumber,
   "siteUrl?": optionalString,
   staffMedia: staffMediaConnection,
@@ -376,6 +412,10 @@ const staffProfile = type({
 const characterRoleEdge = type({
   characterRole: "string",
   voiceActors: entityPerson
+    .array()
+    .or("null")
+    .pipe((value) => value ?? []),
+  voiceActorsEnglish: entityPerson
     .array()
     .or("null")
     .pipe((value) => value ?? []),
@@ -405,6 +445,7 @@ const characterProfile = type({
   "dateOfBirth?": fuzzyDate,
   "age?": optionalString,
   "bloodType?": optionalString,
+  "height?": heightInfo,
   "favourites?": optionalNumber,
   "siteUrl?": optionalString,
   media: characterMedia,
@@ -474,6 +515,8 @@ const mediaDefinition = {
   genres: type("string[] | null").pipe((value) => value ?? []),
   "averageScore?": optionalNumber,
   "meanScore?": optionalNumber,
+  "weightedScore?": optionalNumber,
+  "isLicensed?": optionalBoolean,
   "popularity?": optionalNumber,
   "favourites?": optionalNumber,
   "source?": optionalString,
@@ -781,17 +824,38 @@ const characterPerson = type({
   image: type({ medium: "string" }),
 });
 
+const voiceActorList = characterPerson
+  .array()
+  .or("null")
+  .pipe((value) => value ?? []);
+
+// One alias per StaffLanguage dub; empty lists stay empty and the cast UI
+// only offers languages that actually have credits on the page.
 const characterEdge = type({
   role: "string",
-  voiceActors: characterPerson
-    .array()
-    .or("null")
-    .pipe((value) => value ?? []),
-  voiceActorsEnglish: characterPerson
-    .array()
-    .or("null")
-    .pipe((value) => value ?? []),
+  vaJAPANESE: voiceActorList,
+  vaENGLISH: voiceActorList,
+  // Optional keys: the detail batch only selects Japanese + English; the
+  // dedicated cast query selects all eight. Absent languages default to [].
+  "vaKOREAN?": voiceActorList,
+  "vaITALIAN?": voiceActorList,
+  "vaSPANISH?": voiceActorList,
+  "vaPORTUGUESE?": voiceActorList,
+  "vaFRENCH?": voiceActorList,
+  "vaGERMAN?": voiceActorList,
   node: characterPerson,
+}).pipe((value): CharacterEdge => {
+  const voiceActorsByLanguage: Partial<Record<StaffLanguage, VoiceActorCredit[]>> = {
+    JAPANESE: value.vaJAPANESE,
+    ENGLISH: value.vaENGLISH,
+    KOREAN: value.vaKOREAN ?? [],
+    ITALIAN: value.vaITALIAN ?? [],
+    SPANISH: value.vaSPANISH ?? [],
+    PORTUGUESE: value.vaPORTUGUESE ?? [],
+    FRENCH: value.vaFRENCH ?? [],
+    GERMAN: value.vaGERMAN ?? [],
+  };
+  return { role: value.role, voiceActorsByLanguage, node: value.node };
 });
 
 const staffEdge = type({
@@ -839,6 +903,10 @@ export const franchiseResponseSchema = type({
 
 const recommendationNode = type({
   mediaRecommendation: mediaSchema.or("null").pipe((value): Media | null => value ?? null),
+  "rating?": optionalNumber,
+  "user?": type({ id: "number.integer", name: "string" })
+    .or("null")
+    .pipe((value): RecommendationNode["user"] => value ?? undefined),
 });
 
 const airingSchedule = type({
@@ -992,6 +1060,65 @@ export const airingDayResponseSchema = type({
       .or("null")
       .pipe((value) => value ?? []),
   }),
+});
+
+export const mediaReviewsResponseSchema = type({
+  Page: type({
+    pageInfo,
+    reviews: review
+      .or("null")
+      .array()
+      .or("null")
+      .pipe((value) => compact(value)),
+  }),
+});
+
+export const mediaCastResponseSchema = type({
+  Media: type({
+    id: "number.integer",
+    characters: type({
+      "pageInfo?": pageInfo,
+      "edges?": characterEdge
+        .or("null")
+        .array()
+        .or("null")
+        .pipe((value) => compact(value)),
+    })
+      .or("null")
+      .pipe((value) => ({
+        pageInfo: value?.pageInfo ?? { total: 0, hasNextPage: false },
+        edges: value?.edges ?? [],
+      })),
+  })
+    .or("null")
+    .pipe((value) => value ?? null),
+});
+
+export const mediaEpisodesResponseSchema = type({
+  Media: type({
+    id: "number.integer",
+    title,
+    coverImage: cover,
+    "status?": mediaStatus,
+    "episodes?": optionalNumber,
+    "nextAiringEpisode?": nextAiringEpisode,
+    streamingEpisodes,
+    airingSchedule: type({
+      "pageInfo?": pageInfo,
+      "nodes?": airingSchedule
+        .or("null")
+        .array()
+        .or("null")
+        .pipe((value) => compact(value)),
+    })
+      .or("null")
+      .pipe((value) => ({
+        pageInfo: value?.pageInfo ?? { total: 0, hasNextPage: false },
+        nodes: value?.nodes ?? [],
+      })),
+  })
+    .or("null")
+    .pipe((value) => value ?? null),
 });
 
 export function parseAniList<T>(schema: (data: unknown) => T | type.errors, value: unknown): T {

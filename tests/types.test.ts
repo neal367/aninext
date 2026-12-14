@@ -5,8 +5,8 @@ import { ANIME_CACHE } from "@/features/anime/anime-cache";
 import { mediaSchema } from "@/features/anime/lib/anime-schemas";
 
 import type {
-  AnimeCollection,
   AnimeFilters,
+  BrowseCollection,
   Media,
   MediaFormat,
   MediaSeason,
@@ -30,7 +30,11 @@ describe("type contracts", () => {
   });
 
   test("cache tags keep their literal contracts", () => {
-    expectTypeOf(ANIME_CACHE.browse("trending")).toEqualTypeOf<`anime:browse:${AnimeCollection}`>();
+    // The builder's signature spans both media types, so the inferred tag
+    // union carries the manga-namespaced variants alongside the anime ones.
+    expectTypeOf(ANIME_CACHE.browse("trending")).toEqualTypeOf<
+      `anime:browse:${BrowseCollection}` | `anime:browse:manga:${BrowseCollection}`
+    >();
     expectTypeOf(ANIME_CACHE.detail(21)).toEqualTypeOf<`anime:detail:${number}`>();
     expectTypeOf(
       ANIME_CACHE.airingWeek("2026-12-14", 420),

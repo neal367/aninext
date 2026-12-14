@@ -60,3 +60,20 @@ export function formatCountry(country: string): string {
 export function formatFilterValue(value: string): string {
   return FORMAT_LABELS[value] ?? STATUS_LABELS[value] ?? value;
 }
+
+export const STAFF_LANGUAGE_LABELS: Record<string, string> = {
+  JAPANESE: "Japanese",
+  ENGLISH: "English",
+  KOREAN: "Korean",
+  ITALIAN: "Italian",
+  SPANISH: "Spanish",
+  PORTUGUESE: "Portuguese",
+  FRENCH: "French",
+  GERMAN: "German",
+  HEBREW: "Hebrew",
+  HUNGARIAN: "Hungarian",
+};
+
+export function formatStaffLanguage(language: string): string {
+  return STAFF_LANGUAGE_LABELS[language] ?? language;
+}

@@ -64,6 +64,9 @@ export function AnimeStats({ media, kind = "anime" }: { media: Media; kind?: "an
   const trendValues = [...(media.trends ?? [])]
     .sort((a, b) => a.date - b.date)
     .map((trend) => trend.trending);
+  const progression = [...(media.stats?.airingProgression ?? [])].sort(
+    (a, b) => a.episode - b.episode,
+  );
   const hasMembers = media.popularity !== undefined || media.favourites !== undefined;
 
   if (
@@ -71,7 +74,8 @@ export function AnimeStats({ media, kind = "anime" }: { media: Media; kind?: "an
     distribution.length === 0 &&
     statuses.length === 0 &&
     rankings.length === 0 &&
-    trendValues.length === 0
+    trendValues.length === 0 &&
+    progression.length === 0
   ) {
     return null;
   }
@@ -113,6 +117,14 @@ export function AnimeStats({ media, kind = "anime" }: { media: Media; kind?: "an
               </dd>
             </div>
           )}
+          {media.weightedScore !== undefined && (
+            <div>
+              <dt className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-muted-foreground">
+                Weighted score
+              </dt>
+              <dd className="mt-1 font-serif text-xl tabular-nums">{media.weightedScore}</dd>
+            </div>
+          )}
         </dl>
       )}
 
@@ -127,6 +139,21 @@ export function AnimeStats({ media, kind = "anime" }: { media: Media; kind?: "an
             </p>
           </div>
           <TrendSparkline values={trendValues} />
+        </div>
+      )}
+
+      {progression.length > 1 && kind === "anime" && (
+        <div>
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-muted-foreground">
+              Score by episode
+            </p>
+            <p className="font-mono text-[0.6875rem] tabular-nums text-muted-foreground">
+              {progression[0] ? progression[0].score.toFixed(1) : ""} →{" "}
+              {progression.at(-1) ? progression.at(-1)?.score.toFixed(1) : ""}
+            </p>
+          </div>
+          <ProgressionChart points={progression} />
         </div>
       )}
 
@@ -229,6 +256,48 @@ export function AnimeStats({ media, kind = "anime" }: { media: Media; kind?: "an
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function ProgressionChart({ points }: { points: { episode: number; score: number }[] }) {
+  const scores = points.map((point) => point.score);
+  const max = Math.max(...scores);
+  const min = Math.min(...scores);
+  const range = Math.max(1, max - min);
+  const firstEpisode = points[0]?.episode ?? 0;
+  const lastEpisode = points.at(-1)?.episode ?? firstEpisode;
+  const episodeRange = Math.max(1, lastEpisode - firstEpisode);
+  const polyline = points
+    .map((point) => {
+      const x = ((point.episode - firstEpisode) / episodeRange) * 100;
+      const y = 36 - ((point.score - min) / range) * 32;
+      return `${x.toFixed(2)},${y.toFixed(2)}`;
+    })
+    .join(" ");
+
+  return (
+    <div>
+      <svg
+        viewBox="0 0 100 40"
+        preserveAspectRatio="none"
+        className="mt-2 h-16 w-full overflow-visible"
+        role="img"
+        aria-label={`Average score from episode ${firstEpisode} to ${lastEpisode}`}
+      >
+        <polyline
+          points={polyline}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          vectorEffect="non-scaling-stroke"
+          className="text-signal"
+        />
+      </svg>
+      <div className="mt-1 flex justify-between font-mono text-[0.625rem] tabular-nums text-muted-foreground">
+        <span>Ep {firstEpisode}</span>
+        <span>Ep {lastEpisode}</span>
+      </div>
     </div>
   );
 }

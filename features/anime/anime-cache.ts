@@ -1,4 +1,4 @@
-import type { BrowseCollection, MediaListStatus, MediaType } from "./types/anime";
+import type { BrowseCollection, MediaListStatus, MediaReviewSort, MediaType } from "./types/anime";
 
 /**
  * The one place cache-tag strings are built.
@@ -34,6 +34,13 @@ export const ANIME_CACHE = {
   reviewsIndex: (page: number) => `anime:reviews:index:${page}` as const,
   /** One full review body. */
   review: (id: number) => `anime:review:${id}` as const,
+  /** One page of reviews for a single title under one sort. */
+  mediaReviews: (id: number, page: number, sort: MediaReviewSort) =>
+    `anime:reviews:media:${id}:${sort}:${page}` as const,
+  /** One page of a title's full character connection. */
+  mediaCast: (id: number, page: number) => `anime:cast:${id}:${page}` as const,
+  /** Full streaming-episode list and upcoming schedule for one anime. */
+  mediaEpisodes: (id: number) => `anime:episodes:${id}` as const,
   /** One season's ranking set. */
   rankings: (season: string, year: number) => `anime:rankings:${season}:${year}` as const,
   /** Today's AniList birthdays. */

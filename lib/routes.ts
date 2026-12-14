@@ -88,6 +88,34 @@ export function franchiseHref(
   return `${base}${includeAll ? "?all=1" : ""}` as Route<string>;
 }
 
+/** All reviews for one title; page one and the default sort keep the clean URL. */
+export function mediaReviewsHref(
+  media: { id: number; type?: string | undefined },
+  // Inline union: lib/ must not import the feature types layer.
+  options: { page?: number | undefined; sort?: "rating" | "newest" | "score" | undefined } = {},
+): Route<string> {
+  const base = media.type === "MANGA" ? `/manga/${media.id}/reviews` : `/anime/${media.id}/reviews`;
+  const params = new URLSearchParams();
+  if (options.sort && options.sort !== "rating") params.set("sort", options.sort);
+  if (options.page && options.page > 1) params.set("page", String(options.page));
+  const query = params.toString();
+  return `${base}${query ? `?${query}` : ""}` as Route<string>;
+}
+
+/** Full cast page for one title. */
+export function mediaCastHref(
+  media: { id: number; type?: string | undefined },
+  page = 1,
+): Route<string> {
+  const base = media.type === "MANGA" ? `/manga/${media.id}/cast` : `/anime/${media.id}/cast`;
+  return page > 1 ? (`${base}?page=${page}` as Route<string>) : (base as Route<string>);
+}
+
+/** Full streaming-episode list for one anime. */
+export function episodesHref(id: number): Route<string> {
+  return `/anime/${id}/episodes` as Route<string>;
+}
+
 /** The franchise route that matches a media entry's type. */
 export function mediaFranchiseHref(
   media: {
