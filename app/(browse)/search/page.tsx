@@ -5,13 +5,13 @@ import {
   AdvancedSearchSkeleton,
   SearchFilters,
   SearchTypeTabs,
-} from "@/features/anime/components/advanced-search";
+} from "@/features/anime/components/search/advanced-search";
 import {
   SearchEmpty,
   SearchForm,
   SearchResults,
   SearchResultsSkeleton,
-} from "@/features/anime/components/global-search";
+} from "@/features/anime/components/search/global-search";
 import { isMediaSearch, parseSearchParams } from "@/features/anime/lib/advanced-search";
 
 import type { Metadata } from "next";

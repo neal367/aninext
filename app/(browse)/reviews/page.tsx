@@ -1,6 +1,9 @@
 import { Suspense } from "react";
 
-import { ReviewsIndex, ReviewsIndexSkeleton } from "@/features/anime/components/reviews-index";
+import {
+  ReviewsIndex,
+  ReviewsIndexSkeleton,
+} from "@/features/anime/components/community/reviews-index";
 
 import type { Metadata } from "next";
 

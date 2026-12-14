@@ -2,7 +2,10 @@ import { Suspense } from "react";
 
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { getReviewMetadata } from "@/features/anime/anime-metadata";
-import { ReviewPageSection, ReviewPageSkeleton } from "@/features/anime/components/review-page";
+import {
+  ReviewPageSection,
+  ReviewPageSkeleton,
+} from "@/features/anime/components/community/review-page";
 import { parseEntityId } from "@/features/anime/lib/entity";
 
 import type { Metadata } from "next";

@@ -5,7 +5,7 @@ import { ErrorBoundary } from "@/components/ui/error-boundary";
 import {
   ActivityFeedSkeleton,
   UserActivitySection,
-} from "@/features/anime/components/activity-feed";
+} from "@/features/anime/components/community/activity-feed";
 import { userActivityHref } from "@/lib/routes";
 
 import type { ActivityTypeParam } from "@/features/anime/types/anime";

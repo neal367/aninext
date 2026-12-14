@@ -1,8 +1,8 @@
 import { cookies } from "next/headers";
 import { Suspense } from "react";
 
-import { MediaGridSkeleton } from "@/features/anime/components/media-grid";
-import { SeasonalResults } from "@/features/anime/components/seasonal-results";
+import { SeasonalResults } from "@/features/anime/components/browse/seasonal-results";
+import { MediaGridSkeleton } from "@/features/anime/components/shared/media-grid";
 import { parseAiringOffset } from "@/features/anime/lib/airing";
 import { getCollectionMetadata } from "@/features/anime/lib/collection-config";
 import { parseFilters } from "@/features/anime/lib/parse-filters";

@@ -5,7 +5,7 @@ import { getMediaEpisodes } from "@/features/anime/anime-queries";
 import {
   MediaEpisodesSection,
   MediaEpisodesSkeleton,
-} from "@/features/anime/components/media-episodes";
+} from "@/features/anime/components/detail/media-episodes";
 import { parseEntityId } from "@/features/anime/lib/entity";
 import { getTitle } from "@/features/anime/lib/media-helpers";
 

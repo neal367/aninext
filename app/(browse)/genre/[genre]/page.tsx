@@ -5,7 +5,7 @@ import { ErrorBoundary } from "@/components/ui/error-boundary";
 import {
   GenreLandingSection,
   GenreLandingSkeleton,
-} from "@/features/anime/components/genre-landing";
+} from "@/features/anime/components/browse/genre-landing";
 import { isGenre } from "@/features/anime/lib/genres";
 
 import type { Metadata } from "next";

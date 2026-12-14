@@ -6,7 +6,7 @@ import { getThread } from "@/features/anime/anime-queries";
 import {
   ThreadDetailSection,
   ThreadDetailSkeleton,
-} from "@/features/anime/components/thread-detail";
+} from "@/features/anime/components/community/thread-detail";
 import { parseEntityId } from "@/features/anime/lib/entity";
 import { stripHtml } from "@/features/anime/lib/media-helpers";
 

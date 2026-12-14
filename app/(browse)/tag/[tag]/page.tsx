@@ -2,8 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { AnimeResults } from "@/features/anime/components/anime-results";
-import { MediaGridSkeleton } from "@/features/anime/components/media-grid";
+import { AnimeResults } from "@/features/anime/components/detail/anime-results";
+import { MediaGridSkeleton } from "@/features/anime/components/shared/media-grid";
 import { MAX_TAG_CHARS } from "@/features/anime/lib/filter-limits";
 import { decodeTagParam } from "@/features/anime/lib/tag";
 import { SITE_URL } from "@/lib/site";

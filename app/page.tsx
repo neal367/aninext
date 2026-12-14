@@ -3,9 +3,12 @@ import { Suspense } from "react";
 import { PageTransition } from "@/components/ui/crossfade";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { JsonLd } from "@/components/ui/json-ld";
-import { AiringHomeSectionSkeleton } from "@/features/anime/components/airing-home-section";
-import { BirthdaysRail, BirthdaysRailSkeleton } from "@/features/anime/components/birthdays-rail";
-import { HeroCarouselSkeleton } from "@/features/anime/components/hero-carousel";
+import {
+  BirthdaysRail,
+  BirthdaysRailSkeleton,
+} from "@/features/anime/components/community/birthdays-rail";
+import { AiringHomeSectionSkeleton } from "@/features/anime/components/home/airing-home-section";
+import { HeroCarouselSkeleton } from "@/features/anime/components/home/hero-carousel";
 import {
   HomeAllReviews,
   HomeFeaturedShell,
@@ -17,8 +20,8 @@ import {
   HomeTonight,
   HomeTrending,
   HomeUpcoming,
-} from "@/features/anime/components/home-featured";
-import { HomeSectionSkeleton } from "@/features/anime/components/home-sections";
+} from "@/features/anime/components/home/home-featured";
+import { HomeSectionSkeleton } from "@/features/anime/components/home/home-sections";
 import { websiteJsonLd } from "@/features/anime/lib/json-ld";
 
 import type { Metadata } from "next";

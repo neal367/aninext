@@ -3,7 +3,10 @@ import { Suspense } from "react";
 import { PageTransition } from "@/components/ui/crossfade";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { getUserMetadata } from "@/features/anime/anime-metadata";
-import { UserProfileSection, UserProfileSkeleton } from "@/features/anime/components/user-profile";
+import {
+  UserProfileSection,
+  UserProfileSkeleton,
+} from "@/features/anime/components/user/user-profile";
 import { parseUserListParams } from "@/features/anime/lib/user-profile";
 
 import type { Metadata } from "next";

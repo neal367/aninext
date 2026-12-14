@@ -9,7 +9,7 @@ import { SiteHeader, SiteHeaderFallback } from "@/components/site-header";
 import { SiteMobileNav } from "@/components/site-mobile-nav";
 import { ScrollToTopButton } from "@/components/ui/scroll-to-top-button";
 import { SiteAnalytics } from "@/components/ui/site-analytics";
-import { SearchCommand } from "@/features/anime/components/search-command";
+import { SearchCommand } from "@/features/anime/components/search/search-command";
 import { SITE_URL } from "@/lib/site";
 
 import type { Metadata, Viewport } from "next";

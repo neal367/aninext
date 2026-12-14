@@ -5,7 +5,7 @@ import { ErrorBoundary } from "@/components/ui/error-boundary";
 import {
   RecommendationsSection,
   RecommendationsSkeleton,
-} from "@/features/anime/components/recommendations-explorer";
+} from "@/features/anime/components/community/recommendations-explorer";
 
 import type { Metadata } from "next";
 

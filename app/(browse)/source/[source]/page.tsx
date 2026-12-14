@@ -5,7 +5,7 @@ import { ErrorBoundary } from "@/components/ui/error-boundary";
 import {
   MediaLandingSkeleton,
   SourceLandingSection,
-} from "@/features/anime/components/media-landing";
+} from "@/features/anime/components/browse/media-landing";
 import { parseSourceLanding } from "@/features/anime/lib/landings";
 
 import type { Metadata } from "next";

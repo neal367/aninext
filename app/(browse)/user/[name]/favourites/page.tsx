@@ -5,7 +5,7 @@ import { ErrorBoundary } from "@/components/ui/error-boundary";
 import {
   UserFavouritesSection,
   UserFavouritesSkeleton,
-} from "@/features/anime/components/user-favourites";
+} from "@/features/anime/components/user/user-favourites";
 
 import type { Metadata } from "next";
 

@@ -2,7 +2,7 @@ import { Suspense } from "react";
 
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { getAnimePageBatch } from "@/features/anime/anime-queries";
-import { MediaCastSection, MediaCastSkeleton } from "@/features/anime/components/media-cast";
+import { MediaCastSection, MediaCastSkeleton } from "@/features/anime/components/detail/media-cast";
 import { parseEntityId } from "@/features/anime/lib/entity";
 import { getMediaTitle } from "@/features/anime/lib/media-helpers";
 

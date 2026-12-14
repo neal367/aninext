@@ -2,7 +2,10 @@ import { Suspense } from "react";
 
 import { PageTransition } from "@/components/ui/crossfade";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
-import { ThreadListSection, ThreadListSkeleton } from "@/features/anime/components/thread-index";
+import {
+  ThreadListSection,
+  ThreadListSkeleton,
+} from "@/features/anime/components/community/thread-index";
 
 import type { ThreadSortParam } from "@/features/anime/anime-queries";
 import type { Metadata } from "next";

@@ -3,7 +3,10 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { ErrorBoundary } from "@/components/ui/error-boundary";
-import { AiringDayView, AiringDayViewSkeleton } from "@/features/anime/components/airing-day-view";
+import {
+  AiringDayView,
+  AiringDayViewSkeleton,
+} from "@/features/anime/components/airing/airing-day-view";
 import { parseAiringOffset, parseDayParam } from "@/features/anime/lib/airing";
 import { formatLocalDay } from "@/lib/date";
 

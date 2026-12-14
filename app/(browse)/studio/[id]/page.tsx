@@ -6,7 +6,7 @@ import { getStudioMetadata } from "@/features/anime/anime-metadata";
 import {
   StudioProfileSection,
   StudioProfileSkeleton,
-} from "@/features/anime/components/studio-profile";
+} from "@/features/anime/components/people/studio-profile";
 import { parseEntityId } from "@/features/anime/lib/entity";
 import { parseStudioParams } from "@/features/anime/lib/studio";
 

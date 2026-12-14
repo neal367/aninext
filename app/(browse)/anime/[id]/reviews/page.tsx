@@ -5,7 +5,7 @@ import { getAnimePageBatch } from "@/features/anime/anime-queries";
 import {
   MediaReviewsSection,
   MediaReviewsSkeleton,
-} from "@/features/anime/components/media-reviews";
+} from "@/features/anime/components/community/media-reviews";
 import { parseEntityId } from "@/features/anime/lib/entity";
 import { getMediaTitle } from "@/features/anime/lib/media-helpers";
 

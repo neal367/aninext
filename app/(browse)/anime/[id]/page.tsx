@@ -3,8 +3,11 @@ import { Suspense } from "react";
 import { PageTransition } from "@/components/ui/crossfade";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { getAnimeMetadata } from "@/features/anime/anime-metadata";
-import { AnimeDetailBot, AnimeDetailSkeleton } from "@/features/anime/components/anime-detail";
-import { AnimeHeroSection, AnimeHeroSkeleton } from "@/features/anime/components/anime-hero";
+import {
+  AnimeDetailBot,
+  AnimeDetailSkeleton,
+} from "@/features/anime/components/detail/anime-detail";
+import { AnimeHeroSection, AnimeHeroSkeleton } from "@/features/anime/components/detail/anime-hero";
 
 import type { Metadata } from "next";
 

@@ -6,7 +6,7 @@ import { getStaffMetadata } from "@/features/anime/anime-metadata";
 import {
   StaffProfileSection,
   StaffProfileSkeleton,
-} from "@/features/anime/components/staff-profile";
+} from "@/features/anime/components/people/staff-profile";
 import { parseEntityId } from "@/features/anime/lib/entity";
 
 import type { Metadata } from "next";

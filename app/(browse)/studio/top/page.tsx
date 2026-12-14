@@ -5,7 +5,7 @@ import { ErrorBoundary } from "@/components/ui/error-boundary";
 import {
   PopularStudiosSection,
   PopularStudiosSkeleton,
-} from "@/features/anime/components/popular-studios";
+} from "@/features/anime/components/people/popular-studios";
 
 import type { Metadata } from "next";
 

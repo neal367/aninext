@@ -1,4 +1,4 @@
-import { CollectionPage } from "@/features/anime/components/collection-page";
+import { CollectionPage } from "@/features/anime/components/browse/collection-page";
 import { getCollectionMetadata } from "@/features/anime/lib/collection-config";
 
 import type { Metadata } from "next";

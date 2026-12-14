@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import {
   SeasonRankingsSkeleton,
   SeasonRankingsView,
-} from "@/features/anime/components/season-rankings";
+} from "@/features/anime/components/browse/season-rankings";
 import { isValidFilterYear } from "@/features/anime/lib/filter-core";
 import { formatSeasonLabel, getCurrentSeason, parseSeason } from "@/features/anime/lib/season";
 import { rankingsHref } from "@/lib/routes";

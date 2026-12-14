@@ -5,7 +5,7 @@ import { getFranchise } from "@/features/anime/anime-queries";
 import {
   FranchiseSection,
   FranchiseSkeleton,
-} from "@/features/anime/components/franchise-timeline";
+} from "@/features/anime/components/detail/franchise-timeline";
 import { parseEntityId } from "@/features/anime/lib/entity";
 import { getMediaTitle } from "@/features/anime/lib/media-helpers";
 
