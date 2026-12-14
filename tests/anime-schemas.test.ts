@@ -9,6 +9,7 @@ import {
   birthdaysResponseSchema,
   browseResponseSchema,
   characterProfileResponseSchema,
+  externalLinkSourcesResponseSchema,
   franchiseResponseSchema,
   genreLandingResponseSchema,
   globalSearchResponseSchema,
@@ -172,6 +173,18 @@ describe("AniList schemas", () => {
     });
 
     expect(studio.Studio?.media.edges[0]?.isMainStudio).toBe(true);
+  });
+
+  test("parses external link sources, dropping null rows", () => {
+    const parsed = parseAniList(externalLinkSourcesResponseSchema, {
+      ExternalLinkSourceCollection: [
+        { id: 5, site: "Crunchyroll", type: "STREAMING" },
+        { id: 4, site: "Agency Profile", type: "INFO" },
+        null,
+      ],
+    });
+    expect(parsed.ExternalLinkSourceCollection).toHaveLength(2);
+    expect(parsed.ExternalLinkSourceCollection[0]?.site).toBe("Crunchyroll");
   });
 
   test("parses the tag vocabulary and global search groups", () => {

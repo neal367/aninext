@@ -2,7 +2,7 @@ import { Suspense } from "react";
 
 import { PageTransition } from "@/components/ui/crossfade";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
-import { getTagCollection } from "@/features/anime/anime-queries";
+import { getExternalLinkSources, getTagCollection } from "@/features/anime/anime-queries";
 import { ActiveFilters } from "@/features/anime/components/active-filters";
 import { AnimeResults } from "@/features/anime/components/anime-results";
 import { CollectionNav } from "@/features/anime/components/collection-nav";
@@ -20,6 +20,7 @@ import { safeRead } from "@/features/anime/lib/safe-read";
 import type {
   AnimeFilters,
   BrowseCollection,
+  ExternalLinkSourceOption,
   MediaType,
   TagOption,
 } from "@/features/anime/types/anime";
@@ -82,6 +83,11 @@ async function getTags(): Promise<TagOption[]> {
   return "data" in result ? result.data : [];
 }
 
+async function getProviders(): Promise<ExternalLinkSourceOption[]> {
+  const result = await safeRead(() => getExternalLinkSources());
+  return "data" in result ? result.data : [];
+}
+
 async function FilterSidebarWithTags({
   collection,
   mediaType,
@@ -89,9 +95,15 @@ async function FilterSidebarWithTags({
   collection: BrowseCollection;
   mediaType: MediaType;
 }) {
-  const tags = await getTags();
+  const [tags, providers] = await Promise.all([getTags(), getProviders()]);
   return (
-    <FilterSidebar collection={collection} genres={GENRES} tags={tags} mediaType={mediaType} />
+    <FilterSidebar
+      collection={collection}
+      genres={GENRES}
+      tags={tags}
+      providers={providers}
+      mediaType={mediaType}
+    />
   );
 }
 
@@ -102,13 +114,19 @@ async function MobileFilterDrawerWithTags({
   collection: BrowseCollection;
   mediaType: MediaType;
 }) {
-  const tags = await getTags();
+  const [tags, providers] = await Promise.all([getTags(), getProviders()]);
   return (
-    <MobileFilterDrawer collection={collection} genres={GENRES} tags={tags} mediaType={mediaType} />
+    <MobileFilterDrawer
+      collection={collection}
+      genres={GENRES}
+      tags={tags}
+      providers={providers}
+      mediaType={mediaType}
+    />
   );
 }
 
-export function BrowsePageResults({
+export async function BrowsePageResults({
   collection,
   filters,
   mediaType = "ANIME",
@@ -117,9 +135,13 @@ export function BrowsePageResults({
   filters: AnimeFilters;
   mediaType?: MediaType;
 }) {
+  // Resolve the provider display name for its chip; the source list is a
+  // single static-cached read shared with the sidebar.
+  const providers = filters.provider !== undefined ? await getProviders() : [];
+  const providerLabel = providers.find((p) => p.id === filters.provider)?.site;
   return (
     <>
-      <ActiveFilters filters={filters} />
+      <ActiveFilters filters={filters} providerLabel={providerLabel} />
       <ErrorBoundary title="Results failed to load">
         <Suspense fallback={<MediaGridSkeleton count={20} />}>
           <AnimeResults collection={collection} filters={filters} mediaType={mediaType} />

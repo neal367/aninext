@@ -17,13 +17,17 @@ import {
   FILTER_STATUSES,
   LENGTH_OPTIONS,
   MANGA_FILTER_FORMATS,
+  MANGA_LENGTH_OPTIONS,
+  POPULARITY_MAX_OPTIONS,
   POPULARITY_OPTIONS,
+  SCORE_MAX_OPTIONS,
   SCORE_OPTIONS,
-  SORT_FILTER_OPTIONS,
   SOURCE_OPTIONS,
+  TAG_RANK_OPTIONS,
   formatFilterValue,
   getYears,
   isMultiFilter,
+  sortOptionsForMediaType,
   type FacetFilterKey,
 } from "../lib/filter-constants";
 import { MAX_GENRE_FILTERS } from "../lib/filter-limits";
@@ -32,7 +36,12 @@ import { FilterOptionGrid } from "./filter-button";
 import { FiltersHeader } from "./filters-header";
 import { TagFilter } from "./tag-filter";
 
-import type { BrowseCollection, MediaType, TagOption } from "@/features/anime/types/anime";
+import type {
+  BrowseCollection,
+  ExternalLinkSourceOption,
+  MediaType,
+  TagOption,
+} from "@/features/anime/types/anime";
 
 type OptionFilterKey = FacetFilterKey;
 
@@ -71,12 +80,14 @@ const COUNTRY_OPTIONS = [{ value: "", label: "Any" }, ...FILTER_COUNTRIES];
 export function FilterSidebar({
   genres,
   tags,
+  providers = [],
   mobile = false,
   collection,
   mediaType = "ANIME",
 }: {
   genres: readonly string[];
   tags: TagOption[];
+  providers?: readonly ExternalLinkSourceOption[] | undefined;
   mobile?: boolean | undefined;
   collection: BrowseCollection;
   mediaType?: MediaType;
@@ -89,6 +100,7 @@ export function FilterSidebar({
     <FilterSidebarContent
       genres={genres}
       tags={tags}
+      providers={providers}
       mobile={mobile}
       collection={collection}
       mediaType={mediaType}
@@ -101,6 +113,7 @@ export function FilterSidebar({
 export function FilterSidebarContent({
   genres,
   tags,
+  providers = [],
   mobile = false,
   collection,
   mediaType = "ANIME",
@@ -109,6 +122,7 @@ export function FilterSidebarContent({
 }: {
   genres: readonly string[];
   tags: TagOption[];
+  providers?: readonly ExternalLinkSourceOption[] | undefined;
   mobile?: boolean | undefined;
   collection: BrowseCollection;
   mediaType?: MediaType;
@@ -155,7 +169,7 @@ export function FilterSidebarContent({
     {
       key: "sort",
       label: "Sort",
-      options: SORT_FILTER_OPTIONS,
+      options: sortOptionsForMediaType(mediaType),
       selected: [filterState.sort],
       defaultOpen: Boolean(filterState.sort),
     },
@@ -223,24 +237,53 @@ export function FilterSidebarContent({
       selected: [filterState.popularity],
       defaultOpen: Boolean(filterState.popularity),
     },
-    ...(mediaType === "ANIME"
-      ? [
-          {
-            key: "length" as const,
-            label: "Length",
-            options: LENGTH_OPTIONS,
-            selected: [filterState.length],
-            defaultOpen: Boolean(filterState.length),
-          },
-        ]
-      : []),
+    {
+      key: "scoreMax",
+      label: "Max score",
+      options: SCORE_MAX_OPTIONS,
+      selected: [filterState.scoreMax],
+      defaultOpen: Boolean(filterState.scoreMax),
+    },
+    {
+      key: "popularityMax",
+      label: "Max popularity",
+      options: POPULARITY_MAX_OPTIONS,
+      selected: [filterState.popularityMax],
+      defaultOpen: Boolean(filterState.popularityMax),
+    },
+    {
+      key: "length",
+      label: mediaType === "MANGA" ? "Length (chapters)" : "Length",
+      options: mediaType === "MANGA" ? MANGA_LENGTH_OPTIONS : LENGTH_OPTIONS,
+      selected: [filterState.length],
+      defaultOpen: Boolean(filterState.length),
+    },
     {
       key: "source",
       label: "Source",
       options: SOURCE_OPTIONS,
-      selected: [filterState.source],
-      defaultOpen: Boolean(filterState.source),
+      selected: filterState.source,
+      defaultOpen: filterState.source.length > 0,
+      scroll: true,
     },
+    ...(providers.length > 0
+      ? [
+          {
+            key: "provider" as const,
+            label: "Licensed by",
+            options: [
+              { value: "", label: "Any" },
+              ...providers.map((provider) => ({
+                value: String(provider.id),
+                label: provider.site,
+              })),
+            ],
+            selected: [filterState.provider],
+            defaultOpen: Boolean(filterState.provider),
+            scroll: true,
+          },
+        ]
+      : []),
     {
       key: "decade",
       label: "Decade",
@@ -284,6 +327,19 @@ export function FilterSidebarContent({
               disabled={isPending}
               onChange={(next) => updateFilter("tag", next.length ? next : undefined)}
             />
+            {filterState.tag.length > 0 && (
+              <div className="mt-3">
+                <p className="mb-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground">
+                  Tag relevance
+                </p>
+                <FilterOptionGrid
+                  options={TAG_RANK_OPTIONS}
+                  selected={[filterState.tagRank]}
+                  disabled={isPending}
+                  onToggle={(value) => updateFilter("tagRank", value ? value : undefined)}
+                />
+              </div>
+            )}
           </FilterSection>
         )}
         <AdultContentFilter

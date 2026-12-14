@@ -65,8 +65,12 @@ function getEmptyComponent(collection: BrowseCollection, filters: AnimeFilters) 
     filters.isAdult ||
     filters.score !== undefined ||
     filters.popularity !== undefined ||
+    filters.scoreMax !== undefined ||
+    filters.popularityMax !== undefined ||
     filters.length ||
-    filters.source ||
+    filters.sources?.length ||
+    filters.tagRank !== undefined ||
+    filters.provider !== undefined ||
     filters.decade !== undefined
   ) {
     return <EmptyFilters />;

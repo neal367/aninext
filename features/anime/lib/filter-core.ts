@@ -84,6 +84,13 @@ export const FILTER_SOURCES = [
   { value: "VIDEO_GAME", label: "Video game" },
   { value: "NOVEL", label: "Novel" },
   { value: "WEB_NOVEL", label: "Web novel" },
+  { value: "COMIC", label: "Comic" },
+  { value: "GAME", label: "Game" },
+  { value: "ANIME", label: "Anime" },
+  { value: "LIVE_ACTION", label: "Live action" },
+  { value: "DOUJINSHI", label: "Doujinshi" },
+  { value: "MULTIMEDIA_PROJECT", label: "Multimedia project" },
+  { value: "PICTURE_BOOK", label: "Picture book" },
   { value: "OTHER", label: "Other" },
 ] as const satisfies readonly { value: MediaSource; label: string }[];
 
@@ -94,13 +101,36 @@ export const FILTER_LENGTHS = [
   { value: "very-long", label: "Very long (50+)" },
 ] as const satisfies readonly { value: EpisodeLength; label: string }[];
 
-export const FILTER_SORTS = [
+/** Same buckets, measured in chapters for manga. */
+export const MANGA_FILTER_LENGTHS = [
+  { value: "short", label: "Short · ≤12 ch" },
+  { value: "medium", label: "Medium · 13–24 ch" },
+  { value: "long", label: "Long · 25–49 ch" },
+  { value: "very-long", label: "Very long · 50+ ch" },
+] as const satisfies readonly { value: EpisodeLength; label: string }[];
+
+export interface FilterSortOption {
+  value: MediaSort;
+  param: string;
+  label: string;
+  media?: "ANIME" | "MANGA";
+}
+
+export const FILTER_SORTS: readonly FilterSortOption[] = [
   { value: "TRENDING_DESC", param: "trending", label: "Trending" },
   { value: "POPULARITY_DESC", param: "popular", label: "Popular" },
   { value: "SCORE_DESC", param: "score", label: "Top rated" },
   { value: "START_DATE_DESC", param: "newest", label: "Newest" },
   { value: "START_DATE", param: "oldest", label: "Oldest" },
-] as const satisfies readonly { value: MediaSort; param: string; label: string }[];
+  { value: "FAVOURITES_DESC", param: "favourites", label: "Most favourited" },
+  { value: "TITLE_ROMAJI", param: "title", label: "Title A–Z" },
+  { value: "UPDATED_AT_DESC", param: "updated", label: "Recently updated" },
+  { value: "END_DATE_DESC", param: "ended", label: "Recently ended" },
+  { value: "EPISODES_DESC", param: "episodes", label: "Most episodes", media: "ANIME" },
+  { value: "DURATION_DESC", param: "duration", label: "Longest episodes", media: "ANIME" },
+  { value: "CHAPTERS_DESC", param: "chapters", label: "Most chapters", media: "MANGA" },
+  { value: "VOLUMES_DESC", param: "volumes", label: "Most volumes", media: "MANGA" },
+];
 
 export const FILTER_DECADES = [2020, 2010, 2000, 1990, 1980] as const;
 
@@ -120,7 +150,7 @@ const SORT_PARAM_BY_VALUE = new Map(
 
 export const FILTER_ADULT_GENRES = ["Ecchi", "Hentai"] as const;
 
-export const MULTI_FILTER_KEYS = ["genre", "tag", "format", "status"] as const;
+export const MULTI_FILTER_KEYS = ["genre", "tag", "format", "status", "source"] as const;
 
 const SEASON_VALUES = FILTER_SEASONS.map(({ value }) => value);
 
@@ -221,12 +251,36 @@ export function readFilters(source: SearchParamSource): AnimeFilters {
     if (value > 0) filters.popularity = value;
   }
 
+  const scoreMax = source.get("scoreMax") ?? "";
+  if (/^\d{1,3}$/.test(scoreMax)) {
+    const value = Number(scoreMax);
+    if (value >= 0 && value <= 100) filters.scoreMax = value;
+  }
+
+  const popularityMax = source.get("popularityMax") ?? "";
+  if (/^\d{1,9}$/.test(popularityMax)) {
+    const value = Number(popularityMax);
+    if (value > 0) filters.popularityMax = value;
+  }
+
+  const tagRank = source.get("tagRank") ?? "";
+  if (/^\d{1,3}$/.test(tagRank)) {
+    const value = Number(tagRank);
+    if (value >= 0 && value <= 100) filters.tagRank = value;
+  }
+
+  const provider = source.get("provider") ?? "";
+  if (/^\d{1,9}$/.test(provider)) {
+    const value = Number(provider);
+    if (value > 0) filters.provider = value;
+  }
+
   const length = (source.get("length") ?? "").trim().toLowerCase();
   const lengthValue = FILTER_LENGTHS.find(({ value }) => value === length)?.value;
   if (lengthValue) filters.length = lengthValue;
 
-  const sourceValue = SOURCE_BY_LOWER.get((source.get("source") ?? "").trim().toLowerCase());
-  if (sourceValue) filters.source = sourceValue;
+  const sources = canonicalValues(source.getAll("source"), SOURCE_BY_LOWER);
+  if (sources.length) filters.sources = sources;
 
   const decade = Number(source.get("decade") ?? "");
   if (FILTER_DECADES.some((value) => value === decade)) filters.decade = decade;
@@ -276,7 +330,10 @@ export function normalizeFilters(value: unknown): AnimeFilters {
 
   return readFilters({
     get: (name) => scalarString(value[name]),
-    getAll: (name) => stringValues(value[name]),
+    // Domain filters carry `sources` (array); the URL param is `source`.
+    // Accept either spelling so a faithful round-trip loses nothing.
+    getAll: (name) =>
+      stringValues(name === "source" ? (value["sources"] ?? value["source"]) : value[name]),
   });
 }
 
@@ -346,8 +403,12 @@ export function buildFilterHash(filters: AnimeFilters): string {
   if (filters.sort) parts.push(`sort=${filters.sort}`);
   if (filters.score !== undefined) parts.push(`score=${filters.score}`);
   if (filters.popularity !== undefined) parts.push(`popularity=${filters.popularity}`);
+  if (filters.scoreMax !== undefined) parts.push(`scoreMax=${filters.scoreMax}`);
+  if (filters.popularityMax !== undefined) parts.push(`popularityMax=${filters.popularityMax}`);
   if (filters.length) parts.push(`length=${filters.length}`);
-  if (filters.source) parts.push(`source=${filters.source}`);
+  addList("source", filters.sources);
+  if (filters.tagRank !== undefined) parts.push(`tagRank=${filters.tagRank}`);
+  if (filters.provider !== undefined) parts.push(`provider=${filters.provider}`);
   if (filters.decade !== undefined) parts.push(`decade=${filters.decade}`);
 
   return parts.sort().join(";");

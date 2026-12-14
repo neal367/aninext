@@ -12,6 +12,7 @@ describe("ANIME_CACHE", () => {
     expect(ANIME_CACHE.all).toBe("anime");
     expect(ANIME_CACHE.homeFeed).toBe("anime:home:feed");
     expect(ANIME_CACHE.tags).toBe("anime:tags");
+    expect(ANIME_CACHE.externalSources).toBe("anime:external-sources");
     expect(ANIME_CACHE.search).toBe("anime:search");
   });
 

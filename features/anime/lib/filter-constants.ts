@@ -3,6 +3,7 @@ import {
   FILTER_LENGTHS,
   FILTER_SORTS,
   FILTER_SOURCES,
+  MANGA_FILTER_LENGTHS,
   MULTI_FILTER_KEYS,
   readFilters,
   type SearchParamSource,
@@ -43,6 +44,7 @@ export {
   FILTER_SOURCES,
   FILTER_STATUSES,
   MANGA_FILTER_FORMATS,
+  MANGA_FILTER_LENGTHS,
   MULTI_FILTER_KEYS,
   formatsForMediaType,
   isValidFilterYear,
@@ -60,8 +62,12 @@ export type FilterKey =
   | "sort"
   | "score"
   | "popularity"
+  | "scoreMax"
+  | "popularityMax"
   | "length"
   | "source"
+  | "tagRank"
+  | "provider"
   | "decade"
   | "isAdult";
 
@@ -77,8 +83,12 @@ export type FilterState = {
   sort: string;
   score: string;
   popularity: string;
+  scoreMax: string;
+  popularityMax: string;
   length: string;
-  source: string;
+  source: string[];
+  tagRank: string;
+  provider: string;
   decade: string;
   search: string;
   isAdult: boolean;
@@ -105,8 +115,12 @@ export const FILTER_TYPE_LABELS: Record<FilterKey, string> = {
   sort: "Sort",
   score: "Score",
   popularity: "Popularity",
+  scoreMax: "Max score",
+  popularityMax: "Max popularity",
   length: "Length",
   source: "Source",
+  tagRank: "Tag relevance",
+  provider: "Licensed by",
   decade: "Decade",
   isAdult: "Content",
 };
@@ -123,8 +137,12 @@ export const FILTER_ORDER: FilterKey[] = [
   "sort",
   "score",
   "popularity",
+  "scoreMax",
+  "popularityMax",
   "length",
   "source",
+  "tagRank",
+  "provider",
   "decade",
   "isAdult",
 ];
@@ -133,6 +151,16 @@ export const SORT_FILTER_OPTIONS = [
   { value: "", label: "Collection default" },
   ...FILTER_SORTS.map(({ value, label }) => ({ value, label })),
 ];
+
+/** Sorts offered for one media type; chapter/volume sorts are manga-only. */
+export function sortOptionsForMediaType(mediaType: "ANIME" | "MANGA") {
+  return [
+    { value: "", label: "Collection default" },
+    ...FILTER_SORTS.filter((sort) => !sort.media || sort.media === mediaType).map(
+      ({ value, label }) => ({ value, label }),
+    ),
+  ];
+}
 
 export const SCORE_OPTIONS = [
   { value: "", label: "Any" },
@@ -147,15 +175,36 @@ export const POPULARITY_OPTIONS = [
   })),
 ];
 
+export const SCORE_MAX_OPTIONS = [
+  { value: "", label: "Any" },
+  ...[60, 70, 80, 90].map((value) => ({ value: String(value), label: `≤${value}` })),
+];
+
+export const POPULARITY_MAX_OPTIONS = [
+  { value: "", label: "Any" },
+  ...[1_000, 10_000, 50_000, 100_000].map((value) => ({
+    value: String(value),
+    label: `≤${compactNumber.format(value)}`,
+  })),
+];
+
+export const TAG_RANK_OPTIONS = [
+  { value: "", label: "Any" },
+  ...[50, 70, 90].map((value) => ({ value: String(value), label: `${value}+` })),
+];
+
 export const LENGTH_OPTIONS = [
   { value: "", label: "Any" },
   ...FILTER_LENGTHS.map(({ value, label }) => ({ value, label })),
 ];
 
-export const SOURCE_OPTIONS = [
+export const MANGA_LENGTH_OPTIONS = [
   { value: "", label: "Any" },
-  ...FILTER_SOURCES.map(({ value, label }) => ({ value, label })),
+  ...MANGA_FILTER_LENGTHS.map(({ value, label }) => ({ value, label })),
 ];
+
+/** Multi-select source options (no "Any" row: empty selection means any). */
+export const SOURCE_OPTIONS = FILTER_SOURCES.map(({ value, label }) => ({ value, label }));
 
 export const DECADE_OPTIONS = [
   { value: "", label: "Any" },
@@ -185,8 +234,12 @@ export function filterStateFromFilters(filters: AnimeFilters): FilterState {
     sort: filters.sort ?? "",
     score: filters.score === undefined ? "" : String(filters.score),
     popularity: filters.popularity === undefined ? "" : String(filters.popularity),
+    scoreMax: filters.scoreMax === undefined ? "" : String(filters.scoreMax),
+    popularityMax: filters.popularityMax === undefined ? "" : String(filters.popularityMax),
     length: filters.length ?? "",
-    source: filters.source ?? "",
+    source: filters.sources ?? [],
+    tagRank: filters.tagRank === undefined ? "" : String(filters.tagRank),
+    provider: filters.provider === undefined ? "" : String(filters.provider),
     decade: filters.decade === undefined ? "" : String(filters.decade),
     search: filters.search ?? "",
     isAdult: filters.isAdult === true,
@@ -199,8 +252,11 @@ export interface ActiveFilter {
   value?: string;
 }
 
-/** Human-readable chips for a filter set. */
-export function getActiveFilters(state: FilterState): ActiveFilter[] {
+/** Human-readable chips for a filter set. Provider names resolve server-side. */
+export function getActiveFilters(
+  state: FilterState,
+  options?: { providerLabel?: string | undefined },
+): ActiveFilter[] {
   const filters: ActiveFilter[] = [];
   if (state.search) filters.push({ key: "search", label: state.search });
   state.genre.forEach((value) => filters.push({ key: "genre", label: value, value }));
@@ -229,6 +285,16 @@ export function getActiveFilters(state: FilterState): ActiveFilter[] {
       value: state.popularity,
     });
   }
+  if (state.scoreMax) {
+    filters.push({ key: "scoreMax", label: `Score ≤${state.scoreMax}`, value: state.scoreMax });
+  }
+  if (state.popularityMax) {
+    filters.push({
+      key: "popularityMax",
+      label: `Popularity ≤${compactNumber.format(Number(state.popularityMax))}`,
+      value: state.popularityMax,
+    });
+  }
   if (state.length) {
     filters.push({
       key: "length",
@@ -236,11 +302,21 @@ export function getActiveFilters(state: FilterState): ActiveFilter[] {
       value: state.length,
     });
   }
-  if (state.source) {
+  state.source.forEach((value) =>
+    filters.push({ key: "source", label: SOURCE_LABEL.get(value) ?? value, value }),
+  );
+  if (state.tagRank) {
     filters.push({
-      key: "source",
-      label: SOURCE_LABEL.get(state.source) ?? state.source,
-      value: state.source,
+      key: "tagRank",
+      label: `Tag rank ${state.tagRank}+`,
+      value: state.tagRank,
+    });
+  }
+  if (state.provider) {
+    filters.push({
+      key: "provider",
+      label: options?.providerLabel ?? `Licensed by #${state.provider}`,
+      value: state.provider,
     });
   }
   if (state.decade) {
@@ -261,8 +337,12 @@ export function getFacetFilterCount(state: FilterState): number {
     Number(Boolean(state.country)) +
     Number(Boolean(state.score)) +
     Number(Boolean(state.popularity)) +
+    Number(Boolean(state.scoreMax)) +
+    Number(Boolean(state.popularityMax)) +
     Number(Boolean(state.length)) +
-    Number(Boolean(state.source)) +
+    state.source.length +
+    Number(Boolean(state.tagRank)) +
+    Number(Boolean(state.provider)) +
     Number(Boolean(state.decade)) +
     Number(state.isAdult)
   );

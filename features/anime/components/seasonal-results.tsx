@@ -32,10 +32,12 @@ export async function SeasonalResults({
   if (!season || !year) {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(filters)) {
+      // The domain field is `sources`; the URL param stays `source`.
+      const paramKey = key === "sources" ? "source" : key;
       if (Array.isArray(value)) {
-        value.forEach((item) => params.append(key, filterParamValue(key, item)));
+        value.forEach((item) => params.append(paramKey, filterParamValue(paramKey, item)));
       } else if (value !== undefined) {
-        params.set(key, filterParamValue(key, String(value)));
+        params.set(paramKey, filterParamValue(paramKey, String(value)));
       }
     }
     params.set("season", (season ?? current.season).toLowerCase());

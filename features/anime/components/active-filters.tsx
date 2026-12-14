@@ -6,12 +6,18 @@ import { FilterChip } from "./filter-button";
 
 import type { AnimeFilters } from "../types/anime";
 
-export function ActiveFilters({ filters }: { filters: AnimeFilters }) {
+export function ActiveFilters({
+  filters,
+  providerLabel,
+}: {
+  filters: AnimeFilters;
+  providerLabel?: string | undefined;
+}) {
   "use memo";
   // The page already parsed the URL into filters, so this leaf never needs
   // useSearchParams: chips render in the server pass, and only the actions
   // (remove/clear) are client behavior.
-  const activeFilters = getActiveFilters(filterStateFromFilters(filters));
+  const activeFilters = getActiveFilters(filterStateFromFilters(filters), { providerLabel });
   const { removeFilter, clearAll, isPending } = useFilterActions();
 
   if (activeFilters.length === 0) return null;

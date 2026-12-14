@@ -57,8 +57,12 @@ function expectAgreement(query: Query) {
     sort: server.sort ?? "",
     score: server.score === undefined ? "" : String(server.score),
     popularity: server.popularity === undefined ? "" : String(server.popularity),
+    scoreMax: server.scoreMax === undefined ? "" : String(server.scoreMax),
+    popularityMax: server.popularityMax === undefined ? "" : String(server.popularityMax),
     length: server.length ?? "",
-    source: server.source ?? "",
+    source: server.sources ?? [],
+    tagRank: server.tagRank === undefined ? "" : String(server.tagRank),
+    provider: server.provider === undefined ? "" : String(server.provider),
     decade: server.decade === undefined ? "" : String(server.decade),
     search: server.search ?? "",
     isAdult: server.isAdult === true,
@@ -163,9 +167,46 @@ describe("parseFilters and getFilterState agree", () => {
       score: 80,
       popularity: 10000,
       length: "medium",
-      source: "MANGA",
+      sources: ["MANGA"],
       decade: 2010,
     });
+  });
+
+  test("on range, provider, and multi-source filters", () => {
+    const filters = expectAgreement({
+      scoreMax: "90",
+      popularityMax: "50000",
+      tagRank: "70",
+      provider: "5",
+      source: ["manga", "light_novel", "MANGA"],
+      tag: "Isekai",
+    });
+    expect(filters).toEqual({
+      scoreMax: 90,
+      popularityMax: 50000,
+      tagRank: 70,
+      provider: 5,
+      sources: ["MANGA", "LIGHT_NOVEL"],
+      tag: ["Isekai"],
+    });
+  });
+
+  test("on the new sort aliases", () => {
+    expect(expectAgreement({ sort: "favourites" }).sort).toBe("FAVOURITES_DESC");
+    expect(expectAgreement({ sort: "title" }).sort).toBe("TITLE_ROMAJI");
+    expect(expectAgreement({ sort: "updated" }).sort).toBe("UPDATED_AT_DESC");
+    expect(expectAgreement({ sort: "ended" }).sort).toBe("END_DATE_DESC");
+    expect(expectAgreement({ sort: "episodes" }).sort).toBe("EPISODES_DESC");
+    expect(expectAgreement({ sort: "chapters" }).sort).toBe("CHAPTERS_DESC");
+    expect(expectAgreement({ sort: "volumes" }).sort).toBe("VOLUMES_DESC");
+    expect(expectAgreement({ sort: "duration" }).sort).toBe("DURATION_DESC");
+  });
+
+  test("drops invalid range, provider, and tag-rank filters", () => {
+    expect(
+      expectAgreement({ scoreMax: "120", popularityMax: "0", tagRank: "101", provider: "abc" }),
+    ).toEqual({});
+    expect(expectAgreement({ provider: "0" })).toEqual({});
   });
 
   test("drops invalid advanced filters", () => {
@@ -326,10 +367,35 @@ describe("buildFilterHash", () => {
         score: 80,
         popularity: 10_000,
         length: "medium",
-        source: "MANGA",
+        sources: ["MANGA"],
         decade: 2010,
       }),
     ).toBe("decade=2010;length=medium;popularity=10000;score=80;sort=SCORE_DESC;source=MANGA");
+  });
+
+  test("includes ranges, provider, tag rank, and multi-source filters", () => {
+    const hash = buildFilterHash({
+      scoreMax: 90,
+      popularityMax: 50_000,
+      tagRank: 70,
+      provider: 5,
+      sources: ["MANGA", "LIGHT_NOVEL"],
+    });
+    expect(hash).toContain("scoreMax=90");
+    expect(hash).toContain("popularityMax=50000");
+    expect(hash).toContain("tagRank=70");
+    expect(hash).toContain("provider=5");
+    expect(hash).toContain("source=LIGHT_NOVEL,MANGA");
+    // List order never changes the hash.
+    expect(buildFilterHash({ sources: ["LIGHT_NOVEL", "MANGA"] })).toBe(
+      buildFilterHash({ sources: ["MANGA", "LIGHT_NOVEL"] }),
+    );
+  });
+
+  test("normalizeFilters accepts both sources spellings", () => {
+    expect(normalizeFilters({ sources: ["MANGA"] }).sources).toEqual(["MANGA"]);
+    expect(normalizeFilters({ source: "manga" }).sources).toEqual(["MANGA"]);
+    expect(normalizeFilters({ sources: ["bogus"] }).sources).toBeUndefined();
   });
 
   test("distinguishes different filter sets", () => {

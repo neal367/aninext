@@ -43,8 +43,17 @@ export type MediaSort =
   | "POPULARITY_DESC"
   | "SCORE_DESC"
   | "START_DATE_DESC"
-  | "START_DATE";
+  | "START_DATE"
+  | "FAVOURITES_DESC"
+  | "TITLE_ROMAJI"
+  | "UPDATED_AT_DESC"
+  | "END_DATE_DESC"
+  | "EPISODES_DESC"
+  | "DURATION_DESC"
+  | "CHAPTERS_DESC"
+  | "VOLUMES_DESC";
 
+/** The full AniList `MediaSource` enum (15 values). */
 export type MediaSource =
   | "ORIGINAL"
   | "MANGA"
@@ -53,7 +62,14 @@ export type MediaSource =
   | "VIDEO_GAME"
   | "NOVEL"
   | "WEB_NOVEL"
-  | "OTHER";
+  | "OTHER"
+  | "DOUJINSHI"
+  | "ANIME"
+  | "LIVE_ACTION"
+  | "GAME"
+  | "COMIC"
+  | "MULTIMEDIA_PROJECT"
+  | "PICTURE_BOOK";
 
 /** Episode-count buckets used by the browse filters. */
 export type EpisodeLength = "short" | "medium" | "long" | "very-long";
@@ -527,10 +543,24 @@ export interface AnimeFilters {
   score?: number | undefined;
   /** Minimum AniList popularity. */
   popularity?: number | undefined;
+  /** Maximum average score, 0–100 (inclusive). */
+  scoreMax?: number | undefined;
+  /** Maximum AniList popularity (inclusive). */
+  popularityMax?: number | undefined;
   length?: EpisodeLength | undefined;
-  source?: MediaSource | undefined;
+  sources?: MediaSource[] | undefined;
+  /** Minimum AniList tag rank (0–100) for tag matches. */
+  tagRank?: number | undefined;
+  /** External-link source id to require as licensor/streamer. */
+  provider?: number | undefined;
   /** Decade start year, e.g. 2020 for the 2020s. */
   decade?: number | undefined;
+}
+
+/** One streaming/info source from `ExternalLinkSourceCollection`. */
+export interface ExternalLinkSourceOption {
+  id: number;
+  site: string;
 }
 
 /** The subset of an AniList tag needed by the filter picker and tag routes. */

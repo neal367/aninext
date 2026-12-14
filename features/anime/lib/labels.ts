@@ -28,6 +28,13 @@ export const SOURCE_LABELS: Record<string, string> = {
   NOVEL: "Novel",
   WEB_NOVEL: "Web novel",
   OTHER: "Other",
+  DOUJINSHI: "Doujinshi",
+  ANIME: "Anime",
+  LIVE_ACTION: "Live action",
+  GAME: "Game",
+  COMIC: "Comic",
+  MULTIMEDIA_PROJECT: "Multimedia project",
+  PICTURE_BOOK: "Picture book",
 };
 
 export const COUNTRY_LABELS: Record<string, string> = {

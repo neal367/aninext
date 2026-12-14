@@ -283,6 +283,20 @@ const tagOption = type({
   "isAdult?": optionalBoolean,
 });
 
+const externalLinkSource = type({
+  id: "number.integer",
+  site: "string",
+  "type?": optionalString,
+});
+
+export const externalLinkSourcesResponseSchema = type({
+  ExternalLinkSourceCollection: externalLinkSource
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value) => compact(value)),
+});
+
 export const tagCollectionResponseSchema = type({
   MediaTagCollection: tagOption
     .or("null")

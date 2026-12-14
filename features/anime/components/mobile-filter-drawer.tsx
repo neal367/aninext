@@ -18,16 +18,23 @@ import { useFilterActions } from "../hooks/use-filter-actions";
 import { useFilterState } from "../hooks/use-filter-state";
 import { FilterSidebarContent } from "./filter-sidebar";
 
-import type { BrowseCollection, MediaType, TagOption } from "@/features/anime/types/anime";
+import type {
+  BrowseCollection,
+  ExternalLinkSourceOption,
+  MediaType,
+  TagOption,
+} from "@/features/anime/types/anime";
 
 export function MobileFilterDrawer({
   genres,
   tags,
+  providers = [],
   collection,
   mediaType = "ANIME",
 }: {
   genres: readonly string[];
   tags: TagOption[];
+  providers?: readonly ExternalLinkSourceOption[] | undefined;
   collection: BrowseCollection;
   mediaType?: MediaType;
 }) {
@@ -67,6 +74,7 @@ export function MobileFilterDrawer({
           <FilterSidebarContent
             genres={genres}
             tags={tags}
+            providers={providers}
             mobile
             collection={collection}
             mediaType={mediaType}

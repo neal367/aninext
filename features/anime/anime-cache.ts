@@ -24,6 +24,8 @@ export const ANIME_CACHE = {
   homeFeed: "anime:home:feed",
   /** The full AniList tag vocabulary used by the filter picker. */
   tags: "anime:tags",
+  /** Streaming/info external-link sources for the provider filter. */
+  externalSources: "anime:external-sources",
   /** One genre landing page with anime + manga picks. */
   genre: (genre: string) => `anime:genre:${genre.toLowerCase()}` as const,
   /** Every global search entry, invalidated as one unit. */

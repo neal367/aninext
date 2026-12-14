@@ -24,6 +24,7 @@ import {
   birthdaysResponseSchema,
   browseResponseSchema,
   characterProfileResponseSchema,
+  externalLinkSourcesResponseSchema,
   franchiseResponseSchema,
   genreLandingResponseSchema,
   homeFeedResponseSchema,
@@ -63,6 +64,7 @@ import type {
   CharacterEdge,
   CharacterProfile,
   EntityMedia,
+  ExternalLinkSourceOption,
   GlobalSearchResults,
   Media,
   MediaListStatus,
@@ -184,7 +186,9 @@ const BROWSE_QUERY = `
     $status: MediaStatus, $statusIn: [MediaStatus], $formatIn: [MediaFormat],
     $genreIn: [String], $tagIn: [String], $country: CountryCode, $search: String, $isAdult: Boolean,
     $averageScoreGreater: Int, $popularityGreater: Int, $episodesGreater: Int, $episodesLesser: Int,
-    $source: MediaSource, $startDateGreater: FuzzyDateInt, $startDateLesser: FuzzyDateInt
+    $averageScoreLesser: Int, $popularityLesser: Int, $chaptersGreater: Int, $chaptersLesser: Int,
+    $sourceIn: [MediaSource], $minimumTagRank: Int, $licensedByIdIn: [Int],
+    $startDateGreater: FuzzyDateInt, $startDateLesser: FuzzyDateInt
   ) {
     Page(page: $page, perPage: $perPage) {
       pageInfo { hasNextPage total }
@@ -205,7 +209,13 @@ const BROWSE_QUERY = `
         popularity_greater: $popularityGreater
         episodes_greater: $episodesGreater
         episodes_lesser: $episodesLesser
-        source: $source
+        averageScore_lesser: $averageScoreLesser
+        popularity_lesser: $popularityLesser
+        chapters_greater: $chaptersGreater
+        chapters_lesser: $chaptersLesser
+        source_in: $sourceIn
+        minimumTagRank: $minimumTagRank
+        licensedById_in: $licensedByIdIn
         startDate_greater: $startDateGreater
         startDate_lesser: $startDateLesser
       ) {
@@ -266,6 +276,11 @@ export async function getBrowseCollection(
   if (filters.popularity !== undefined) {
     variables["popularityGreater"] = Math.max(0, filters.popularity - 1);
   }
+  // Lesser bounds are exclusive upstream, so shift by one for inclusive maxes
+  // (the mirror of the greater-bound adjustment above).
+  if (filters.scoreMax !== undefined) variables["averageScoreLesser"] = filters.scoreMax + 1;
+  if (filters.popularityMax !== undefined)
+    variables["popularityLesser"] = filters.popularityMax + 1;
   if (mediaType === "ANIME") {
     if (filters.length === "short") variables["episodesLesser"] = 13;
     else if (filters.length === "medium") {
@@ -277,8 +292,24 @@ export async function getBrowseCollection(
     } else if (filters.length === "very-long") {
       variables["episodesGreater"] = 49;
     }
+  } else {
+    // Manga length buckets measure chapters, same thresholds (previously the
+    // parsed length was silently dropped for manga).
+    if (filters.length === "short") variables["chaptersLesser"] = 13;
+    else if (filters.length === "medium") {
+      variables["chaptersGreater"] = 12;
+      variables["chaptersLesser"] = 25;
+    } else if (filters.length === "long") {
+      variables["chaptersGreater"] = 24;
+      variables["chaptersLesser"] = 50;
+    } else if (filters.length === "very-long") {
+      variables["chaptersGreater"] = 49;
+    }
   }
-  if (filters.source) variables["source"] = filters.source;
+  if (filters.sources?.length) variables["sourceIn"] = filters.sources;
+  if (filters.tag?.length && filters.tagRank !== undefined)
+    variables["minimumTagRank"] = filters.tagRank;
+  if (filters.provider !== undefined) variables["licensedByIdIn"] = [filters.provider];
   if (filters.decade !== undefined) {
     variables["startDateGreater"] = (filters.decade - 1) * 10_000 + 1231;
     variables["startDateLesser"] = (filters.decade + 10) * 10_000 + 101;
@@ -359,6 +390,34 @@ export async function getTagCollection(): Promise<TagOption[]> {
   return parsed.MediaTagCollection.filter((tag) => !tag.isAdult)
     .map((tag) => ({ name: tag.name, category: tag.category }))
     .sort((a, b) => a.name.localeCompare(b.name, "en"));
+}
+
+const EXTERNAL_LINK_SOURCES_QUERY = `
+  query ExternalLinkSources {
+    ExternalLinkSourceCollection {
+      id
+      site
+      type
+    }
+  }
+`;
+
+/**
+ * Streaming providers for the licensed-by filter. The full collection mixes
+ * INFO sources (official sites, databases); only STREAMING entries are
+ * meaningful as a where-to-watch filter. Cached static like the tag list.
+ */
+export async function getExternalLinkSources(): Promise<ExternalLinkSourceOption[]> {
+  "use cache: remote";
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.externalSources);
+  cacheLife("static");
+
+  const data = await anilistFetch<unknown>(EXTERNAL_LINK_SOURCES_QUERY, {});
+  const parsed = parseAniList(externalLinkSourcesResponseSchema, data);
+
+  return parsed.ExternalLinkSourceCollection.filter((source) => source.type === "STREAMING")
+    .map((source) => ({ id: source.id, site: source.site }))
+    .sort((a, b) => a.site.localeCompare(b.site, "en"));
 }
 
 const GENRE_LANDING_QUERY = `
