@@ -6,7 +6,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { SourceErrorPanel } from "@/components/ui/source-error";
 import { getGlobalSearch } from "@/features/anime/anime-queries";
 import { formatCount } from "@/features/anime/lib/entity-format";
-import { MAX_SEARCH_CHARS } from "@/features/anime/lib/filter-limits";
 import { safeRead } from "@/features/anime/lib/safe-read";
 import { characterHref, staffHref, studioHref, userHref } from "@/lib/routes";
 
@@ -20,41 +19,6 @@ import type { Route } from "next";
 
 function matchLabel(count: number): string {
   return `${count} ${count === 1 ? "match" : "matches"}`;
-}
-
-export function SearchForm({ query, type = "all" }: { query: string; type?: string }) {
-  return (
-    <form
-      action="/search"
-      method="get"
-      role="search"
-      className="mt-7 flex flex-col gap-3 sm:flex-row"
-    >
-      {type !== "all" && <input type="hidden" name="type" value={type} />}
-      <label className="relative min-w-0 flex-1">
-        <SearchIcon
-          aria-hidden="true"
-          className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-        />
-        <input
-          type="search"
-          name="q"
-          defaultValue={query}
-          maxLength={MAX_SEARCH_CHARS}
-          placeholder="Search anime, manga, characters, staff, studios, users"
-          aria-label="Search anime, manga, characters, staff, studios, and users"
-          autoComplete="off"
-          className="h-11 w-full rounded-[2px] border border-border-soft bg-surface-1 pl-10 pr-3 font-mono text-[0.875rem] text-foreground placeholder:text-muted-foreground focus-ring"
-        />
-      </label>
-      <button
-        type="submit"
-        className="inline-flex h-11 items-center justify-center rounded-[2px] bg-signal px-5 font-mono text-[0.8125rem] uppercase tracking-[0.14em] text-white transition-colors hover:bg-signal/90 focus-ring"
-      >
-        Search
-      </button>
-    </form>
-  );
 }
 
 export async function SearchResults({ query }: { query: string }) {

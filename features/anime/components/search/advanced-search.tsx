@@ -10,7 +10,6 @@ import {
   searchHref,
   type SearchParamsState,
 } from "@/features/anime/lib/advanced-search";
-import { GENRES } from "@/features/anime/lib/genres";
 import { safeRead } from "@/features/anime/lib/safe-read";
 import { cn } from "@/lib/utils";
 
@@ -27,8 +26,6 @@ import {
 } from "./advanced-results";
 
 import type { AdvancedSearchResult } from "@/features/anime/types/anime";
-
-const SCORE_OPTIONS = [60, 70, 80, 90] as const;
 
 export function SearchTypeTabs({ params }: { params: SearchParamsState }) {
   return (
@@ -55,96 +52,6 @@ export function SearchTypeTabs({ params }: { params: SearchParamsState }) {
         </Link>
       ))}
     </nav>
-  );
-}
-
-export function SearchFilters({ params }: { params: SearchParamsState }) {
-  if (!isMediaSearch(params.type)) return null;
-
-  const hasFilters = params.year !== undefined || params.score !== undefined || params.genre;
-
-  return (
-    <form action="/search" method="get" className="mt-5 flex flex-wrap items-end gap-3">
-      <input type="hidden" name="q" value={params.query} />
-      <input type="hidden" name="type" value={params.type} />
-      <FilterSelect label="Genre" name="genre" value={params.genre ?? ""}>
-        <option value="">Any</option>
-        {GENRES.map((genre) => (
-          <option key={genre} value={genre}>
-            {genre}
-          </option>
-        ))}
-      </FilterSelect>
-      <label className="flex flex-col gap-1">
-        <span className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-muted-foreground">
-          Year
-        </span>
-        <input
-          type="number"
-          name="year"
-          min="1900"
-          max="2100"
-          defaultValue={params.year ?? ""}
-          placeholder="Any"
-          className="h-10 w-28 rounded-[2px] border border-border-soft bg-surface-1 px-2 font-mono text-[0.75rem] text-foreground focus-ring"
-        />
-      </label>
-      <FilterSelect label="Score" name="score" value={params.score ? String(params.score) : ""}>
-        <option value="">Any</option>
-        {SCORE_OPTIONS.map((score) => (
-          <option key={score} value={String(score)}>
-            {score}+
-          </option>
-        ))}
-      </FilterSelect>
-      <button
-        type="submit"
-        className="inline-flex h-10 items-center rounded-[2px] bg-signal px-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-white transition-colors hover:bg-signal/90 focus-ring"
-      >
-        Apply
-      </button>
-      {hasFilters && (
-        <Link
-          href={searchHref({
-            ...params,
-            year: undefined,
-            score: undefined,
-            genre: undefined,
-            page: 1,
-          })}
-          className="inline-flex h-10 items-center font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
-        >
-          Reset
-        </Link>
-      )}
-    </form>
-  );
-}
-
-function FilterSelect({
-  label,
-  name,
-  value,
-  children,
-}: {
-  label: string;
-  name: string;
-  value: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <label className="flex flex-col gap-1">
-      <span className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-muted-foreground">
-        {label}
-      </span>
-      <select
-        name={name}
-        defaultValue={value}
-        className="h-10 min-w-28 rounded-[2px] border border-border-soft bg-surface-1 px-2 font-mono text-[0.75rem] text-foreground focus-ring"
-      >
-        {children}
-      </select>
-    </label>
   );
 }
 
