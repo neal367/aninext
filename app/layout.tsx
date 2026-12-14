@@ -84,7 +84,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Suspense fallback={null}>
             <ClientBootstrap />
           </Suspense>
-          <main id="main-content" className="min-w-0 flex-1 pb-20 md:pb-0">
+          <main
+            id="main-content"
+            className="min-w-0 flex-1 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0"
+          >
             {children}
           </main>
           <SiteFooter />

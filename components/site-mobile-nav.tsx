@@ -21,7 +21,7 @@ const items: Array<{ href: Route; label: string; icon: typeof CompassIcon; prefe
   { href: "/", label: "Home", icon: HouseIcon },
   { href: "/anime/trending", label: "Anime", icon: CompassIcon },
   { href: "/manga/trending", label: "Manga", icon: BookOpenIcon },
-  { href: "/reviews", label: "Reviews", icon: MessageSquareIcon },
+  { href: "/activity", label: "Community", icon: MessageSquareIcon },
   { href: "/airing", label: "Airing", icon: CalendarDaysIcon, prefetch: false },
 ];
 
@@ -41,8 +41,14 @@ function SiteMobileNavContent() {
   const isActive = (href: Route) => {
     if (href === "/") return pathname === "/";
     if (href === "/manga/trending") return pathname.startsWith("/manga");
-    if (href === "/reviews") {
-      return pathname.startsWith("/reviews") || pathname.startsWith("/review/");
+    if (href === "/activity") {
+      return (
+        pathname.startsWith("/activity") ||
+        pathname.startsWith("/threads") ||
+        pathname.startsWith("/thread/") ||
+        pathname.startsWith("/reviews") ||
+        pathname.startsWith("/review/")
+      );
     }
     return pathname === href || pathname.startsWith(`${href}/`);
   };

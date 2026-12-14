@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { PageTransition } from "@/components/ui/crossfade";
@@ -7,7 +8,7 @@ import {
   ActivityFeedSkeleton,
 } from "@/features/anime/components/community/activity-feed";
 import { parsePageParam } from "@/lib/page-params";
-import { activityHref } from "@/lib/routes";
+import { activityHref, reviewsHref, threadsHref } from "@/lib/routes";
 
 import type { ActivityTypeParam } from "@/features/anime/types/anime";
 import type { Metadata } from "next";
@@ -30,6 +31,23 @@ export default function ActivityPage({ searchParams }: PageProps<"/activity">) {
       <Suspense fallback={<ActivityFeedSkeleton />}>
         {searchParams.then((sp) => (
           <PageTransition>
+            <nav
+              aria-label="Community sections"
+              className="mb-2 flex flex-wrap gap-x-5 gap-y-2 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
+            >
+              <Link
+                href={reviewsHref(1)}
+                className="inline-flex min-h-10 items-center transition-colors hover:text-foreground focus-ring"
+              >
+                Reviews
+              </Link>
+              <Link
+                href={threadsHref()}
+                className="inline-flex min-h-10 items-center transition-colors hover:text-foreground focus-ring"
+              >
+                Threads
+              </Link>
+            </nav>
             <ActivityFeedSection
               type={parseType(sp["type"])}
               page={parsePageParam(sp["page"], 100)}

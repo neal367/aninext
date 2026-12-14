@@ -64,7 +64,7 @@ function ScrollToTopButtonContent() {
         window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
       }}
       className={cn(
-        "fixed right-4 bottom-20 z-40 size-9 cursor-pointer rounded-[2px] border border-border-soft bg-background/80 text-muted-foreground shadow-sm backdrop-blur-xl transition-all duration-200 hover:text-foreground md:right-6 md:bottom-6",
+        "fixed right-4 bottom-20 z-40 size-11 cursor-pointer rounded-[2px] border border-border-soft bg-background/80 text-muted-foreground shadow-sm backdrop-blur-xl transition-all duration-200 hover:text-foreground md:right-6 md:bottom-6 md:size-10",
         visible ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-2 opacity-0",
       )}
     >

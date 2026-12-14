@@ -51,7 +51,7 @@ export function MobileFilterDrawer({
           <Button
             variant="outline"
             size="sm"
-            className="h-10 rounded-[2px] border-border-soft font-mono text-[0.8125rem] uppercase tracking-[0.14em] md:hidden"
+            className="min-h-11 rounded-[2px] border-border-soft font-mono text-[0.8125rem] uppercase tracking-[0.14em] md:hidden"
           />
         }
       >
@@ -85,7 +85,7 @@ export function MobileFilterDrawer({
         <SheetFooter className="shrink-0 border-t border-border-soft bg-background/95 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-xl">
           <SheetClose
             render={
-              <Button className="w-full rounded-[2px] font-mono text-[0.8125rem] uppercase tracking-[0.14em]" />
+              <Button className="min-h-11 w-full rounded-[2px] font-mono text-[0.8125rem] uppercase tracking-[0.14em]" />
             }
           >
             Done
@@ -97,5 +97,5 @@ export function MobileFilterDrawer({
 }
 
 export function MobileFilterDrawerFallback() {
-  return <div className="h-10 w-24 border border-border-soft bg-surface-1/40" />;
+  return <div className="min-h-11 w-24 border border-border-soft bg-surface-1/40" />;
 }
