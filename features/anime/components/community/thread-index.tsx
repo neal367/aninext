@@ -31,7 +31,7 @@ export async function ThreadListSection({ sort, page }: { sort: ThreadSortParam;
     "font-mono text-[0.75rem] uppercase tracking-[0.12em] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring text-muted-foreground";
 
   return (
-    <div className="mx-auto w-full max-w-[1000px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
+    <div className="mx-auto w-full max-w-[1400px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <header>
         <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-signal">
           Community
@@ -69,9 +69,11 @@ export async function ThreadListSection({ sort, page }: { sort: ThreadSortParam;
           <EmptyState icon={MessagesSquareIcon} title="No threads" />
         </div>
       ) : (
-        <div className="mt-6 divide-y divide-border-soft border-t border-border-soft">
+        <div className="mt-6 grid grid-cols-1 gap-x-10 border-t border-border-soft xl:grid-cols-2">
           {items.map((thread) => (
-            <ThreadRow key={thread.id} thread={thread} />
+            <div key={thread.id} className="border-b border-border-soft">
+              <ThreadRow thread={thread} />
+            </div>
           ))}
         </div>
       )}
@@ -194,7 +196,7 @@ function ThreadRow({ thread }: { thread: ThreadSummary }) {
 
 export function ThreadListSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-[1000px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
+    <div className="mx-auto w-full max-w-[1400px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <div className="shimmer h-4 w-24 rounded-[2px]" />
       <div className="shimmer mt-3 h-14 w-1/2 rounded-[2px]" />
       <div className="mt-10 space-y-5">

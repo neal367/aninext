@@ -61,7 +61,7 @@ export async function ActivityFeedSection({
     "font-mono text-[0.75rem] uppercase tracking-[0.12em] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring text-muted-foreground";
 
   return (
-    <div className="mx-auto w-full max-w-[900px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
+    <div className="mx-auto w-full max-w-[1400px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <header>
         <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-signal">
           {eyebrow}
@@ -106,9 +106,11 @@ export async function ActivityFeedSection({
         </div>
       ) : (
         <Crossfade key={`${type}-${page}`}>
-          <div className="mt-6 divide-y divide-border-soft border-t border-border-soft">
+          <div className="mt-6 grid grid-cols-1 gap-x-10 border-t border-border-soft xl:grid-cols-2">
             {items.map((item) => (
-              <ActivityRow key={item.id} item={item} />
+              <div key={item.id} className="border-b border-border-soft">
+                <ActivityRow item={item} />
+              </div>
             ))}
           </div>
         </Crossfade>
@@ -121,7 +123,7 @@ export async function ActivityFeedSection({
         {page > 1 ? (
           <Link
             href={hrefFor({ type, page: page - 1 })}
-            transitionTypes={["nav-forward"]}
+            transitionTypes={["nav-back"]}
             className={linkClass}
           >
             Previous
@@ -279,7 +281,7 @@ function ActivityAvatar({ user }: { user: ActivityUser }) {
 
 export function ActivityFeedSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-[900px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
+    <div className="mx-auto w-full max-w-[1400px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <div className="shimmer h-4 w-28 rounded-[2px]" />
       <div className="shimmer mt-3 h-14 w-2/3 rounded-[2px]" />
       <div className="mt-10 space-y-5">

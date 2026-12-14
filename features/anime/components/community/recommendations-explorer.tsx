@@ -52,7 +52,7 @@ export async function RecommendationsSection({
     "font-mono text-[0.75rem] uppercase tracking-[0.12em] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring text-muted-foreground";
 
   return (
-    <div className="mx-auto w-full max-w-[1000px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
+    <div className="mx-auto w-full max-w-[1400px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <header>
         <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-signal">
           Community picks
@@ -189,7 +189,7 @@ function PairLink({ media }: { media: RecommendationPair["media"] }) {
 
 export function RecommendationsSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-[1000px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
+    <div className="mx-auto w-full max-w-[1400px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <div className="shimmer h-4 w-32 rounded-[2px]" />
       <div className="shimmer mt-3 h-14 w-2/3 rounded-[2px]" />
       <div className="mt-10 space-y-5">

@@ -19,7 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default function ReviewsPage({ searchParams }: PageProps<"/reviews">) {
   return (
-    <div className="mx-auto w-full max-w-[1000px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
+    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <header>
         <p className="font-mono text-[0.8125rem] uppercase tracking-[0.16em] text-signal">
           Reviews

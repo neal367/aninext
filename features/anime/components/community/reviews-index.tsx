@@ -22,9 +22,11 @@ export async function ReviewsIndex({ page }: { page: number }) {
 
   return (
     <>
-      <div className="mt-10 divide-y divide-border-soft border-t border-border-soft">
+      <div className="mt-10 grid grid-cols-1 gap-x-10 border-t border-border-soft lg:grid-cols-2">
         {items.map((review) => (
-          <ReviewCard key={review.id} review={review} showMedia />
+          <div key={review.id} className="border-b border-border-soft">
+            <ReviewCard review={review} showMedia />
+          </div>
         ))}
       </div>
 

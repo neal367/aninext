@@ -75,7 +75,7 @@ export function UserProfile({
   const banner = user.bannerImage;
 
   return (
-    <div className="mx-auto w-full max-w-[1200px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
+    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <JsonLd data={userJsonLd(user)} />
 
       <section aria-label="Profile">
@@ -368,7 +368,7 @@ function FavouriteStudios({ items }: { items: SearchStudio[] }) {
 
 export function UserProfileSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-[1200px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
+    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <div className="shimmer h-40 rounded-[2px] sm:h-56" />
       <div className="relative -mt-14 flex items-end gap-6 px-1 sm:-mt-16">
         <div className="shimmer size-28 shrink-0 rounded-full border-4 border-background sm:size-32" />
