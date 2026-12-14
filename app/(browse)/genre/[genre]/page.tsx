@@ -2,10 +2,8 @@ import { Suspense } from "react";
 
 import { PageTransition } from "@/components/ui/crossfade";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
-import {
-  GenreLandingSection,
-  GenreLandingSkeleton,
-} from "@/features/anime/components/browse/genre-landing";
+import { GenreLandingSection } from "@/features/anime/components/browse/genre-landing";
+import { MediaLandingSkeleton } from "@/features/anime/components/browse/media-landing";
 import { isGenre } from "@/features/anime/lib/genres";
 
 import type { Metadata } from "next";
@@ -26,7 +24,7 @@ export async function generateMetadata({
 export default function GenrePage({ params }: PageProps<"/genre/[genre]">) {
   return (
     <ErrorBoundary title="Genre failed to load">
-      <Suspense fallback={<GenreLandingSkeleton />}>
+      <Suspense fallback={<MediaLandingSkeleton />}>
         {params.then(({ genre }) => (
           <PageTransition>
             <GenreLandingSection genre={genre} />

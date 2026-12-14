@@ -9,7 +9,6 @@ import { safeRead } from "@/features/anime/lib/safe-read";
 
 import { EmptyState } from "../shared/empty-state";
 import { MediaCard } from "../shared/media-card";
-import { MediaGridSkeleton } from "../shared/media-grid";
 import { SectionHeader } from "../shared/section-header";
 
 import type { GenreLanding } from "@/features/anime/anime-queries";
@@ -86,26 +85,6 @@ function GenreLandingPage({ data }: { data: GenreLanding }) {
             />
           )}
         </section>
-      </div>
-    </div>
-  );
-}
-
-export function GenreLandingSkeleton() {
-  return (
-    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-10 sm:px-7 lg:px-10">
-      <div className="shimmer h-3 w-16 rounded-[2px]" />
-      <div className="shimmer mt-3 h-14 w-1/2 rounded-[2px]" />
-      <div className="shimmer mt-4 h-4 w-full max-w-xl rounded-[2px]" />
-      <div className="mt-10 space-y-14">
-        <div>
-          <div className="shimmer mb-6 h-8 w-32 rounded-[2px]" />
-          <MediaGridSkeleton count={12} />
-        </div>
-        <div>
-          <div className="shimmer mb-6 h-8 w-32 rounded-[2px]" />
-          <MediaGridSkeleton count={12} />
-        </div>
       </div>
     </div>
   );
