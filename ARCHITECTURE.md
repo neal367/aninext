@@ -21,7 +21,23 @@ One domain folder, not one folder per page section:
 | Anime (list, detail, search, airing)                         | `features/anime/`                                                                            |
 | Characters, Staff, Studios, Genres, Reviews, Recommendations | folded into `features/anime/` — they're all facets of one anime record, not separate domains |
 
-Everything anime-related — queries, cache tags, types, components — lives under `features/anime/`. There is no `anime-actions.ts`: with no mutations in scope, there's nothing to put in it. The one `'use server'` function in the codebase (browse pagination, §3.8) is colocated next to the component that calls it, following the same pattern AniList-adjacent reference apps use for render-only Server Functions.
+Everything anime-related — queries, cache tags, types, components — lives under `features/anime/`. There is no `anime-actions.ts`: with no mutations in scope, there's nothing to put in it. The `'use server'` functions in the codebase (browse pagination, §3.8; entity-picker type-ahead) are colocated next to the components that call them, following the same pattern AniList-adjacent reference apps use for render-only Server Functions.
+
+### 0.1 Pyramid layers
+
+Dependencies point up the pyramid only; each layer may import the layers below it, never the reverse (`scripts/check-layers.ts` enforces this in CI):
+
+```text
+        app/                 apex — routes compose, own no domain logic
+          ▲
+    features/anime/        domain slices: components/{browse,detail,search,
+          ▲                community,home,airing,people,user,shared} over
+    components/ (root)     queries/ + lib/schemas/ + types/   (data layer)
+          ▲                shared UI primitives (ui/)
+    lib/                   foundation: AniList client, dates, typed routes
+```
+
+The data layer (`features/anime/queries`, `lib/schemas`, `types`) sits below the UI slice: it may import `lib/` and its own pure helpers, never components or routes. Public barrels (`anime-queries.ts`, `lib/anime-schemas.ts`, `types/anime.ts`) are the only sanctioned entry points from outside their folder.
 
 ---
 
@@ -48,54 +64,47 @@ app/
       seasonal/     page.tsx  layout.tsx
       [id]/
         page.tsx                    # /anime/[id] — detail page
-        franchise/page.tsx          # /anime/[id]/franchise — watch order
+        franchise/ cast/ episodes/ reviews/  # sub-pages of the detail graph
         calendar.ics/route.ts       # /anime/[id]/calendar.ics — episode feed
         not-found.tsx
     manga/
       page.tsx                      # /manga → permanentRedirect('/manga/trending')
-      trending/     page.tsx  layout.tsx
-      popular/      page.tsx  layout.tsx
-      top100/       page.tsx  layout.tsx
-      upcoming/     page.tsx  layout.tsx
-      newest/       page.tsx  layout.tsx
+      trending/ popular/ top100/ upcoming/ newest/   # page.tsx + layout.tsx each
       [id]/
-        page.tsx                    # /manga/[id] — manga detail page
-        franchise/page.tsx          # /manga/[id]/franchise — read order
+        page.tsx  franchise/page.tsx  cast/page.tsx  reviews/page.tsx
         not-found.tsx
-    airing/
-      page.tsx                      # /airing → redirects to a clean day path
-      layout.tsx
-      [day]/page.tsx                # /airing/YYYY-MM-DD
-    character/
-      top/page.tsx                  # /character/top — most-favourited characters
-      [id]/page.tsx
-    staff/
-      top/page.tsx                  # /staff/top — most-favourited staff
-      [id]/page.tsx
-    genre/
-      [genre]/page.tsx              # /genre/[genre] — anime + manga picks
-    search/
-      page.tsx                      # /search — typed, filterable search
-    user/
-      [name]/page.tsx               # /user/[name] — public AniList profile
+    airing/                         # page.tsx → redirect; [day]/page.tsx schedule
+    character/top/  staff/top/  studio/top/   # most-favourited rankings
+    character/[id]/  staff/[id]/  studio/[id]/   # entity profiles
+    genre/[genre]/  country/[country]/  format/[format]/  source/[source]/
+    year/[year]/  decade/[decade]/           # release archives
+    search/page.tsx                 # /search — typed, filterable search
+    review/[id]/  reviews/          # review pages + index
+    rankings/page.tsx               # seasonal anime/manga rankings
+    recommendations/page.tsx        # community recommendation pairs
+    activity/page.tsx               # global activity feed
+    threads/page.tsx  thread/[id]/page.tsx  # forum index + thread detail
+    user/[name]/                    # profile + favourites/ + activity/ sub-pages
 
 features/
   anime/
-    anime-cache.ts                  # Pure cache tag builders
-    anime-queries.ts                # All AniList reads — import 'server-only'
+    anime-cache.ts                  # Pure cache tag builders (the invalidation contract)
+    anime-queries.ts                # Barrel: re-exports ./queries/* behind 'server-only'
     anime-metadata.ts               # Detail metadata from the cached batch
-    types/
-      anime.ts                      # Domain types (Media, PageResult, …)
-    hooks/
-      use-filter-state.ts           # searchParams → the sidebar's filter view-model
-      use-filter-actions.ts         # filter action → router.replace
-      use-infinite-scroll.ts        # Page cursor, cooldown, retry
-      use-browse-restore.ts         # Refill a previous visit's depth, then scroll
-      use-active-page.ts            # Which page is under the sticky header
-      use-now.ts                    # 30s clock via useSyncExternalStore
-      use-reduced-motion.ts
+    queries/                        # Data layer, one module per domain read-group
+      shared.ts                     #   GraphQL fragments + card trimming
+      browse.ts                     #   Collections, entity catalogs, facet landings, rankings
+      detail.ts                     #   Detail batches, franchise graph, cast, episodes
+      search.ts                     #   Global + advanced search
+      community.ts                  #   Reviews, activity feed, forum threads
+      home.ts  people.ts  user.ts  airing.ts
     lib/
-      filter-core.ts                # Filter vocabulary + the ONE parser/hasher
+      schemas/                      # ArkType validators, DAG: shared → media →
+        shared.ts                   #   people/user → community → detail → browse/search
+        media.ts  people.ts  user.ts  community.ts  detail.ts  browse.ts  search.ts
+      filter-vocabulary.ts          # Value lists (formats, sources, sorts, lengths…)
+      filter-core.ts                # The ONE parser/hasher over the vocabulary
+      filter-options.ts             # Sidebar option lists derived from the vocabulary
       filter-constants.ts           # Filter UI view-model over filter-core
       parse-filters.ts              # Server-side adapter over filter-core
       browse-session.ts             # Persisted browse depth + scroll offset
@@ -103,8 +112,14 @@ features/
       anime-nodes.ts                # Null-edge compaction at the data boundary
       collection-config.ts          # Per-collection AniList variables + copy
       genres.ts                     # Closed AniList genre vocabulary (pure data)
-      labels.ts  score.ts  season.ts  media-helpers.ts
-    components/                     # Every section, card and control for /anime/*
+      landings.ts                   # Country/format/source/year/decade param validation
+      labels.ts  season.ts  media-helpers.ts  entity-format.ts  review-format.ts …
+    types/                          # Domain types, DAG: media → people → user →
+      media.ts  people.ts  user.ts #   community → browse; anime.ts is the barrel
+      community.ts  browse.ts
+    hooks/                          # use-filter-state/-actions, use-browse-restore, …
+    components/                     # UI slice, grouped by domain subfolder
+      browse/  detail/  search/  community/  home/  airing/  people/  user/  shared/
 
 components/
   client-bootstrap.tsx              # tz_offset cookie writer + scroll reset on navigation

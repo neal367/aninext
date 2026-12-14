@@ -19,8 +19,6 @@ import { FILTER_ADULT_GENRES } from "../../lib/filter-constants";
 
 import type { AiringScheduleNode } from "@/features/anime/types/anime";
 
-("use client");
-
 export function ScheduleRow({
   item,
   now,

@@ -99,6 +99,18 @@ for (const file of walk(ROOT)) {
         `${relativePath}: ${layer}/ must not import ${target}/ (${rule.description})`,
       );
     }
+    // Pyramid base rule: the data layer (queries/schemas/types) sits below
+    // the UI slice and must never import components or routes, even though
+    // both live under features/ resp. app-of-origin specifiers.
+    const isDataLayer =
+      relativePath.startsWith("features/anime/queries/") ||
+      relativePath.startsWith("features/anime/lib/schemas/") ||
+      relativePath.startsWith("features/anime/types/");
+    if (isDataLayer && (specifier.includes("/components/") || specifier.startsWith("@/app"))) {
+      violations.push(
+        `${relativePath}: data layer must not import UI (${specifier}) (pyramid: lib/schemas/types/queries form the base)`,
+      );
+    }
   }
 }
 

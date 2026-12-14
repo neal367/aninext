@@ -85,4 +85,4 @@ bun run dev         # Request Insights is enabled for dev requests
 
 ## Architecture
 
-The full build plan and its invariants live in [ARCHITECTURE.md](ARCHITECTURE.md): a feature-sliced RSC layout (`features/anime/` owns every query, cache tag, and component), synchronous pages that compose `<Suspense>` boundaries, a shared cache-tag contract, and a verification checklist for new work.
+The full build plan and its invariants live in [ARCHITECTURE.md](ARCHITECTURE.md): a pyramid-layered, feature-sliced RSC layout — `lib/` foundation at the base, shared UI above it, `features/anime/` domain slices (queries/schemas/types data layer under grouped components) in the middle, `app/` routes composing at the apex — with layer direction enforced by `bun run check:layers`, synchronous pages that compose `<Suspense>` boundaries, a shared cache-tag contract, and a verification checklist for new work.
