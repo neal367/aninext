@@ -160,6 +160,7 @@ export function MediaHero({
               {!isManga && studio && (
                 <Link
                   href={studioHref(studio.id)}
+                  transitionTypes={["nav-forward"]}
                   className="text-white/80 transition-colors hover:text-signal focus-ring"
                 >
                   {studio.name}
@@ -199,6 +200,7 @@ export function MediaHero({
                     </span>{" "}
                     <Link
                       href={staffHref(edge.node.id)}
+                      transitionTypes={["nav-forward"]}
                       className="text-white/80 transition-colors hover:text-signal focus-ring"
                     >
                       {edge.node.name.full}
@@ -258,6 +260,7 @@ export function MediaHero({
                 })}
                 <Link
                   href={episodesHref(media.id)}
+                  transitionTypes={["nav-forward"]}
                   className="inline-flex min-h-9 items-center gap-1.5 font-mono text-[0.8125rem] uppercase tracking-[0.14em] text-white/75 transition-colors hover:text-white focus-ring"
                 >
                   <ClapperboardIcon className="size-3.5" /> Episodes
@@ -272,6 +275,7 @@ export function MediaHero({
                 )}
                 <Link
                   href={franchiseHref(media.id, "ANIME")}
+                  transitionTypes={["nav-forward"]}
                   className="inline-flex min-h-9 items-center gap-1.5 font-mono text-[0.8125rem] uppercase tracking-[0.14em] text-white/75 transition-colors hover:text-white focus-ring"
                 >
                   <ListOrderedIcon className="size-3.5" /> Watch order
@@ -283,18 +287,21 @@ export function MediaHero({
               <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2">
                 <Link
                   href={franchiseHref(media.id, "MANGA")}
+                  transitionTypes={["nav-forward"]}
                   className="inline-flex min-h-9 items-center gap-1.5 font-mono text-[0.8125rem] uppercase tracking-[0.14em] text-white/75 transition-colors hover:text-white focus-ring"
                 >
                   <ListOrderedIcon className="size-3.5" /> Read order
                 </Link>
                 <Link
                   href={mediaCastHref(media)}
+                  transitionTypes={["nav-forward"]}
                   className="inline-flex min-h-9 items-center gap-1.5 font-mono text-[0.8125rem] uppercase tracking-[0.14em] text-white/75 transition-colors hover:text-white focus-ring"
                 >
                   <ClapperboardIcon className="size-3.5" /> Full cast
                 </Link>
                 <Link
                   href={mediaReviewsHref(media)}
+                  transitionTypes={["nav-forward"]}
                   className="inline-flex min-h-9 items-center gap-1.5 font-mono text-[0.8125rem] uppercase tracking-[0.14em] text-white/75 transition-colors hover:text-white focus-ring"
                 >
                   All reviews

@@ -1,6 +1,7 @@
 import { io } from "next/cache";
-import { Suspense } from "react";
 
+import { PageTransition, RevealSuspense } from "@/components/ui/crossfade";
+import { ErrorBoundary } from "@/components/ui/error-boundary";
 import {
   SeasonRankingsSkeleton,
   SeasonRankingsView,
@@ -57,11 +58,15 @@ export async function generateMetadata({
 export default function RankingsPage({ searchParams }: PageProps<"/rankings">) {
   return (
     <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
-      <Suspense fallback={<SeasonRankingsSkeleton />}>
-        {searchParams.then((sp) => (
-          <RankingsResolver sp={sp} />
-        ))}
-      </Suspense>
+      <PageTransition>
+        <ErrorBoundary title="Rankings failed to load">
+          <RevealSuspense fallback={<SeasonRankingsSkeleton />}>
+            {searchParams.then((sp) => (
+              <RankingsResolver sp={sp} />
+            ))}
+          </RevealSuspense>
+        </ErrorBoundary>
+      </PageTransition>
     </div>
   );
 }

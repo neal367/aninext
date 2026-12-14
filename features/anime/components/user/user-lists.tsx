@@ -56,7 +56,7 @@ function UserLists({
     params.status;
 
   return (
-    <section id="lists" aria-label={`${typeLabel} list`} className="rule scroll-mt-32 pt-12">
+    <section id="lists" aria-label={`${typeLabel} list`} className="scroll-mt-32 pt-12">
       <SectionHeader
         title={`${typeLabel} list`}
         description={`${statusLabel} · showing ${data.entries.length}`}
@@ -89,7 +89,7 @@ function UserLists({
       <div
         role="group"
         aria-label="List status"
-        className="no-scrollbar mt-4 flex gap-4 overflow-x-auto border-b border-border-soft max-sm:[mask-image:linear-gradient(to_right,black_88%,transparent)]"
+        className="no-scrollbar mt-4 flex gap-4 overflow-x-auto max-sm:[mask-image:linear-gradient(to_right,black_88%,transparent)]"
       >
         {USER_LIST_STATUS_TABS.map(({ value, label }) => (
           <StatusTab
@@ -136,8 +136,11 @@ function UserLists({
           />
         </div>
       ) : (
-        <Crossfade key={`${params.type}-${params.status}-${params.sort}-${params.page}`}>
-          <div className="mt-2 divide-y divide-border-soft border-b border-border-soft">
+        <Crossfade
+          key={`${params.type}-${params.status}-${params.sort}-${params.page}`}
+          name="user-lists"
+        >
+          <div className="mt-2 space-y-0.5">
             {data.entries.map((entry) => (
               <UserListRow key={entry.id} entry={entry} type={params.type} />
             ))}
@@ -147,13 +150,13 @@ function UserLists({
 
       <nav
         aria-label="List pages"
-        className="mt-8 flex items-center justify-between border-t border-border-soft pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
+        className="mt-8 flex items-center justify-between pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
       >
         {params.page > 1 ? (
           <Link
             href={userListHref(name, { ...params, page: params.page - 1 })}
-            transitionTypes={["nav-forward"]}
-            className="underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+            transitionTypes={["nav-back"]}
+            className="inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
           >
             Previous
           </Link>
@@ -165,7 +168,7 @@ function UserLists({
           <Link
             href={userListHref(name, { ...params, page: params.page + 1 })}
             transitionTypes={["nav-forward"]}
-            className="underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+            className="inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
           >
             Next
           </Link>
@@ -210,7 +213,7 @@ function StatusTab({
 
 export function UserListsSkeleton() {
   return (
-    <section aria-label="User list" className="rule pt-12">
+    <section aria-label="User list" className="pt-12">
       <div className="mb-6 border-b border-border-soft pb-4">
         <div className="shimmer h-8 w-40 rounded-[2px]" />
       </div>

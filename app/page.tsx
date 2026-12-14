@@ -1,7 +1,5 @@
-import { Suspense } from "react";
-
-import { PageTransition } from "@/components/ui/crossfade";
-import { ErrorBoundary } from "@/components/ui/error-boundary";
+import { RevealSuspense, PageTransition } from "@/components/ui/crossfade";
+import { ErrorBoundary, InlineErrorBoundary } from "@/components/ui/error-boundary";
 import { JsonLd } from "@/components/ui/json-ld";
 import {
   BirthdaysRail,
@@ -46,50 +44,70 @@ export default function HomePage() {
           <HomeFeaturedShell
             hero={
               <ErrorBoundary title="Featured title failed to load">
-                <Suspense fallback={<HeroCarouselSkeleton />}>
+                <RevealSuspense fallback={<HeroCarouselSkeleton />}>
                   <HomeHero />
-                </Suspense>
+                </RevealSuspense>
               </ErrorBoundary>
             }
           >
-            <Suspense fallback={<HomeSectionSkeleton kind="row" />}>
+            <HomeRow label="Trending" fallback={<HomeSectionSkeleton kind="row" />}>
               <HomeTrending />
-            </Suspense>
+            </HomeRow>
 
-            <Suspense fallback={<HomeSectionSkeleton kind="mosaic" />}>
+            <HomeRow label="This season" fallback={<HomeSectionSkeleton kind="mosaic" />}>
               <HomeSeason />
-            </Suspense>
+            </HomeRow>
 
-            <Suspense fallback={<AiringHomeSectionSkeleton />}>
+            <HomeRow label="Tonight" fallback={<AiringHomeSectionSkeleton />}>
               <HomeTonight />
-            </Suspense>
+            </HomeRow>
 
-            <Suspense fallback={<BirthdaysRailSkeleton />}>
+            <HomeRow label="Birthdays" fallback={<BirthdaysRailSkeleton />}>
               <BirthdaysRail />
-            </Suspense>
+            </HomeRow>
 
-            <Suspense fallback={<HomeSectionSkeleton kind="list" />}>
+            <HomeRow label="Top 100" fallback={<HomeSectionSkeleton kind="list" />}>
               <HomeRanking />
-            </Suspense>
+            </HomeRow>
 
-            <Suspense fallback={<HomeSectionSkeleton kind="mosaic" />}>
+            <HomeRow label="Trending manga" fallback={<HomeSectionSkeleton kind="mosaic" />}>
               <HomeManga />
-            </Suspense>
+            </HomeRow>
 
-            <Suspense fallback={<HomeSectionSkeleton kind="wide" />}>
+            <HomeRow label="Coming soon" fallback={<HomeSectionSkeleton kind="wide" />}>
               <HomeUpcoming />
-            </Suspense>
+            </HomeRow>
 
-            <Suspense fallback={<HomeSectionSkeleton kind="list" />}>
+            <HomeRow label="Community reviews" fallback={<HomeSectionSkeleton kind="list" />}>
               <HomeAllReviews />
-            </Suspense>
+            </HomeRow>
 
-            <Suspense fallback={<HomeSectionSkeleton kind="wide" />}>
+            <HomeRow label="Genres" fallback={<HomeSectionSkeleton kind="wide" />}>
               <HomeGenres />
-            </Suspense>
+            </HomeRow>
           </HomeFeaturedShell>
         </PageTransition>
       </ErrorBoundary>
     </>
+  );
+}
+
+/**
+ * One homepage row: its own skeleton handoff and a compact retry line, so an
+ * upstream stall in one section never replaces the whole page.
+ */
+function HomeRow({
+  label,
+  fallback,
+  children,
+}: {
+  label: string;
+  fallback: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <InlineErrorBoundary title={`${label} unavailable`}>
+      <RevealSuspense fallback={fallback}>{children}</RevealSuspense>
+    </InlineErrorBoundary>
   );
 }

@@ -27,9 +27,46 @@ const items: Array<{ href: Route; label: string; icon: typeof CompassIcon; prefe
 
 export function SiteMobileNav() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<SiteMobileNavFallback />}>
       <SiteMobileNavContent />
     </Suspense>
+  );
+}
+
+function MobileNavShell({ children }: { children: React.ReactNode }) {
+  return (
+    <nav
+      aria-label="Mobile navigation"
+      style={{ viewTransitionName: "site-mobile-nav" }}
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border-soft bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-2xl md:hidden"
+    >
+      <div className="mx-auto grid h-16 max-w-md grid-cols-6 px-2">{children}</div>
+    </nav>
+  );
+}
+
+function SiteMobileNavFallback() {
+  return (
+    <MobileNavShell>
+      {items.map(({ href, label, icon: Icon }) => (
+        <Link
+          key={href}
+          href={href}
+          className="flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[2px] font-mono text-[0.625rem] uppercase tracking-[0.08em] text-muted-foreground focus-ring"
+        >
+          <Icon aria-hidden="true" className="size-4" strokeWidth={1.4} />
+          {label}
+        </Link>
+      ))}
+      <Link
+        href="/search"
+        aria-label="Search anime, manga, people, and studios"
+        className="flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[2px] font-mono text-[0.625rem] uppercase tracking-[0.08em] text-muted-foreground focus-ring"
+      >
+        <SearchIcon aria-hidden="true" className="size-4" strokeWidth={1.4} />
+        Search
+      </Link>
+    </MobileNavShell>
   );
 }
 
@@ -40,7 +77,20 @@ function SiteMobileNavContent() {
 
   const isActive = (href: Route) => {
     if (href === "/") return pathname === "/";
-    if (href === "/manga/trending") return pathname.startsWith("/manga");
+    if (href === "/anime/trending") {
+      return (
+        pathname === "/anime" ||
+        pathname.startsWith("/anime/") ||
+        pathname.startsWith("/genre/") ||
+        pathname.startsWith("/tag/") ||
+        pathname.startsWith("/format/") ||
+        pathname.startsWith("/source/") ||
+        pathname.startsWith("/country/") ||
+        pathname.startsWith("/year/") ||
+        pathname.startsWith("/decade/")
+      );
+    }
+    if (href === "/manga/trending") return pathname === "/manga" || pathname.startsWith("/manga/");
     if (href === "/activity") {
       return (
         pathname.startsWith("/activity") ||
@@ -50,43 +100,41 @@ function SiteMobileNavContent() {
         pathname.startsWith("/review/")
       );
     }
+    if (href === "/airing") return pathname.startsWith("/airing");
     return pathname === href || pathname.startsWith(`${href}/`);
   };
 
   return (
-    <nav
-      aria-label="Mobile navigation"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border-soft bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-2xl md:hidden"
-    >
-      <div className="mx-auto grid h-16 max-w-md grid-cols-6 px-2">
-        {items.map(({ href, label, icon: Icon, prefetch }) => {
-          const active = isActive(href);
-          return (
-            <Link
-              key={href}
-              href={href}
-              {...(prefetch !== undefined ? { prefetch } : {})}
-              {...(active ? { "aria-current": "page" as const } : {})}
-              className={cn(
-                "relative flex min-h-11 flex-col items-center justify-center gap-0.5 font-mono text-[0.625rem] uppercase tracking-[0.08em] transition-colors",
-                active ? "text-foreground" : "text-muted-foreground",
-              )}
-            >
-              {active && <span aria-hidden="true" className="absolute top-0 h-px w-7 bg-signal" />}
-              <Icon aria-hidden="true" className="size-4" strokeWidth={active ? 1.8 : 1.4} />
-              {label}
-            </Link>
-          );
-        })}
-        <button
-          type="button"
-          onClick={() => document.dispatchEvent(new CustomEvent("open-search"))}
-          className="flex min-h-11 flex-col items-center justify-center gap-0.5 font-mono text-[0.625rem] uppercase tracking-[0.08em] text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <SearchIcon aria-hidden="true" className="size-4" strokeWidth={1.4} />
-          Search
-        </button>
-      </div>
-    </nav>
+    <MobileNavShell>
+      {items.map(({ href, label, icon: Icon, prefetch }) => {
+        const active = isActive(href);
+        return (
+          <Link
+            key={href}
+            href={href}
+            {...(prefetch !== undefined ? { prefetch } : {})}
+            {...(active ? { "aria-current": "page" as const } : {})}
+            className={cn(
+              "relative flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[2px] font-mono text-[0.625rem] uppercase tracking-[0.08em] transition-colors focus-ring",
+              active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {active && <span aria-hidden="true" className="absolute top-0 h-px w-7 bg-signal" />}
+            <Icon aria-hidden="true" className="size-4" strokeWidth={active ? 1.8 : 1.4} />
+            {label}
+          </Link>
+        );
+      })}
+      <button
+        type="button"
+        onClick={() => document.dispatchEvent(new CustomEvent("open-search"))}
+        aria-label="Search anime, manga, people, and studios"
+        aria-keyshortcuts="Control+K Meta+K /"
+        className="flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[2px] font-mono text-[0.625rem] uppercase tracking-[0.08em] text-muted-foreground transition-colors hover:text-foreground focus-ring"
+      >
+        <SearchIcon aria-hidden="true" className="size-4" strokeWidth={1.4} />
+        Search
+      </button>
+    </MobileNavShell>
   );
 }

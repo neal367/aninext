@@ -1,6 +1,4 @@
-import { Suspense } from "react";
-
-import { PageTransition } from "@/components/ui/crossfade";
+import { PageTransition, RevealSuspense } from "@/components/ui/crossfade";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import {
   ActivityFeedSkeleton,
@@ -34,19 +32,19 @@ export default function UserActivityPage({
   searchParams,
 }: PageProps<"/user/[name]/activity">) {
   return (
-    <ErrorBoundary title="Activity failed to load">
-      <Suspense fallback={<ActivityFeedSkeleton />}>
-        {Promise.all([params, searchParams]).then(([{ name }, sp]) => (
-          <PageTransition>
+    <PageTransition>
+      <ErrorBoundary title="Activity failed to load">
+        <RevealSuspense fallback={<ActivityFeedSkeleton />}>
+          {Promise.all([params, searchParams]).then(([{ name }, sp]) => (
             <UserActivitySection
               name={name}
               type={parseType(sp["type"])}
               page={parsePageParam(sp["page"], 100)}
               hrefFor={(options) => userActivityHref(name, options)}
             />
-          </PageTransition>
-        ))}
-      </Suspense>
-    </ErrorBoundary>
+          ))}
+        </RevealSuspense>
+      </ErrorBoundary>
+    </PageTransition>
   );
 }

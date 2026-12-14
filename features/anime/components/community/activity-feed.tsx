@@ -41,14 +41,16 @@ export async function ActivityFeedSection({
   title,
   description,
   hrefFor,
+  nav,
 }: {
   userId?: number | undefined;
   type: ActivityTypeParam;
   page: number;
-  eyebrow: string;
+  eyebrow?: string | undefined;
   title: string;
   description?: string | undefined;
   hrefFor: ActivityHrefFn;
+  nav?: React.ReactNode;
 }) {
   const result = await safeRead(() => getActivityFeed({ userId, type, page }));
   if ("error" in result) return <SourceErrorPanel info={result.error} />;
@@ -56,17 +58,19 @@ export async function ActivityFeedSection({
   const { items, pageInfo } = result.data;
   const totalPages = Math.max(1, Math.ceil(pageInfo.total / 25));
   const tabClass =
-    "inline-flex min-h-8 items-center rounded-[2px] px-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors focus-ring";
+    "inline-flex min-h-9 items-center rounded-[2px] px-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors focus-ring";
   const linkClass =
-    "font-mono text-[0.75rem] uppercase tracking-[0.12em] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring text-muted-foreground";
+    "inline-flex min-h-9 items-center rounded-[2px] font-mono text-[0.75rem] uppercase tracking-[0.12em] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring text-muted-foreground";
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
+    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <header>
-        <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-signal">
-          {eyebrow}
-        </p>
-        <h1 className="display mt-2 text-[clamp(2.4rem,6vw,4rem)]">{title}</h1>
+        {eyebrow && (
+          <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-signal">
+            {eyebrow}
+          </p>
+        )}
+        <h1 className="display text-[clamp(2.4rem,6vw,4rem)]">{title}</h1>
         {description && (
           <p className="mt-3 max-w-xl text-[0.95rem] leading-7 text-muted-foreground">
             {description}
@@ -74,10 +78,12 @@ export async function ActivityFeedSection({
         )}
       </header>
 
+      {nav && <div className="mt-5 sm:mt-6">{nav}</div>}
+
       <div
         role="group"
         aria-label="Activity type"
-        className="sticky top-[4.25rem] z-30 mt-6 inline-flex rounded-[2px] border border-border-soft bg-background/85 p-0.5 shadow-sm backdrop-blur-2xl"
+        className="sticky top-14 z-30 mt-6 inline-flex rounded-[2px] border border-border-soft bg-background/85 p-0.5 shadow-sm backdrop-blur-2xl"
       >
         {TYPE_TABS.map((tab) => (
           <Link
@@ -105,10 +111,10 @@ export async function ActivityFeedSection({
           />
         </div>
       ) : (
-        <Crossfade key={`${type}-${page}`}>
-          <div className="mt-6 grid grid-cols-1 gap-x-10 border-t border-border-soft xl:grid-cols-2">
+        <Crossfade key={`${type}-${page}`} name="activity-list">
+          <div className="mt-6 grid grid-cols-1 gap-x-10 gap-y-1 xl:grid-cols-2">
             {items.map((item) => (
-              <div key={item.id} className="border-b border-border-soft">
+              <div key={item.id} className="rounded-[2px] transition-colors hover:bg-surface-1/40">
                 <ActivityRow item={item} />
               </div>
             ))}
@@ -118,7 +124,7 @@ export async function ActivityFeedSection({
 
       <nav
         aria-label="Activity pages"
-        className="mt-8 flex items-center justify-between border-t border-border-soft pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
+        className="mt-8 flex items-center justify-between pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
       >
         {page > 1 ? (
           <Link
@@ -281,9 +287,9 @@ function ActivityAvatar({ user }: { user: ActivityUser }) {
 
 export function ActivityFeedSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-[1400px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
-      <div className="shimmer h-4 w-28 rounded-[2px]" />
-      <div className="shimmer mt-3 h-14 w-2/3 rounded-[2px]" />
+    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
+      <div className="shimmer h-14 w-56 rounded-[2px]" />
+      <div className="shimmer mt-4 h-4 w-full max-w-xl rounded-[2px]" />
       <div className="mt-10 space-y-5">
         {Array.from({ length: 5 }).map((_, index) => (
           <div key={index} className="flex items-center gap-3">

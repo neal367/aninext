@@ -1,6 +1,4 @@
-import { Suspense } from "react";
-
-import { PageTransition } from "@/components/ui/crossfade";
+import { PageTransition, RevealSuspense } from "@/components/ui/crossfade";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import {
   PopularStudiosSection,
@@ -17,14 +15,14 @@ export const metadata: Metadata = {
 
 export default function TopStudiosPage({ searchParams }: PageProps<"/studio/top">) {
   return (
-    <ErrorBoundary title="Studios failed to load">
-      <Suspense fallback={<PopularStudiosSkeleton />}>
-        {searchParams.then((sp) => (
-          <PageTransition>
+    <PageTransition>
+      <ErrorBoundary title="Studios failed to load">
+        <RevealSuspense fallback={<PopularStudiosSkeleton />}>
+          {searchParams.then((sp) => (
             <PopularStudiosSection page={sp["page"]} />
-          </PageTransition>
-        ))}
-      </Suspense>
-    </ErrorBoundary>
+          ))}
+        </RevealSuspense>
+      </ErrorBoundary>
+    </PageTransition>
   );
 }

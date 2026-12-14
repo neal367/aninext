@@ -1,5 +1,4 @@
-import { Suspense } from "react";
-
+import { PageTransition, RevealSuspense } from "@/components/ui/crossfade";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { mediaMetadata } from "@/features/anime/anime-metadata";
 import {
@@ -35,17 +34,19 @@ export default function MangaReviewsPage({
   searchParams,
 }: PageProps<"/manga/[id]/reviews">) {
   return (
-    <ErrorBoundary title="Reviews failed to load">
-      <Suspense fallback={<MediaReviewsSkeleton />}>
-        {Promise.all([params, searchParams]).then(([{ id }, sp]) => (
-          <MediaReviewsSection
-            id={parseEntityId(id)}
-            mediaType="MANGA"
-            page={parsePageParam(sp["page"], 100)}
-            sort={parseSort(sp["sort"])}
-          />
-        ))}
-      </Suspense>
-    </ErrorBoundary>
+    <PageTransition>
+      <ErrorBoundary title="Reviews failed to load">
+        <RevealSuspense fallback={<MediaReviewsSkeleton />}>
+          {Promise.all([params, searchParams]).then(([{ id }, sp]) => (
+            <MediaReviewsSection
+              id={parseEntityId(id)}
+              mediaType="MANGA"
+              page={parsePageParam(sp["page"], 100)}
+              sort={parseSort(sp["sort"])}
+            />
+          ))}
+        </RevealSuspense>
+      </ErrorBoundary>
+    </PageTransition>
   );
 }

@@ -21,7 +21,7 @@ export function CollectionNav({ mediaType = "ANIME" }: { mediaType?: MediaType }
 
   return (
     <nav
-      className="no-scrollbar flex items-center gap-6 overflow-x-auto border-b border-border-soft max-sm:[mask-image:linear-gradient(to_right,black_86%,transparent)]"
+      className="no-scrollbar flex items-center gap-6 overflow-x-auto max-sm:[mask-image:linear-gradient(to_right,black_86%,transparent)]"
       aria-label={`${mediaType === "MANGA" ? "Manga" : "Anime"} collections`}
     >
       {items.map(({ id, label }) => {

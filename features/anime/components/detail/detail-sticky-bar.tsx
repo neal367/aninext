@@ -14,10 +14,9 @@ import type { Route } from "next";
  * Immersive detail chrome: once the poster hero has scrolled away, a slim
  * fixed bar (under the site header) carries cover, title, score, and the
  * section anchors — the page always answers "where am I, what's next"
- * without scrolling back up. Replaces the in-flow anchor nav on anime and
- * manga detail pages. Visibility is intersection-driven (no scroll
- * listener): the sentinel sits at the top of the detail container, just
- * below the hero.
+ * without scrolling back up. Visibility and the active anchor both come from
+ * one rAF-throttled scroll pass (no IntersectionObserver, which misses jump
+ * scrolls like anchor links).
  */
 export function DetailStickyBar({
   title,
@@ -34,19 +33,39 @@ export function DetailStickyBar({
 }) {
   const sentinelRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
+  const [activeId, setActiveId] = useState<string | null>(null);
 
   useEffect(() => {
     const el = sentinelRef.current;
     if (!el) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => setVisible(entry ? !entry.isIntersecting : false),
-      // 112px = site header (56) + this bar (56): show once the sentinel
-      // has scrolled underneath the bar's resting position.
-      { rootMargin: "-112px 0px 0px 0px" },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
+
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      setVisible(el.getBoundingClientRect().top < 56);
+
+      // The section whose top has crossed just below the two sticky bars
+      // (56px site header + 56px bar) is the one being read.
+      let current: string | null = null;
+      for (const item of items) {
+        const section = document.getElementById(item.id);
+        if (!section) continue;
+        if (section.getBoundingClientRect().top <= 132) current = item.id;
+      }
+      setActiveId(current);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(check);
+    };
+    check();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [items]);
 
   return (
     <>
@@ -54,7 +73,7 @@ export function DetailStickyBar({
       <div
         aria-hidden={!visible}
         className={cn(
-          "fixed inset-x-0 top-14 z-40 border-b border-border-soft bg-background/85 backdrop-blur-2xl transition-all duration-300 motion-reduce:transition-none",
+          "fixed inset-x-0 top-14 z-40 bg-background/85 backdrop-blur-2xl transition-all duration-300 motion-reduce:transition-none",
           visible ? "visible translate-y-0 opacity-100" : "invisible -translate-y-2 opacity-0",
         )}
       >
@@ -66,9 +85,9 @@ export function DetailStickyBar({
           )}
           <Link
             href={href}
-            className="min-w-0 shrink-0 font-serif text-base leading-tight text-foreground transition-colors hover:text-signal focus-ring sm:text-lg"
+            className="min-w-0 shrink-0 rounded-[2px] font-serif text-base leading-tight text-foreground transition-colors hover:text-signal focus-ring sm:text-lg"
           >
-            <span className="block max-w-[38vw] truncate sm:max-w-xs">{title}</span>
+            <span className="block max-w-[32vw] truncate sm:max-w-xs">{title}</span>
           </Link>
           {score !== undefined && (
             <MediaScore score={score} className="shrink-0 text-xs text-muted-foreground" />
@@ -76,17 +95,26 @@ export function DetailStickyBar({
           {items.length > 1 && (
             <nav
               aria-label="On this page"
-              className="no-scrollbar ml-auto flex min-w-0 items-center gap-1 overflow-x-auto"
+              className="no-scrollbar ml-auto flex min-w-0 items-center gap-0.5 overflow-x-auto"
             >
-              {items.map((item) => (
-                <a
-                  key={item.id}
-                  href={`#${item.id}`}
-                  className="shrink-0 rounded-[2px] px-2.5 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:bg-surface-1 hover:text-foreground focus-ring"
-                >
-                  {item.label}
-                </a>
-              ))}
+              {items.map((item) => {
+                const active = activeId === item.id;
+                return (
+                  <a
+                    key={item.id}
+                    href={`#${item.id}`}
+                    {...(active ? { "aria-current": "location" as const } : {})}
+                    className={cn(
+                      "inline-flex min-h-9 shrink-0 items-center rounded-[2px] px-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors focus-ring",
+                      active
+                        ? "bg-surface-1 text-foreground"
+                        : "text-muted-foreground hover:bg-surface-1 hover:text-foreground",
+                    )}
+                  >
+                    {item.label}
+                  </a>
+                );
+              })}
             </nav>
           )}
         </div>

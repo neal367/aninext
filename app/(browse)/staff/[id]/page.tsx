@@ -1,6 +1,4 @@
-import { Suspense } from "react";
-
-import { PageTransition } from "@/components/ui/crossfade";
+import { PageTransition, RevealSuspense } from "@/components/ui/crossfade";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { getStaffMetadata } from "@/features/anime/anime-metadata";
 import {
@@ -21,14 +19,14 @@ export async function generateMetadata({
 
 export default function StaffPage({ params }: PageProps<"/staff/[id]">) {
   return (
-    <ErrorBoundary title="Staff profile failed to load">
-      <Suspense fallback={<StaffProfileSkeleton />}>
-        {params.then(({ id }) => (
-          <PageTransition>
+    <PageTransition>
+      <ErrorBoundary title="Staff profile failed to load">
+        <RevealSuspense fallback={<StaffProfileSkeleton />}>
+          {params.then(({ id }) => (
             <StaffProfileSection id={parseEntityId(id)} />
-          </PageTransition>
-        ))}
-      </Suspense>
-    </ErrorBoundary>
+          ))}
+        </RevealSuspense>
+      </ErrorBoundary>
+    </PageTransition>
   );
 }

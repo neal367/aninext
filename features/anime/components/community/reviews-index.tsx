@@ -1,6 +1,7 @@
 import { MessageSquareIcon } from "lucide-react";
 import Link from "next/link";
 
+import { Crossfade } from "@/components/ui/crossfade";
 import { SourceErrorPanel } from "@/components/ui/source-error";
 import { getReviewsIndex } from "@/features/anime/anime-queries";
 import { safeRead } from "@/features/anime/lib/safe-read";
@@ -15,16 +16,20 @@ export async function ReviewsIndex({ page }: { page: number }) {
 
   const { items, pageInfo } = result.data;
   if (items.length === 0) {
-    return <EmptyState icon={MessageSquareIcon} title="No reviews" />;
+    return (
+      <div className="mt-8">
+        <EmptyState icon={MessageSquareIcon} title="No reviews" />
+      </div>
+    );
   }
 
   const totalPages = Math.max(1, Math.ceil(pageInfo.total / 24));
 
   return (
-    <>
-      <div className="mt-10 grid grid-cols-1 gap-x-10 border-t border-border-soft lg:grid-cols-2">
+    <Crossfade key={page} name="reviews-list">
+      <div className="mt-8 grid grid-cols-1 gap-x-10 gap-y-2 lg:grid-cols-2">
         {items.map((review) => (
-          <div key={review.id} className="border-b border-border-soft">
+          <div key={review.id} className="rounded-[2px] transition-colors hover:bg-surface-1/40">
             <ReviewCard review={review} showMedia />
           </div>
         ))}
@@ -32,13 +37,13 @@ export async function ReviewsIndex({ page }: { page: number }) {
 
       <nav
         aria-label="Review pages"
-        className="mt-8 flex items-center justify-between border-t border-border-soft pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
+        className="mt-8 flex items-center justify-between pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
       >
         {page > 1 ? (
           <Link
             href={reviewsHref(page - 1)}
             transitionTypes={["nav-back"]}
-            className="underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+            className="inline-flex min-h-9 items-center rounded-[2px] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
           >
             Previous
           </Link>
@@ -52,7 +57,7 @@ export async function ReviewsIndex({ page }: { page: number }) {
           <Link
             href={reviewsHref(page + 1)}
             transitionTypes={["nav-forward"]}
-            className="underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+            className="inline-flex min-h-9 items-center rounded-[2px] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
           >
             Next
           </Link>
@@ -60,15 +65,15 @@ export async function ReviewsIndex({ page }: { page: number }) {
           <span />
         )}
       </nav>
-    </>
+    </Crossfade>
   );
 }
 
 export function ReviewsIndexSkeleton() {
   return (
-    <div className="mt-10 space-y-6">
+    <div className="mt-8 grid grid-cols-1 gap-x-10 lg:grid-cols-2">
       {Array.from({ length: 4 }).map((_, index) => (
-        <div key={index} className="flex gap-4 border-b border-border-soft pb-6">
+        <div key={index} className="flex gap-4 py-5">
           <div className="shimmer h-24 w-16 shrink-0 rounded-[2px]" />
           <div className="flex-1 space-y-3">
             <div className="shimmer h-4 w-1/3 rounded-[2px]" />

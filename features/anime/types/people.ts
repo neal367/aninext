@@ -84,7 +84,11 @@ export interface StaffRoleEdge {
 }
 
 export interface StaffVoiceEdge {
-  characters: { id: number; name: { full: string } }[];
+  characters: {
+    id: number;
+    name: { full: string };
+    image?: { medium?: string | undefined } | undefined;
+  }[];
   node: EntityMedia;
 }
 

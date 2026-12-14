@@ -33,7 +33,7 @@ export function AdultContentFilter({
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   return (
-    <section className="border-b border-border-soft py-2.5">
+    <section className="py-2.5">
       <button
         type="button"
         aria-expanded={open}

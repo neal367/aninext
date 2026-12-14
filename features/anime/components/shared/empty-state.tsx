@@ -22,7 +22,7 @@ export function EmptyState({
 }) {
   "use memo";
   return (
-    <Empty className="rounded-[2px] border border-border-soft py-10">
+    <Empty className="rounded-[2px] bg-surface-1/40 py-10">
       <EmptyHeader>
         <EmptyMedia variant="icon" className="rounded-[2px] bg-transparent text-muted-foreground">
           <Icon className="size-4" />

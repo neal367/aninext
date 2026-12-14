@@ -13,6 +13,9 @@ import {
 
 import type { SearchUser } from "../../types/anime";
 
+/** Server Action argument for the command-palette type-ahead. */
+export const paletteQueryInput = type("string");
+
 export const tagOption = type({
   name: "string",
   "category?": optionalString,

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ViewTransition } from "react";
 
+import { Crossfade } from "@/components/ui/crossfade";
 import { MediaImage } from "@/components/ui/media-image";
 import { SourceErrorPanel } from "@/components/ui/source-error";
 import { getFranchiseGraph } from "@/features/anime/anime-queries";
@@ -68,7 +69,7 @@ export function FranchisePage({
         ← Back to {title}
       </Link>
 
-      <header className="mt-6 border-b border-border-soft pb-6">
+      <header className="mt-6 pb-4">
         <p className="font-mono text-[0.8125rem] uppercase tracking-[0.16em] text-signal">
           Franchise
         </p>
@@ -88,7 +89,9 @@ export function FranchisePage({
       </header>
 
       <div className="mt-10">
-        <FranchiseTimeline entries={entries} truncated={truncated} mediaType={mediaType} />
+        <Crossfade key={includeAll ? "all" : "one"} name="franchise-timeline">
+          <FranchiseTimeline entries={entries} truncated={truncated} mediaType={mediaType} />
+        </Crossfade>
       </div>
     </div>
   );
@@ -158,7 +161,11 @@ function FranchiseTimeline({
                   entry.current ? "bg-signal" : "bg-border"
                 }`}
               />
-              <Link href={mediaHref(node)} className="group flex items-start gap-4 focus-ring">
+              <Link
+                href={mediaHref(node)}
+                transitionTypes={["nav-forward"]}
+                className="group flex items-start gap-4 focus-ring"
+              >
                 <div className="relative h-24 w-16 shrink-0 overflow-hidden rounded-[2px] bg-surface-2">
                   {cover ? (
                     <ViewTransition name={`media-cover-${node.id}`} share="morph" default="none">
@@ -206,7 +213,7 @@ export function FranchiseSkeleton() {
   return (
     <div className="mx-auto w-full max-w-[1400px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <div className="shimmer h-3 w-28 rounded-[2px]" />
-      <div className="mt-6 border-b border-border-soft pb-6">
+      <div className="mt-6 pb-4">
         <div className="shimmer h-3 w-16 rounded-[2px]" />
         <div className="shimmer mt-3 h-12 w-2/3 rounded-[2px]" />
         <div className="shimmer mt-4 h-4 w-full max-w-xl rounded-[2px]" />

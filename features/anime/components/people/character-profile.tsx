@@ -50,6 +50,7 @@ export function CharacterProfile({ character }: { character: CharacterProfileDat
         description={description}
         facts={facts}
         siteUrl={character.siteUrl}
+        transitionName={`character-image-${character.id}`}
       />
 
       <div className="mt-12">

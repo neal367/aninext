@@ -76,7 +76,7 @@ function ProfileInsights({
   if (!hasContent && !hasStats) return null;
 
   return (
-    <section id="insights" aria-label="Insights" className="rule scroll-mt-32 pt-12">
+    <section id="insights" aria-label="Insights" className="scroll-mt-32 pt-12">
       <SectionHeader title="Insights" />
       {hasContent && (
         <div className="grid gap-6 lg:grid-cols-2">
@@ -183,7 +183,7 @@ function topReleaseYears(years: UserReleaseYearStat[]): UserReleaseYearStat[] {
 
 export function UserInsightsSkeleton() {
   return (
-    <section id="insights" aria-label="Insights" className="rule scroll-mt-32 pt-12">
+    <section id="insights" aria-label="Insights" className="scroll-mt-32 pt-12">
       <div className="mb-6 border-b border-border-soft pb-4">
         <div className="shimmer h-8 w-32 rounded-[2px]" />
       </div>

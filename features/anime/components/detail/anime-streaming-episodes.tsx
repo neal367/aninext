@@ -42,7 +42,7 @@ function EpisodeList({
 }) {
   return (
     <div className="max-h-[420px] overflow-y-auto scrollbar-thin">
-      <div className="divide-y divide-border-soft border-t border-border-soft">
+      <div className="space-y-0.5">
         {episodes.map((ep, i) => (
           <a
             key={`${ep.url}-${i}`}
@@ -94,7 +94,7 @@ function EpisodeList({
 function SiteList({ sites }: { sites: MediaExternalLink[] }) {
   return (
     <div className="max-h-[420px] overflow-y-auto scrollbar-thin">
-      <div className="divide-y divide-border-soft border-t border-border-soft">
+      <div className="space-y-0.5">
         {sites.map((link) => {
           const favicon = getFaviconUrl(link.url);
           return (
@@ -144,7 +144,7 @@ function hasSafeStreamingUrl(
 
 export function AnimeStreamingEpisodesSkeleton() {
   return (
-    <div className="divide-y divide-border">
+    <div className="space-y-0.5">
       {Array.from({ length: 6 }).map((_, i) => (
         <div key={i} className="flex items-center gap-4 py-3">
           <div className="shimmer h-[54px] w-[96px]" />

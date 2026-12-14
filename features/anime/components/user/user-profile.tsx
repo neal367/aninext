@@ -1,8 +1,8 @@
 import { ActivityIcon, CalendarIcon, ExternalLinkIcon } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
 
+import { RevealSuspense } from "@/components/ui/crossfade";
 import { JsonLd } from "@/components/ui/json-ld";
 import { MediaImage } from "@/components/ui/media-image";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -172,17 +172,17 @@ export function UserProfile({
         <StatCard title="Manga" stats={user.statistics.manga} kind="manga" />
       </section>
 
-      <Suspense fallback={<UserInsightsSkeleton />}>
+      <RevealSuspense fallback={<UserInsightsSkeleton />}>
         <UserInsightsSection name={user.name} />
-      </Suspense>
+      </RevealSuspense>
 
-      <Suspense fallback={<UserListsSkeleton />}>
+      <RevealSuspense fallback={<UserListsSkeleton />}>
         <UserListsSection name={user.name} params={listParams} />
-      </Suspense>
+      </RevealSuspense>
 
-      <Suspense fallback={<UserCustomListsSkeleton />}>
+      <RevealSuspense fallback={<UserCustomListsSkeleton />}>
         <UserCustomListsSection name={user.name} />
-      </Suspense>
+      </RevealSuspense>
 
       <Favourites name={user.name} favourites={user.favourites} />
     </div>
@@ -243,7 +243,7 @@ function Favourites({ name, favourites }: { name: string; favourites: UserFavour
   }
 
   return (
-    <section id="favourites" aria-label="Favourites" className="rule scroll-mt-32 pt-12">
+    <section id="favourites" aria-label="Favourites" className="scroll-mt-32 pt-12">
       <SectionHeader
         title="Favourites"
         action={
@@ -286,7 +286,7 @@ function FavouriteMedia({ title, items }: { title: string; items: Media[] }) {
       </h3>
       <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
         {items.slice(0, 5).map((media) => (
-          <MediaCard key={media.id} media={media} />
+          <MediaCard key={media.id} media={media} viewTransition />
         ))}
       </div>
     </div>
@@ -307,7 +307,7 @@ function FavouritePeople({
       <h3 className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-muted-foreground">
         {title}
       </h3>
-      <div className="mt-3 divide-y divide-border-soft border-t border-border-soft">
+      <div className="mt-3 space-y-0.5">
         {items.slice(0, 6).map((person) => (
           <Link
             key={person.id}
@@ -343,7 +343,7 @@ function FavouriteStudios({ items }: { items: SearchStudio[] }) {
       <h3 className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-muted-foreground">
         Studios
       </h3>
-      <div className="mt-3 divide-y divide-border-soft border-t border-border-soft">
+      <div className="mt-3 space-y-0.5">
         {items.slice(0, 6).map((studio) => (
           <Link
             key={studio.id}

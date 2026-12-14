@@ -1,13 +1,14 @@
 import { SearchIcon } from "lucide-react";
 import Link from "next/link";
+import { ViewTransition } from "react";
 
 import { MediaImage } from "@/components/ui/media-image";
-import { Skeleton } from "@/components/ui/skeleton";
 import { SourceErrorPanel } from "@/components/ui/source-error";
 import { getGlobalSearch } from "@/features/anime/anime-queries";
 import { formatCount } from "@/features/anime/lib/entity-format";
 import { safeRead } from "@/features/anime/lib/safe-read";
 import { characterHref, staffHref, studioHref, userHref } from "@/lib/routes";
+import { cn } from "@/lib/utils";
 
 import { EmptyState } from "../shared/empty-state";
 import { MediaCard } from "../shared/media-card";
@@ -37,7 +38,7 @@ export async function SearchResults({ query }: { query: string }) {
           <SectionHeader title="Anime" description={matchLabel(anime.length)} />
           <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {anime.map((media) => (
-              <MediaCard key={media.id} media={media} />
+              <MediaCard key={media.id} media={media} viewTransition />
             ))}
           </div>
         </section>
@@ -48,7 +49,7 @@ export async function SearchResults({ query }: { query: string }) {
           <SectionHeader title="Manga" description={matchLabel(manga.length)} />
           <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {manga.map((media) => (
-              <MediaCard key={media.id} media={media} />
+              <MediaCard key={media.id} media={media} viewTransition />
             ))}
           </div>
         </section>
@@ -59,7 +60,12 @@ export async function SearchResults({ query }: { query: string }) {
           <SectionHeader title="Characters" description={matchLabel(characters.length)} />
           <div className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
             {characters.map((person) => (
-              <SearchPersonRow key={person.id} person={person} href={characterHref(person.id)} />
+              <SearchPersonRow
+                key={person.id}
+                person={person}
+                href={characterHref(person.id)}
+                transitionName={`character-image-${person.id}`}
+              />
             ))}
           </div>
         </section>
@@ -70,7 +76,12 @@ export async function SearchResults({ query }: { query: string }) {
           <SectionHeader title="Staff" description={matchLabel(staff.length)} />
           <div className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
             {staff.map((person) => (
-              <SearchPersonRow key={person.id} person={person} href={staffHref(person.id)} />
+              <SearchPersonRow
+                key={person.id}
+                person={person}
+                href={staffHref(person.id)}
+                transitionName={`staff-image-${person.id}`}
+              />
             ))}
           </div>
         </section>
@@ -117,7 +128,8 @@ export function SearchUserRow({ user }: { user: SearchUser }) {
   return (
     <Link
       href={userHref(user.name)}
-      className="group flex items-center gap-3 border-b border-border-soft py-2.5"
+      transitionTypes={["nav-forward"]}
+      className="group flex items-center gap-3 rounded-[2px] px-1 py-2.5 transition-colors hover:bg-surface-1/40 focus-ring"
     >
       <div className="relative size-10 shrink-0 overflow-hidden rounded-full bg-surface-2">
         {user.avatar.medium ? (
@@ -135,34 +147,49 @@ export function SearchUserRow({ user }: { user: SearchUser }) {
         )}
       </div>
       <div className="min-w-0">
-        <p className="row-name">{user.name}</p>
+        <p className="row-name transition-colors group-hover:text-signal">{user.name}</p>
         {meta && <p className="row-sub">{meta}</p>}
       </div>
     </Link>
   );
 }
 
-export function SearchPersonRow({ person, href }: { person: SearchPerson; href: Route<string> }) {
+export function SearchPersonRow({
+  person,
+  href,
+  transitionName,
+}: {
+  person: SearchPerson;
+  href: Route<string>;
+  transitionName?: string | undefined;
+}) {
   const image = person.image.medium;
+  const avatar = (
+    <div className="relative size-10 shrink-0 overflow-hidden rounded-full bg-surface-2">
+      {image ? (
+        <MediaImage src={image} alt={person.name.full} fill sizes="40px" className="object-cover" />
+      ) : (
+        <span className="flex size-full items-center justify-center font-mono text-[0.875rem] text-muted-foreground">
+          {person.name.full.charAt(0)}
+        </span>
+      )}
+    </div>
+  );
 
   return (
-    <Link href={href} className="group flex items-center gap-3 border-b border-border-soft py-2.5">
-      <div className="relative size-10 shrink-0 overflow-hidden rounded-full bg-surface-2">
-        {image ? (
-          <MediaImage
-            src={image}
-            alt={person.name.full}
-            fill
-            sizes="40px"
-            className="object-cover"
-          />
-        ) : (
-          <span className="flex size-full items-center justify-center font-mono text-[0.875rem] text-muted-foreground">
-            {person.name.full.charAt(0)}
-          </span>
-        )}
-      </div>
-      <p className="row-name">{person.name.full}</p>
+    <Link
+      href={href}
+      transitionTypes={["nav-forward"]}
+      className="group flex items-center gap-3 rounded-[2px] px-1 py-2.5 transition-colors hover:bg-surface-1/40 focus-ring"
+    >
+      {transitionName && image ? (
+        <ViewTransition name={transitionName} share="morph" default="none">
+          {avatar}
+        </ViewTransition>
+      ) : (
+        avatar
+      )}
+      <p className="row-name transition-colors group-hover:text-signal">{person.name.full}</p>
     </Link>
   );
 }
@@ -178,29 +205,53 @@ export function SearchStudioRow({ studio }: { studio: SearchStudio }) {
   return (
     <Link
       href={studioHref(studio.id)}
-      className="group flex items-center gap-3 border-b border-border-soft py-2.5"
+      transitionTypes={["nav-forward"]}
+      className="group flex items-center gap-3 rounded-[2px] px-1 py-2.5 transition-colors hover:bg-surface-1/40 focus-ring"
     >
       <div className="flex size-10 shrink-0 items-center justify-center rounded-[2px] bg-surface-2 font-serif text-lg text-muted-foreground">
         {studio.name.charAt(0)}
       </div>
       <div className="min-w-0">
-        <p className="row-name">{studio.name}</p>
+        <p className="row-name transition-colors group-hover:text-signal">{studio.name}</p>
         <p className="row-sub">{meta}</p>
       </div>
     </Link>
   );
 }
 
+const EMPTY_LINKS = [
+  { href: "/anime/trending", label: "Trending anime" },
+  { href: "/anime/top100", label: "Top 100 anime" },
+  { href: "/airing", label: "Airing schedule" },
+  { href: "/rankings", label: "Seasonal rankings" },
+] as const;
+
 export function SearchEmpty({ query }: { query?: string | undefined }) {
   return (
-    <div className="mt-12">
+    <div className="mt-10 max-w-2xl">
       <EmptyState
         icon={SearchIcon}
         title={query ? `No results for “${query}”` : "Search AniNext"}
         description={
           query
-            ? "Try a shorter name or a different spelling."
-            : "Find anime, manga, characters, staff, studios, and users."
+            ? "Try a shorter name, a different spelling, or one of the result tabs."
+            : "Find anime, manga, characters, staff, studios, and users — or start from a collection."
+        }
+        action={
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 font-mono text-[0.75rem] uppercase tracking-[0.12em]">
+            {EMPTY_LINKS.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={cn(
+                  "inline-flex min-h-9 items-center rounded-[2px] text-muted-foreground underline-offset-4",
+                  "transition-colors hover:text-foreground hover:underline focus-ring",
+                )}
+              >
+                {link.label}
+              </Link>
+            ))}
+          </div>
         }
       />
     </div>
@@ -209,18 +260,10 @@ export function SearchEmpty({ query }: { query?: string | undefined }) {
 
 export function SearchResultsSkeleton() {
   return (
-    <div className="mt-12 space-y-12">
+    <div className="mt-10 space-y-12">
       <div>
         <div className="shimmer mb-6 h-8 w-32 rounded-[2px]" />
         <MediaGridSkeleton count={10} />
-      </div>
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-        {Array.from({ length: 6 }).map((_, index) => (
-          <div key={index} className="flex items-center gap-3">
-            <Skeleton className="size-10 rounded-full" />
-            <Skeleton className="h-4 w-1/2" />
-          </div>
-        ))}
       </div>
     </div>
   );

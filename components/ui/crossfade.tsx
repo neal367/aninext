@@ -1,4 +1,4 @@
-import { ViewTransition } from "react";
+import { Suspense, ViewTransition } from "react";
 
 /**
  * Page-level transition. Untyped navigations (tab switches, refresh) get a
@@ -23,6 +23,34 @@ export function PageTransition({ children }: { children: React.ReactNode }) {
     >
       {children}
     </ViewTransition>
+  );
+}
+
+/**
+ * Suspense wrapper with a view-transition handoff: the skeleton leaves (or
+ * snaps out when no exit class applies) and the resolved content fades/rises
+ * in. Put this around section-level data boundaries instead of a bare
+ * `<Suspense>` so skeletons never pop out abruptly.
+ */
+export function RevealSuspense({
+  fallback,
+  children,
+}: {
+  fallback: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <ViewTransition exit="reveal-out" default="none">
+          {fallback}
+        </ViewTransition>
+      }
+    >
+      <ViewTransition enter="reveal-in" default="none">
+        {children}
+      </ViewTransition>
+    </Suspense>
   );
 }
 

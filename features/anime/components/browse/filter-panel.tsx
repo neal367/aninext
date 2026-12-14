@@ -1,7 +1,7 @@
 "use client";
 
-import { SlidersHorizontalIcon } from "lucide-react";
-import { useState } from "react";
+import { SlidersHorizontalIcon, XIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -99,6 +99,17 @@ export function FilterPanel({
   const { facetCount } = state;
   const { clearAll } = actions;
 
+  // Picking a studio or character switches the whole result set to a catalog;
+  // close the panel so the updated results are visible immediately. Clearing
+  // an entity keeps the panel open for a quick re-pick.
+  const entityKey = `${state.state.studio}:${state.state.character}`;
+  const previousEntityKey = useRef(entityKey);
+  useEffect(() => {
+    const changed = entityKey !== previousEntityKey.current;
+    previousEntityKey.current = entityKey;
+    if (changed && open && (state.state.studio || state.state.character)) setOpen(false);
+  }, [entityKey, open, state.state.studio, state.state.character]);
+
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
@@ -120,17 +131,27 @@ export function FilterPanel({
         showCloseButton={false}
         className="open:flex h-dvh w-full! max-w-none! flex-col overflow-hidden overscroll-contain bg-background sm:w-[min(26rem,100vw)]! md:w-[min(26rem,100vw)]!"
       >
-        <SheetHeader className="shrink-0 flex-row items-center justify-between border-b border-border-soft text-left">
+        <SheetHeader className="shrink-0 flex-row items-center justify-between gap-2 text-left">
           <SheetTitle className="font-serif text-xl font-normal">Filters</SheetTitle>
-          {facetCount > 0 && (
+          <div className="flex items-center gap-1">
+            {facetCount > 0 && (
+              <button
+                type="button"
+                onClick={clearAll}
+                className="inline-flex min-h-11 items-center rounded-[2px] px-2 font-mono text-[0.75rem] uppercase tracking-[0.14em] text-muted-foreground transition-colors hover:text-foreground focus-ring"
+              >
+                Reset all
+              </button>
+            )}
             <button
               type="button"
-              onClick={clearAll}
-              className="min-h-11 px-2 font-mono text-[0.75rem] uppercase tracking-[0.14em] text-muted-foreground transition-colors hover:text-foreground focus-ring"
+              onClick={() => setOpen(false)}
+              aria-label="Close filters"
+              className="flex size-11 items-center justify-center rounded-[2px] text-muted-foreground transition-colors hover:bg-surface-1 hover:text-foreground focus-ring"
             >
-              Reset all
+              <XIcon className="size-4" aria-hidden="true" />
             </button>
-          )}
+          </div>
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-signal/60">
           <FilterPanelContent
@@ -143,7 +164,7 @@ export function FilterPanel({
             actions={actions}
           />
         </div>
-        <SheetFooter className="flex shrink-0 flex-row items-center gap-3 border-t border-border-soft bg-background/95 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-xl">
+        <SheetFooter className="flex shrink-0 flex-row items-center gap-3 bg-surface-1/50 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-xl">
           <span
             className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
             aria-live="polite"
@@ -174,7 +195,7 @@ export function FilterPanelFallback() {
 
 function PanelGroup({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="border-b border-border-soft py-4 last:border-b-0">
+    <section className="py-4 last:pb-0">
       <h3 className="mb-3 font-mono text-[0.6875rem] uppercase tracking-[0.18em] text-muted-foreground">
         {title}
       </h3>

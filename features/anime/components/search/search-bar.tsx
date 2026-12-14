@@ -76,7 +76,7 @@ export function SearchBar({ mediaType = "ANIME" }: { mediaType?: MediaType }) {
 
   return (
     <form role="search" aria-label={`Search ${label}`} onSubmit={handleSubmit} className="w-full">
-      <div className="group relative flex h-11 items-center border-b border-border-soft transition-colors focus-within:border-signal">
+      <div className="group relative flex h-11 items-center rounded-[2px] bg-surface-1/40 px-2.5 transition-colors focus-within:bg-surface-1 focus-within:ring-1 focus-within:ring-signal/60">
         <SearchIcon
           className="size-4 shrink-0 text-muted-foreground transition-colors group-focus-within:text-signal"
           aria-hidden="true"
@@ -89,7 +89,7 @@ export function SearchBar({ mediaType = "ANIME" }: { mediaType?: MediaType }) {
           maxLength={MAX_SEARCH_CHARS}
           value={value}
           placeholder={entityActive ? "Search unavailable in catalog mode" : `Search ${label}`}
-          className="h-full w-full min-w-0 bg-transparent px-2.5 font-mono text-sm text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+          className="h-full w-full min-w-0 bg-transparent px-2 font-mono text-sm text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
           onFocus={() => {
             focusedRef.current = true;
           }}
@@ -122,5 +122,5 @@ export function SearchBar({ mediaType = "ANIME" }: { mediaType?: MediaType }) {
 }
 
 export function SearchBarFallback() {
-  return <div className="h-11 border-b border-border-soft shimmer" />;
+  return <div className="h-11 rounded-[2px] shimmer" />;
 }

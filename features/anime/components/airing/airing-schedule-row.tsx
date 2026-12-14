@@ -44,7 +44,7 @@ export function ScheduleRow({
       <Link
         href={animeHref(media.id)}
         aria-label={`Open ${title}`}
-        className="group flex items-center gap-3 border-b border-border-soft py-1.5 opacity-65 transition-opacity hover:opacity-100"
+        className="group flex items-center gap-3 rounded-[2px] px-1 py-1.5 opacity-65 transition-colors hover:bg-surface-1/40 hover:opacity-100"
       >
         <span className="w-12 shrink-0 font-mono text-[0.8125rem] tabular-nums text-muted-foreground">
           <LocalTime timestamp={item.airingAt} offsetMinutes={offsetMinutes} />
@@ -75,7 +75,12 @@ export function ScheduleRow({
   }
 
   return (
-    <div className={cn("border-b border-border-soft", isLive && "bg-signal/[0.045]")}>
+    <div
+      className={cn(
+        "rounded-[2px] transition-colors hover:bg-surface-1/40",
+        isLive && "bg-signal/[0.045]",
+      )}
+    >
       <Link
         href={animeHref(media.id)}
         aria-label={`Open ${title}`}

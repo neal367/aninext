@@ -49,7 +49,7 @@ export function TrendingIndex({ items }: { items: Media[] }) {
           className="min-h-[420px] lg:min-h-[560px]"
         />
 
-        <ol className="divide-y divide-border-soft border-t border-border-soft">
+        <ol className="space-y-0.5">
           {rest.map((item, index) => {
             const title = getMediaTitle(item);
             const cover = getMediaCover(item, "medium");

@@ -26,7 +26,7 @@ export function AnimeRelations({ edges }: { edges: RelationEdge[] }) {
       tabIndex={0}
       role="list"
       aria-label="Related titles"
-      className="max-h-[360px] divide-y divide-border-soft overflow-y-auto border-t border-border-soft scrollbar-thin focus-ring"
+      className="max-h-[360px] space-y-0.5 overflow-y-auto scrollbar-thin focus-ring"
     >
       {edges.map((edge, i) => {
         const node = edge.node;
@@ -80,7 +80,10 @@ export function AnimeRelations({ edges }: { edges: RelationEdge[] }) {
         return (
           <div key={`${node.id}-${i}`} role="listitem">
             {isInternal ? (
-              <Link href={mediaHref(node)} className="group flex items-center gap-3 py-2.5">
+              <Link
+                href={mediaHref(node)}
+                className="group flex items-center gap-3 rounded-[2px] px-1 py-2.5 transition-colors hover:bg-surface-1/40"
+              >
                 {row}
               </Link>
             ) : externalUrl ? (
@@ -89,12 +92,12 @@ export function AnimeRelations({ edges }: { edges: RelationEdge[] }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={`Open ${title} on AniList`}
-                className="group flex items-center gap-3 py-2.5"
+                className="group flex items-center gap-3 rounded-[2px] px-1 py-2.5 transition-colors hover:bg-surface-1/40"
               >
                 {row}
               </a>
             ) : (
-              <div className="flex items-center gap-3 py-2.5">{row}</div>
+              <div className="flex items-center gap-3 px-1 py-2.5">{row}</div>
             )}
           </div>
         );
@@ -105,7 +108,7 @@ export function AnimeRelations({ edges }: { edges: RelationEdge[] }) {
 
 export function AnimeRelationsSkeleton() {
   return (
-    <div className="divide-y divide-border-soft border-t border-border-soft">
+    <div className="space-y-0.5">
       {Array.from({ length: 4 }).map((_, i) => (
         <div key={i} className="flex items-center gap-3 py-2.5">
           <Skeleton className="h-12 w-8 shrink-0" />

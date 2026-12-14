@@ -149,7 +149,7 @@ const STAFF_PROFILE_QUERY = `
       }
       characterMedia(sort: [POPULARITY_DESC], page: 1, perPage: 24) {
         edges {
-          characters { id name { full } }
+          characters { id name { full } image { medium } }
           node { ${ENTITY_MEDIA_FIELDS} }
         }
       }

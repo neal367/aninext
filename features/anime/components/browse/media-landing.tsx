@@ -35,7 +35,6 @@ export async function CountryLandingSection({ param }: { param: string | null })
   if ("error" in result) return <SourceErrorPanel info={result.error} />;
   return (
     <FacetLandingPage
-      eyebrow="Country of origin"
       title={def.label}
       description={`The highest-rated anime and manga from ${def.label}.`}
       animeHref={`/anime/top100?country=${def.param}`}
@@ -52,7 +51,6 @@ export async function FormatLandingSection({ param }: { param: string | null }) 
   if ("error" in result) return <SourceErrorPanel info={result.error} />;
   return (
     <FacetLandingPage
-      eyebrow="Format"
       title={def.label}
       description={`The highest-rated ${def.label.toLowerCase()} anime and manga on AniList.`}
       animeHref={`/anime/top100?format=${def.param}`}
@@ -69,7 +67,6 @@ export async function SourceLandingSection({ param }: { param: string | null }) 
   if ("error" in result) return <SourceErrorPanel info={result.error} />;
   return (
     <FacetLandingPage
-      eyebrow="Source material"
       title={def.label}
       description={`The highest-rated anime and manga originally from ${def.label.toLowerCase()} sources.`}
       animeHref={`/anime/top100?source=${def.param}`}
@@ -86,7 +83,6 @@ export async function YearLandingSection({ param }: { param: string | null }) {
   if ("error" in result) return <SourceErrorPanel info={result.error} />;
   return (
     <FacetLandingPage
-      eyebrow="Release year"
       title={String(year)}
       description={`The highest-rated anime and manga that started in ${year}.`}
       animeHref={null}
@@ -103,7 +99,6 @@ export async function DecadeLandingSection({ param }: { param: string | null }) 
   if ("error" in result) return <SourceErrorPanel info={result.error} />;
   return (
     <FacetLandingPage
-      eyebrow="Decade"
       title={`${decade}s`}
       description={`The highest-rated anime and manga that started in the ${decade}s.`}
       animeHref={`/anime/top100?decade=${decade}`}
@@ -118,7 +113,6 @@ export async function DecadeLandingSection({ param }: { param: string | null }) 
 }
 
 function FacetLandingPage({
-  eyebrow,
   title,
   description,
   animeHref,
@@ -126,7 +120,6 @@ function FacetLandingPage({
   extraLinks,
   data,
 }: {
-  eyebrow: string;
   title: string;
   description: string;
   animeHref: string | null;
@@ -135,27 +128,32 @@ function FacetLandingPage({
   data: FacetLanding;
 }) {
   const linkClass =
-    "font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring";
+    "inline-flex min-h-9 items-center font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring";
 
   return (
     <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
-      <header className="border-b border-border-soft pb-6">
-        <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-signal">
-          {eyebrow}
-        </p>
-        <h1 className="display mt-2 text-[clamp(2.4rem,6vw,4rem)]">{title}</h1>
+      <header className="pb-4">
+        <h1 className="display text-[clamp(2.4rem,6vw,4rem)]">{title}</h1>
         <p className="mt-4 max-w-xl text-[0.95rem] leading-7 text-muted-foreground">
           {description}
         </p>
         {(animeHref || mangaHref || extraLinks?.length) && (
           <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2">
             {animeHref && (
-              <Link href={animeHref as Route<string>} className={linkClass}>
+              <Link
+                href={animeHref as Route<string>}
+                transitionTypes={["nav-forward"]}
+                className={linkClass}
+              >
                 Browse anime →
               </Link>
             )}
             {mangaHref && (
-              <Link href={mangaHref as Route<string>} className={linkClass}>
+              <Link
+                href={mangaHref as Route<string>}
+                transitionTypes={["nav-forward"]}
+                className={linkClass}
+              >
                 Browse manga →
               </Link>
             )}
@@ -183,7 +181,7 @@ function LandingGrid({ label, items }: { label: string; items: Media[] }) {
       {items.length > 0 ? (
         <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
           {items.map((media) => (
-            <MediaCard key={media.id} media={media} />
+            <MediaCard key={media.id} media={media} viewTransition />
           ))}
         </div>
       ) : (
@@ -200,8 +198,7 @@ function LandingGrid({ label, items }: { label: string; items: Media[] }) {
 export function MediaLandingSkeleton() {
   return (
     <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
-      <div className="shimmer h-3 w-24 rounded-[2px]" />
-      <div className="shimmer mt-3 h-14 w-1/2 rounded-[2px]" />
+      <div className="shimmer h-14 w-1/2 rounded-[2px]" />
       <div className="shimmer mt-4 h-4 w-full max-w-xl rounded-[2px]" />
       <div className="mt-10 space-y-14">
         <div>

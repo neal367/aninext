@@ -2,6 +2,7 @@ import { ArrowRightIcon, ThumbsUpIcon } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { Crossfade } from "@/components/ui/crossfade";
 import { MediaImage } from "@/components/ui/media-image";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SourceErrorPanel } from "@/components/ui/source-error";
@@ -49,15 +50,12 @@ export async function RecommendationsSection({
   const totalPages = Math.max(1, Math.ceil(pageInfo.total / 24));
   const title = anchor ? `Fans of ${getTitle(anchor.title)} also like` : "Top recommendations";
   const linkClass =
-    "font-mono text-[0.75rem] uppercase tracking-[0.12em] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring text-muted-foreground";
+    "inline-flex min-h-9 items-center rounded-[2px] font-mono text-[0.75rem] uppercase tracking-[0.12em] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring text-muted-foreground";
 
   return (
     <div className="mx-auto w-full max-w-[1400px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <header>
-        <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-signal">
-          Community picks
-        </p>
-        <h1 className="display mt-2 text-[clamp(2.4rem,6vw,4rem)] leading-[1.05]">{title}</h1>
+        <h1 className="display text-[clamp(2.4rem,6vw,4rem)] leading-[1.05]">{title}</h1>
         {anchor && (
           <p className="mt-3 text-[0.95rem] leading-7 text-muted-foreground">
             Pairs the community recommends from{" "}
@@ -75,52 +73,54 @@ export async function RecommendationsSection({
         )}
       </header>
 
-      {items.length === 0 ? (
-        <div className="mt-10">
-          <EmptyState
-            icon={ThumbsUpIcon}
-            title="No recommendations"
-            description="No community pairs found for this page."
-          />
-        </div>
-      ) : (
-        <div className="mt-8 divide-y divide-border-soft border-t border-border-soft">
-          {items.map((pair) => (
-            <PairRow key={pair.id} pair={pair} showSource={!anchor} />
-          ))}
-        </div>
-      )}
+      <Crossfade key={`${mediaId ?? "all"}-${page}`} name="recommendations-list">
+        {items.length === 0 ? (
+          <div className="mt-10">
+            <EmptyState
+              icon={ThumbsUpIcon}
+              title="No recommendations"
+              description="No community pairs found for this page."
+            />
+          </div>
+        ) : (
+          <div className="mt-6 space-y-0.5">
+            {items.map((pair) => (
+              <PairRow key={pair.id} pair={pair} showSource={!anchor} />
+            ))}
+          </div>
+        )}
 
-      <nav
-        aria-label="Recommendation pages"
-        className="mt-8 flex items-center justify-between border-t border-border-soft pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
-      >
-        {page > 1 ? (
-          <Link
-            href={recommendationsHref(mediaId, page - 1)}
-            transitionTypes={["nav-back"]}
-            className={linkClass}
-          >
-            Previous
-          </Link>
-        ) : (
-          <span />
-        )}
-        <span>
-          Page {page} of {totalPages}
-        </span>
-        {pageInfo.hasNextPage ? (
-          <Link
-            href={recommendationsHref(mediaId, page + 1)}
-            transitionTypes={["nav-forward"]}
-            className={linkClass}
-          >
-            Next
-          </Link>
-        ) : (
-          <span />
-        )}
-      </nav>
+        <nav
+          aria-label="Recommendation pages"
+          className="mt-8 flex items-center justify-between pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
+        >
+          {page > 1 ? (
+            <Link
+              href={recommendationsHref(mediaId, page - 1)}
+              transitionTypes={["nav-back"]}
+              className={linkClass}
+            >
+              Previous
+            </Link>
+          ) : (
+            <span />
+          )}
+          <span>
+            Page {page} of {totalPages}
+          </span>
+          {pageInfo.hasNextPage ? (
+            <Link
+              href={recommendationsHref(mediaId, page + 1)}
+              transitionTypes={["nav-forward"]}
+              className={linkClass}
+            >
+              Next
+            </Link>
+          ) : (
+            <span />
+          )}
+        </nav>
+      </Crossfade>
     </div>
   );
 }
@@ -190,8 +190,7 @@ function PairLink({ media }: { media: RecommendationPair["media"] }) {
 export function RecommendationsSkeleton() {
   return (
     <div className="mx-auto w-full max-w-[1400px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
-      <div className="shimmer h-4 w-32 rounded-[2px]" />
-      <div className="shimmer mt-3 h-14 w-2/3 rounded-[2px]" />
+      <div className="shimmer h-14 w-2/3 rounded-[2px]" />
       <div className="mt-10 space-y-5">
         {Array.from({ length: 5 }).map((_, index) => (
           <div key={index} className="flex items-center gap-4">

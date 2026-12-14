@@ -1,6 +1,4 @@
-import { Suspense } from "react";
-
-import { PageTransition } from "@/components/ui/crossfade";
+import { PageTransition, RevealSuspense } from "@/components/ui/crossfade";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import {
   RecommendationsSection,
@@ -19,17 +17,17 @@ export const metadata: Metadata = {
 
 export default function RecommendationsPage({ searchParams }: PageProps<"/recommendations">) {
   return (
-    <ErrorBoundary title="Recommendations failed to load">
-      <Suspense fallback={<RecommendationsSkeleton />}>
-        {searchParams.then((sp) => (
-          <PageTransition>
+    <PageTransition>
+      <ErrorBoundary title="Recommendations failed to load">
+        <RevealSuspense fallback={<RecommendationsSkeleton />}>
+          {searchParams.then((sp) => (
             <RecommendationsSection
               mediaId={parsePositiveIntParam(sp["media"])}
               page={parsePageParam(sp["page"], 100)}
             />
-          </PageTransition>
-        ))}
-      </Suspense>
-    </ErrorBoundary>
+          ))}
+        </RevealSuspense>
+      </ErrorBoundary>
+    </PageTransition>
   );
 }

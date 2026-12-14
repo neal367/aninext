@@ -12,14 +12,14 @@ export const compactNumber = new Intl.NumberFormat("en-US", {
 });
 
 export const SORT_FILTER_OPTIONS = [
-  { value: "", label: "Collection default" },
+  { value: "", label: "Default" },
   ...FILTER_SORTS.map(({ value, label }) => ({ value, label })),
 ];
 
 /** Sorts offered for one media type; chapter/volume sorts are manga-only. */
 export function sortOptionsForMediaType(mediaType: "ANIME" | "MANGA") {
   return [
-    { value: "", label: "Collection default" },
+    { value: "", label: "Default" },
     ...FILTER_SORTS.filter((sort) => !sort.media || sort.media === mediaType).map(
       ({ value, label }) => ({ value, label }),
     ),

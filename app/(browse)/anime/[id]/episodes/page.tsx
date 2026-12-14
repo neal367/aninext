@@ -1,5 +1,4 @@
-import { Suspense } from "react";
-
+import { PageTransition, RevealSuspense } from "@/components/ui/crossfade";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { mediaMetadata } from "@/features/anime/anime-metadata";
 import {
@@ -26,12 +25,14 @@ export async function generateMetadata({
 
 export default function AnimeEpisodesPage({ params }: PageProps<"/anime/[id]/episodes">) {
   return (
-    <ErrorBoundary title="Episodes failed to load">
-      <Suspense fallback={<MediaEpisodesSkeleton />}>
-        {params.then(({ id }) => (
-          <MediaEpisodesSection id={parseEntityId(id)} />
-        ))}
-      </Suspense>
-    </ErrorBoundary>
+    <PageTransition>
+      <ErrorBoundary title="Episodes failed to load">
+        <RevealSuspense fallback={<MediaEpisodesSkeleton />}>
+          {params.then(({ id }) => (
+            <MediaEpisodesSection id={parseEntityId(id)} />
+          ))}
+        </RevealSuspense>
+      </ErrorBoundary>
+    </PageTransition>
   );
 }

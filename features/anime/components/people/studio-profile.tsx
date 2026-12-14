@@ -2,6 +2,7 @@ import { SearchIcon } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { Crossfade } from "@/components/ui/crossfade";
 import { JsonLd } from "@/components/ui/json-ld";
 import { SourceErrorPanel } from "@/components/ui/source-error";
 import { getStudioProfile } from "@/features/anime/anime-queries";
@@ -61,7 +62,7 @@ export function StudioProfile({
           }`}
         />
 
-        <div className="sticky top-[4.25rem] z-30 -mx-4 flex flex-wrap items-center justify-between gap-3 border-b border-border-soft bg-background/85 px-4 py-2.5 backdrop-blur-2xl sm:-mx-7 sm:px-7 lg:-mx-10 lg:px-10">
+        <div className="sticky top-14 z-30 -mx-4 flex flex-wrap items-center justify-between gap-3 bg-background/85 px-4 py-2.5 backdrop-blur-2xl sm:-mx-7 sm:px-7 lg:-mx-10 lg:px-10">
           <div
             role="group"
             aria-label="Sort productions"
@@ -110,55 +111,60 @@ export function StudioProfile({
           </div>
         </div>
 
-        {studio.productions.length > 0 ? (
-          <div className="mt-4 grid grid-cols-1 gap-x-10 border-t border-border-soft lg:grid-cols-2">
-            {studio.productions.map((edge) => (
-              <div key={edge.node.id} className="border-b border-border-soft">
-                <EntityWorkRow
-                  media={edge.node}
-                  meta={edge.isMainStudio ? "Main studio" : "Studio"}
-                />
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="mt-6">
-            <EmptyState
-              icon={SearchIcon}
-              title="No productions"
-              description="Try another sort or credits mode."
-            />
-          </div>
-        )}
+        <Crossfade key={`${params.sort}-${params.all}-${params.page}`} name="studio-productions">
+          {studio.productions.length > 0 ? (
+            <div className="mt-4 grid grid-cols-1 gap-x-10 lg:grid-cols-2">
+              {studio.productions.map((edge) => (
+                <div
+                  key={edge.node.id}
+                  className="rounded-[2px] transition-colors hover:bg-surface-1/40"
+                >
+                  <EntityWorkRow
+                    media={edge.node}
+                    meta={edge.isMainStudio ? "Main studio" : "Studio"}
+                  />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="mt-6">
+              <EmptyState
+                icon={SearchIcon}
+                title="No productions"
+                description="Try another sort or credits mode."
+              />
+            </div>
+          )}
 
-        <nav
-          aria-label="Production pages"
-          className="mt-6 flex items-center justify-between border-t border-border-soft pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
-        >
-          {params.page > 1 ? (
-            <Link
-              href={studioPageHref(studio.id, { ...params, page: params.page - 1 })}
-              transitionTypes={["nav-back"]}
-              className="underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
-            >
-              Previous
-            </Link>
-          ) : (
-            <span />
-          )}
-          <span>Page {params.page}</span>
-          {studio.productionPageInfo.hasNextPage ? (
-            <Link
-              href={studioPageHref(studio.id, { ...params, page: params.page + 1 })}
-              transitionTypes={["nav-forward"]}
-              className="underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
-            >
-              Next
-            </Link>
-          ) : (
-            <span />
-          )}
-        </nav>
+          <nav
+            aria-label="Production pages"
+            className="mt-6 flex items-center justify-between pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
+          >
+            {params.page > 1 ? (
+              <Link
+                href={studioPageHref(studio.id, { ...params, page: params.page - 1 })}
+                transitionTypes={["nav-back"]}
+                className="inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+              >
+                Previous
+              </Link>
+            ) : (
+              <span />
+            )}
+            <span>Page {params.page}</span>
+            {studio.productionPageInfo.hasNextPage ? (
+              <Link
+                href={studioPageHref(studio.id, { ...params, page: params.page + 1 })}
+                transitionTypes={["nav-forward"]}
+                className="inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+              >
+                Next
+              </Link>
+            ) : (
+              <span />
+            )}
+          </nav>
+        </Crossfade>
       </section>
     </div>
   );

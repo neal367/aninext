@@ -1,5 +1,4 @@
-import { Suspense } from "react";
-
+import { PageTransition, RevealSuspense } from "@/components/ui/crossfade";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { getReviewMetadata } from "@/features/anime/anime-metadata";
 import {
@@ -20,12 +19,14 @@ export async function generateMetadata({
 
 export default function ReviewDetailPage({ params }: PageProps<"/review/[id]">) {
   return (
-    <ErrorBoundary title="Review failed to load">
-      <Suspense fallback={<ReviewPageSkeleton />}>
-        {params.then(({ id }) => (
-          <ReviewPageSection id={parseEntityId(id)} />
-        ))}
-      </Suspense>
-    </ErrorBoundary>
+    <PageTransition>
+      <ErrorBoundary title="Review failed to load">
+        <RevealSuspense fallback={<ReviewPageSkeleton />}>
+          {params.then(({ id }) => (
+            <ReviewPageSection id={parseEntityId(id)} />
+          ))}
+        </RevealSuspense>
+      </ErrorBoundary>
+    </PageTransition>
   );
 }

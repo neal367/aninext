@@ -43,11 +43,8 @@ export function SeasonRankingsContent({
 
   return (
     <>
-      <header className="border-b border-border-soft pb-6">
-        <p className="font-mono text-[0.8125rem] uppercase tracking-[0.16em] text-signal">
-          Rankings
-        </p>
-        <h1 className="display mt-2 text-[clamp(2.4rem,6vw,4rem)]">
+      <header className="pb-4">
+        <h1 className="display text-[clamp(2.4rem,6vw,4rem)]">
           {formatSeasonLabel(rankings.season)} {rankings.seasonYear}
         </h1>
         <p className="mt-4 max-w-xl text-[0.95rem] leading-7 text-muted-foreground">
@@ -91,14 +88,17 @@ export function SeasonRankingsContent({
         </div>
       </header>
 
-      <Crossfade key={`${mediaType}-${rankings.season}-${rankings.seasonYear}`}>
+      <Crossfade
+        key={`${mediaType}-${rankings.season}-${rankings.seasonYear}`}
+        name="rankings-results"
+      >
         <div className="mt-12 space-y-14">
           <section aria-label="Top rated">
             <SectionHeader title="Top rated" description="Highest average scores" />
             {rankings.rated.length > 0 ? (
               <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                 {rankings.rated.map((media, index) => (
-                  <MediaCard key={media.id} media={media} rank={index + 1} />
+                  <MediaCard key={media.id} media={media} rank={index + 1} viewTransition />
                 ))}
               </div>
             ) : (
@@ -143,9 +143,8 @@ export function SeasonRankingsContent({
 export function SeasonRankingsSkeleton() {
   return (
     <>
-      <div className="border-b border-border-soft pb-6">
-        <div className="shimmer h-4 w-20 rounded-[2px]" />
-        <div className="shimmer mt-3 h-14 w-64 rounded-[2px]" />
+      <div className="pb-4">
+        <div className="shimmer h-14 w-64 rounded-[2px]" />
         <div className="shimmer mt-4 h-4 w-96 max-w-full rounded-[2px]" />
       </div>
       <div className="mt-12 space-y-14">

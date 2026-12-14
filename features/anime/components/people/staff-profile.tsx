@@ -13,7 +13,8 @@ import { staffJsonLd } from "@/features/anime/lib/json-ld";
 import { stripHtml } from "@/features/anime/lib/media-helpers";
 import { safeRead } from "@/features/anime/lib/safe-read";
 
-import { EntityHero, EntityProfileSkeleton, EntityWorks } from "./entity-profile";
+import { EntityHero, EntityProfileSkeleton } from "./entity-profile";
+import { StaffCredits, StaffCreditsSkeleton } from "./staff-credits";
 
 import type { StaffProfile as StaffProfileData } from "@/features/anime/types/anime";
 
@@ -58,27 +59,14 @@ export function StaffProfile({ staff }: { staff: StaffProfileData }) {
         description={description}
         facts={facts}
         siteUrl={staff.siteUrl}
+        transitionName={`staff-image-${staff.id}`}
       />
 
-      <div className="mt-12 grid grid-cols-1 gap-12 lg:grid-cols-2">
-        <EntityWorks
-          title="Production roles"
-          items={staff.staffMedia}
-          meta={(edge) => edge.staffRole}
-        />
-        <EntityWorks
-          title="Voice roles"
-          items={staff.characterMedia}
-          meta={(edge) => {
-            const names = edge.characters.map((character) => character.name.full).join(", ");
-            return names ? `as ${names}` : undefined;
-          }}
-        />
-      </div>
+      <StaffCredits voice={staff.characterMedia} production={staff.staffMedia} />
     </div>
   );
 }
 
 export function StaffProfileSkeleton() {
-  return <EntityProfileSkeleton />;
+  return <EntityProfileSkeleton credits={<StaffCreditsSkeleton />} />;
 }

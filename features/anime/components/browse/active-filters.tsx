@@ -29,7 +29,7 @@ export function ActiveFilters({
       aria-live="polite"
       aria-busy={isPending}
       data-pending={isPending ? "" : undefined}
-      className="sticky top-[7.5rem] z-30 -mt-2 mb-4 flex flex-wrap items-center gap-2 border-b border-border-soft bg-background/85 py-3 backdrop-blur-2xl transition-opacity data-[pending]:opacity-50"
+      className="mb-4 flex flex-wrap items-center gap-2 py-3 transition-opacity data-[pending]:opacity-50 sm:sticky sm:top-[7.5rem] sm:z-30 sm:-mt-2 sm:bg-background/85 sm:backdrop-blur-2xl"
     >
       <span className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-muted-foreground">
         Active
@@ -46,7 +46,7 @@ export function ActiveFilters({
         type="button"
         onClick={clearAll}
         disabled={isPending}
-        className="ml-1 min-h-8 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring disabled:pointer-events-none disabled:opacity-40"
+        className="ml-1 inline-flex min-h-9 items-center rounded-[2px] px-1 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring disabled:pointer-events-none disabled:opacity-40"
       >
         Clear
       </button>

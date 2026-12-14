@@ -98,7 +98,7 @@ export function AnimeStats({ media, kind = "anime" }: { media: Media; kind?: "an
   return (
     <div className="space-y-5">
       {hasMembers && (
-        <dl className="grid grid-cols-2 gap-3 border-b border-border-soft pb-4">
+        <dl className="grid grid-cols-2 gap-3 pb-1">
           {media.popularity !== undefined && (
             <div>
               <dt className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-muted-foreground">

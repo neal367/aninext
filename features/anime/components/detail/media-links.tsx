@@ -15,7 +15,7 @@ export function MediaLinks({ links }: { links: MediaExternalLink[] | undefined }
   if (visible.length === 0) return null;
 
   return (
-    <ul className="divide-y divide-border-soft border-t border-border-soft">
+    <ul className="space-y-0.5">
       {visible.map((link) => {
         const favicon = getFaviconUrl(link.url);
         return (
@@ -24,7 +24,7 @@ export function MediaLinks({ links }: { links: MediaExternalLink[] | undefined }
               href={link.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="group flex items-center gap-3 py-2.5 focus-ring"
+              className="group flex items-center gap-3 rounded-[2px] px-1 py-2.5 transition-colors hover:bg-surface-1/40 focus-ring"
             >
               {favicon ? (
                 <Image

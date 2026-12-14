@@ -37,11 +37,11 @@ export function RankingList({
         {items.slice(0, 10).map((item, index) => {
           const itemTitle = getMediaTitle(item);
           return (
-            <li key={item.id} className="border-b border-border-soft">
+            <li key={item.id}>
               <Link
                 href={mediaHref(item)}
                 transitionTypes={["nav-forward"]}
-                className="group flex items-baseline gap-4 py-3.5 focus-ring"
+                className="group flex items-baseline gap-4 rounded-[2px] px-1 py-3.5 transition-colors hover:bg-surface-1/40 focus-ring"
               >
                 <span className="w-7 shrink-0 font-serif text-lg italic tabular-nums text-muted-foreground">
                   {String(index + 1).padStart(2, "0")}
@@ -80,10 +80,7 @@ export function UpcomingStrip({
   if (items.length === 0) return null;
 
   return (
-    <section
-      aria-labelledby="upcoming"
-      className="rounded-[3px] border border-border-soft bg-surface-1/40 p-5 sm:p-7"
-    >
+    <section aria-labelledby="upcoming" className="rounded-[3px] bg-surface-1/40 p-5 sm:p-7">
       <SectionHeader
         id="upcoming"
         index="06"
@@ -176,7 +173,7 @@ export function HomeSectionSkeleton({
         <SectionHeaderSkeleton widthClassName="w-56" />
         <div className="grid grid-cols-1 gap-x-12 md:grid-cols-2">
           {Array.from({ length: 10 }).map((_, i) => (
-            <div key={i} className="border-b border-border-soft py-4">
+            <div key={i} className="py-4">
               <div className="shimmer h-5 w-full max-w-sm rounded-[2px]" />
             </div>
           ))}
@@ -213,10 +210,10 @@ export function HomeSectionSkeleton({
   );
 }
 
-/** The rule + title bar every section opens with, skeleton edition. */
+/** The title bar every section opens with, skeleton edition. */
 export function SectionHeaderSkeleton({ widthClassName }: { widthClassName: string }) {
   return (
-    <div className="mb-8 border-b border-border-soft pb-4">
+    <div className="mb-6">
       <div className={`shimmer h-9 ${widthClassName} rounded-[2px]`} />
     </div>
   );

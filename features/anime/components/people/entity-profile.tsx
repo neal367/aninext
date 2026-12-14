@@ -1,5 +1,6 @@
 import { ExternalLinkIcon } from "lucide-react";
 import Link from "next/link";
+import { ViewTransition } from "react";
 
 import { MediaImage } from "@/components/ui/media-image";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -27,6 +28,7 @@ export function EntityHero({
   description,
   facts,
   siteUrl,
+  transitionName,
 }: {
   kind: string;
   name: string;
@@ -36,11 +38,13 @@ export function EntityHero({
   description?: string | undefined;
   facts: { label: string; value: string }[];
   siteUrl?: string | undefined;
+  /** Shared view-transition name matching the source portrait row. */
+  transitionName?: string | undefined;
 }) {
   const safeSite = isSafeExternalUrl(siteUrl) ? siteUrl : undefined;
 
   return (
-    <section className="relative grid grid-cols-1 gap-8 overflow-hidden border-b border-border-soft pb-10 sm:grid-cols-[200px_minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-12">
+    <section className="relative grid grid-cols-1 gap-8 overflow-hidden pb-8 sm:grid-cols-[200px_minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-12">
       {image && (
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
           <MediaImage
@@ -55,14 +59,27 @@ export function EntityHero({
       )}
       <div className="relative mx-auto aspect-[3/4] w-44 overflow-hidden rounded-[3px] bg-surface-2 shadow-[0_30px_60px_-20px_rgba(0,0,0,0.85)] sm:mx-0 sm:w-full">
         {image ? (
-          <MediaImage
-            src={image}
-            alt={name}
-            fill
-            priority
-            sizes="(min-width: 1024px) 220px, 180px"
-            className="object-cover"
-          />
+          transitionName ? (
+            <ViewTransition name={transitionName} share="morph" default="none">
+              <MediaImage
+                src={image}
+                alt={name}
+                fill
+                priority
+                sizes="(min-width: 1024px) 280px, 200px"
+                className="object-cover object-[50%_18%]"
+              />
+            </ViewTransition>
+          ) : (
+            <MediaImage
+              src={image}
+              alt={name}
+              fill
+              priority
+              sizes="(min-width: 1024px) 280px, 200px"
+              className="object-cover object-[50%_18%]"
+            />
+          )
         ) : (
           <div className="flex h-full items-center justify-center p-4 text-center">
             <span className="font-serif text-lg leading-tight text-muted-foreground">{name}</span>
@@ -171,15 +188,18 @@ export function EntityWorks<T extends { node: EntityMedia }>({
     <section aria-label={title}>
       <SectionHeader title={title} />
       {columns ? (
-        <div className="grid grid-cols-1 gap-x-10 border-t border-border-soft lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-x-10 lg:grid-cols-2">
           {items.map((item, index) => (
-            <div key={`${item.node.id}-${index}`} className="border-b border-border-soft">
+            <div
+              key={`${item.node.id}-${index}`}
+              className="rounded-[2px] transition-colors hover:bg-surface-1/40"
+            >
               <EntityWorkRow media={item.node} meta={meta(item)} />
             </div>
           ))}
         </div>
       ) : (
-        <div className="divide-y divide-border-soft border-t border-border-soft">
+        <div className="space-y-0.5">
           {items.map((item, index) => (
             <EntityWorkRow key={`${item.node.id}-${index}`} media={item.node} meta={meta(item)} />
           ))}
@@ -189,10 +209,10 @@ export function EntityWorks<T extends { node: EntityMedia }>({
   );
 }
 
-export function EntityProfileSkeleton() {
+export function EntityProfileSkeleton({ credits }: { credits?: React.ReactNode }) {
   return (
     <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
-      <div className="grid grid-cols-1 gap-8 border-b border-border-soft pb-10 sm:grid-cols-[200px_minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-8 pb-8 sm:grid-cols-[200px_minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)]">
         <div className="shimmer mx-auto aspect-[3/4] w-40 rounded-[3px] sm:mx-0 sm:w-full" />
         <div className="self-end space-y-4">
           <div className="shimmer h-4 w-20 rounded-[2px]" />
@@ -201,24 +221,26 @@ export function EntityProfileSkeleton() {
           <div className="shimmer h-16 w-full rounded-[2px]" />
         </div>
       </div>
-      <div className="mt-12 grid grid-cols-1 gap-12 lg:grid-cols-2">
-        {Array.from({ length: 2 }).map((_, index) => (
-          <div key={index} className="space-y-4">
-            <div className="shimmer h-8 w-40 rounded-[2px]" />
-            <div className="space-y-3">
-              {Array.from({ length: 6 }).map((__, row) => (
-                <div key={row} className="flex items-center gap-3">
-                  <Skeleton className="h-14 w-10" />
-                  <div className="flex-1 space-y-2">
-                    <Skeleton className="h-3 w-3/4" />
-                    <Skeleton className="h-2.5 w-1/2" />
+      {credits ?? (
+        <div className="mt-12 grid grid-cols-1 gap-12 lg:grid-cols-2">
+          {Array.from({ length: 2 }).map((_, index) => (
+            <div key={index} className="space-y-4">
+              <div className="shimmer h-8 w-40 rounded-[2px]" />
+              <div className="space-y-3">
+                {Array.from({ length: 6 }).map((__, row) => (
+                  <div key={row} className="flex items-center gap-3">
+                    <Skeleton className="h-14 w-10" />
+                    <div className="flex-1 space-y-2">
+                      <Skeleton className="h-3 w-3/4" />
+                      <Skeleton className="h-2.5 w-1/2" />
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

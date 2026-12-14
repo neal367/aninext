@@ -26,12 +26,10 @@ export default function GlobalError({
   }, [error]);
 
   return (
-    <div className="mx-auto flex min-h-[55vh] w-full max-w-xl flex-col items-center justify-center px-6">
+    <div className="mx-auto flex min-h-[55vh] w-full max-w-xl flex-col items-center justify-center px-4">
       <ErrorPanel
-        className="items-center text-center"
-        title="Something broke"
+        title="Couldn't load this page"
         message="The data source did not respond. Try again in a moment."
-        digest={error.digest}
         action={<RetryButton onRetry={reset} />}
       />
     </div>

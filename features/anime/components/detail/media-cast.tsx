@@ -37,7 +37,7 @@ export async function MediaCastSection({
   const cover = getMediaCover(media, "large");
   const totalPages = Math.max(1, Math.ceil(pageInfo.total / 50));
   const linkClass =
-    "font-mono text-[0.75rem] uppercase tracking-[0.12em] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring text-muted-foreground";
+    "inline-flex min-h-9 items-center rounded-[2px] font-mono text-[0.75rem] uppercase tracking-[0.12em] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring text-muted-foreground";
 
   return (
     <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
@@ -46,7 +46,7 @@ export async function MediaCastSection({
         transitionTypes={["nav-back"]}
         className="group flex items-center gap-4 focus-ring"
       >
-        <div className="relative h-20 w-14 shrink-0 overflow-hidden rounded-[2px] bg-surface-2">
+        <div className="relative h-24 w-16 shrink-0 overflow-hidden rounded-[2px] bg-surface-2">
           {cover ? (
             <MediaImage
               src={cover}
@@ -75,10 +75,14 @@ export async function MediaCastSection({
 
       <nav
         aria-label="Cast pages"
-        className="mt-8 flex items-center justify-between border-t border-border-soft pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
+        className="mt-8 flex items-center justify-between font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
       >
         {page > 1 ? (
-          <Link href={mediaCastHref(media, page - 1)} className={linkClass}>
+          <Link
+            href={mediaCastHref(media, page - 1)}
+            transitionTypes={["nav-back"]}
+            className={linkClass}
+          >
             Previous
           </Link>
         ) : (
@@ -88,7 +92,11 @@ export async function MediaCastSection({
           Page {page} of {totalPages}
         </span>
         {pageInfo.hasNextPage ? (
-          <Link href={mediaCastHref(media, page + 1)} className={linkClass}>
+          <Link
+            href={mediaCastHref(media, page + 1)}
+            transitionTypes={["nav-forward"]}
+            className={linkClass}
+          >
             Next
           </Link>
         ) : (
@@ -108,7 +116,7 @@ export function MediaCastSkeleton() {
       </div>
       <div className="mt-10 grid grid-cols-1 gap-x-10 lg:grid-cols-2 2xl:grid-cols-3">
         {Array.from({ length: 10 }).map((_, i) => (
-          <div key={i} className="flex items-center gap-4 border-b border-border-soft py-3">
+          <div key={i} className="flex items-center gap-4 py-3">
             <div className="shimmer h-16 w-12 shrink-0 rounded-[2px]" />
             <div className="flex-1 space-y-2">
               <div className="shimmer h-3.5 w-3/4 rounded-[2px]" />

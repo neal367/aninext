@@ -12,7 +12,7 @@ export function AnimeReviews({ reviews }: { reviews: Review[] }) {
   }
 
   return (
-    <div className="divide-y divide-border-soft border-t border-border-soft">
+    <div className="space-y-1">
       {reviews.map((review) => (
         <ReviewCard key={review.id} review={review} />
       ))}

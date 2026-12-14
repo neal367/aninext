@@ -19,9 +19,7 @@ export function AnimeAiringSchedule({
 
   return (
     <>
-      <h2 className="mb-4 border-b border-border-soft pb-3 font-serif text-2xl leading-none tracking-[-0.03em]">
-        Next episodes
-      </h2>
+      <h2 className="mb-4 font-serif text-2xl leading-none tracking-[-0.03em]">Next episodes</h2>
       <AnimeAiringScheduleList nodes={nodes} />
       {mediaId !== undefined && (
         <a

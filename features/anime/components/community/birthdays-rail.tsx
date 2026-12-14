@@ -60,7 +60,7 @@ function BirthdayCard({
   return (
     <Link
       href={href}
-      className="group flex items-center gap-3 rounded-[2px] border border-border-soft bg-surface-1/60 p-2.5 transition-colors hover:border-signal/50 focus-ring"
+      className="group flex items-center gap-3 rounded-[2px] bg-surface-1/60 p-2.5 transition-colors hover:bg-surface-1 focus-ring"
     >
       <div className="relative size-10 shrink-0 overflow-hidden rounded-full bg-surface-2">
         {image ? (
@@ -88,15 +88,12 @@ function BirthdayCard({
 export function BirthdaysRailSkeleton() {
   return (
     <section aria-label="Today's birthdays">
-      <div className="mb-6 border-b border-border-soft pb-4">
+      <div className="mb-5">
         <div className="shimmer h-8 w-48 rounded-[2px]" />
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {Array.from({ length: 4 }).map((_, index) => (
-          <div
-            key={index}
-            className="flex items-center gap-3 rounded-[2px] border border-border-soft p-2.5"
-          >
+          <div key={index} className="flex items-center gap-3 rounded-[2px] bg-surface-1/40 p-2.5">
             <Skeleton className="size-10 rounded-full" />
             <div className="flex-1 space-y-2">
               <Skeleton className="h-3 w-3/4" />

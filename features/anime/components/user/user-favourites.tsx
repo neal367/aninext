@@ -71,7 +71,7 @@ function UserFavouritesPage({
               <SectionHeader title="Anime" />
               <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                 {data.anime.map((media) => (
-                  <MediaCard key={media.id} media={media} />
+                  <MediaCard key={media.id} media={media} viewTransition />
                 ))}
               </div>
             </section>
@@ -81,7 +81,7 @@ function UserFavouritesPage({
               <SectionHeader title="Manga" />
               <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                 {data.manga.map((media) => (
-                  <MediaCard key={media.id} media={media} />
+                  <MediaCard key={media.id} media={media} viewTransition />
                 ))}
               </div>
             </section>
@@ -102,7 +102,7 @@ function UserFavouritesPage({
 
       <nav
         aria-label="Favourites pages"
-        className="mt-10 flex items-center justify-between border-t border-border-soft pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
+        className="mt-10 flex items-center justify-between pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
       >
         {page > 1 ? (
           <Link
@@ -146,7 +146,7 @@ function FavouritePeople({
       <h3 className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-muted-foreground">
         {title}
       </h3>
-      <div className="mt-3 divide-y divide-border-soft border-t border-border-soft">
+      <div className="mt-3 space-y-0.5">
         {items.map((person) => (
           <Link
             key={person.id}
@@ -187,7 +187,7 @@ function FavouriteStudios({ items }: { items: SearchStudio[] }) {
       <h3 className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-muted-foreground">
         Studios
       </h3>
-      <div className="mt-3 divide-y divide-border-soft border-t border-border-soft">
+      <div className="mt-3 space-y-0.5">
         {items.map((studio) => (
           <Link
             key={studio.id}

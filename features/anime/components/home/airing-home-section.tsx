@@ -33,17 +33,14 @@ export function AiringHomeSection({ schedules }: { schedules: AiringScheduleNode
   if (upcoming.length === 0) return null;
 
   return (
-    <section
-      aria-labelledby="tonight"
-      className="rounded-[3px] border border-border-soft bg-surface-1/40 p-5 sm:p-7"
-    >
+    <section aria-labelledby="tonight" className="rounded-[3px] bg-surface-1/40 p-5 sm:p-7">
       <SectionHeader
         id="tonight"
         index="03"
         title="Tonight"
         action={<ViewAllLink href="/airing">Full schedule</ViewAllLink>}
       />
-      <ol className="grid grid-cols-1 gap-x-10 border-t border-border-soft lg:grid-cols-2 [&>*]:border-b [&>*]:border-border-soft">
+      <ol className="grid grid-cols-1 gap-x-10 gap-y-0.5 lg:grid-cols-2">
         {upcoming.map((item) => {
           if (!item.media) return null;
           const title = getTitle(item.media.title);
@@ -55,7 +52,7 @@ export function AiringHomeSection({ schedules }: { schedules: AiringScheduleNode
             <li key={`${item.media.id}-${item.episode}`}>
               <Link
                 href={animeHref(item.media.id)}
-                className="group flex items-center gap-4 py-3.5 focus-ring"
+                className="group flex items-center gap-4 rounded-[2px] px-1.5 py-3.5 transition-colors hover:bg-surface-1/40 focus-ring"
               >
                 <span className="w-14 shrink-0 font-mono text-sm tabular-nums text-foreground">
                   <LocalTime timestamp={item.airingAt} />
@@ -105,10 +102,10 @@ export function AiringHomeSection({ schedules }: { schedules: AiringScheduleNode
 export function AiringHomeSectionSkeleton() {
   return (
     <section>
-      <div className="mb-8 border-b border-border-soft pb-4">
+      <div className="mb-6">
         <div className="shimmer h-9 w-40 rounded-[2px]" />
       </div>
-      <div className="divide-y divide-border-soft border-t border-border-soft">
+      <div className="space-y-1">
         {Array.from({ length: 5 }).map((_, i) => (
           <div key={i} className="flex items-center gap-4 py-3.5">
             <div className="shimmer h-4 w-12 rounded-[2px]" />

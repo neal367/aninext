@@ -57,7 +57,7 @@ function ReviewPage({ review }: { review: Review }) {
         All reviews
       </Link>
 
-      <header className="mt-6 border-b border-border-soft pb-6">
+      <header className="mt-6 pb-4">
         {media ? (
           <Link href={mediaHref(media)} className="group flex items-center gap-4">
             <div className="relative h-24 w-16 shrink-0 overflow-hidden rounded-[2px] bg-surface-2">

@@ -26,10 +26,10 @@ export function FilterButton({
       disabled={disabled}
       aria-pressed={active}
       className={cn(
-        "flex min-h-11 min-w-0 items-center justify-start rounded-[2px] px-2.5 py-1.5 text-left font-mono text-[0.8125rem] leading-tight transition-colors focus-ring",
+        "flex min-h-11 min-w-0 items-center justify-start rounded-[2px] border px-2.5 py-1.5 text-left font-mono text-[0.8125rem] leading-tight transition-colors focus-ring",
         active
-          ? "bg-signal text-white"
-          : "text-muted-foreground hover:bg-surface-1 hover:text-foreground",
+          ? "border-transparent bg-signal text-white"
+          : "border-border-soft/70 text-muted-foreground hover:bg-surface-1 hover:text-foreground",
         "disabled:pointer-events-none disabled:opacity-40",
         className,
       )}

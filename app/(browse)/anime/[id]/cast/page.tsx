@@ -1,5 +1,4 @@
-import { Suspense } from "react";
-
+import { PageTransition, RevealSuspense } from "@/components/ui/crossfade";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { mediaMetadata } from "@/features/anime/anime-metadata";
 import { MediaCastSection, MediaCastSkeleton } from "@/features/anime/components/detail/media-cast";
@@ -24,16 +23,18 @@ export async function generateMetadata({
 
 export default function AnimeCastPage({ params, searchParams }: PageProps<"/anime/[id]/cast">) {
   return (
-    <ErrorBoundary title="Cast failed to load">
-      <Suspense fallback={<MediaCastSkeleton />}>
-        {Promise.all([params, searchParams]).then(([{ id }, sp]) => (
-          <MediaCastSection
-            id={parseEntityId(id)}
-            mediaType="ANIME"
-            page={parsePageParam(sp["page"], 100)}
-          />
-        ))}
-      </Suspense>
-    </ErrorBoundary>
+    <PageTransition>
+      <ErrorBoundary title="Cast failed to load">
+        <RevealSuspense fallback={<MediaCastSkeleton />}>
+          {Promise.all([params, searchParams]).then(([{ id }, sp]) => (
+            <MediaCastSection
+              id={parseEntityId(id)}
+              mediaType="ANIME"
+              page={parsePageParam(sp["page"], 100)}
+            />
+          ))}
+        </RevealSuspense>
+      </ErrorBoundary>
+    </PageTransition>
   );
 }

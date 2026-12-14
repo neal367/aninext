@@ -1,6 +1,4 @@
-import { Suspense } from "react";
-
-import { PageTransition } from "@/components/ui/crossfade";
+import { PageTransition, RevealSuspense } from "@/components/ui/crossfade";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import {
   PopularPeopleSection,
@@ -17,14 +15,14 @@ export const metadata: Metadata = {
 
 export default function TopStaffPage({ searchParams }: PageProps<"/staff/top">) {
   return (
-    <ErrorBoundary title="Staff failed to load">
-      <Suspense fallback={<PopularPeopleSkeleton />}>
-        {searchParams.then((sp) => (
-          <PageTransition>
+    <PageTransition>
+      <ErrorBoundary title="Staff failed to load">
+        <RevealSuspense fallback={<PopularPeopleSkeleton />}>
+          {searchParams.then((sp) => (
             <PopularPeopleSection kind="staff" page={sp["page"]} />
-          </PageTransition>
-        ))}
-      </Suspense>
-    </ErrorBoundary>
+          ))}
+        </RevealSuspense>
+      </ErrorBoundary>
+    </PageTransition>
   );
 }

@@ -36,7 +36,7 @@ export async function ThreadDetailSection({ id, page }: { id: number | null; pag
         ← All threads
       </Link>
 
-      <header className="mt-6 border-b border-border-soft pb-6">
+      <header className="mt-6 pb-4">
         <div className="flex flex-wrap items-center gap-2">
           {thread.isSticky && (
             <span className="inline-flex items-center gap-1 rounded-[2px] bg-signal px-1.5 py-0.5 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-white">
@@ -123,7 +123,7 @@ export async function ThreadDetailSection({ id, page }: { id: number | null; pag
         {comments.length === 0 ? (
           <p className="mt-4 text-[0.9375rem] text-muted-foreground">No replies yet.</p>
         ) : (
-          <div className="mt-4 divide-y divide-border-soft border-t border-border-soft">
+          <div className="mt-4 space-y-1">
             {comments.map((comment) => (
               <CommentBlock key={comment.id} comment={comment} />
             ))}
@@ -132,7 +132,7 @@ export async function ThreadDetailSection({ id, page }: { id: number | null; pag
 
         <nav
           aria-label="Comment pages"
-          className="mt-8 flex items-center justify-between border-t border-border-soft pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
+          className="mt-8 flex items-center justify-between pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
         >
           {page > 1 ? (
             <Link

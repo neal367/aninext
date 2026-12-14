@@ -112,7 +112,7 @@ export function ReviewsListSkeleton({ count = 3 }: { count?: number }) {
   return (
     <div className="space-y-4">
       {Array.from({ length: count }).map((_, index) => (
-        <div key={index} className="flex gap-3 border-b border-border-soft pb-4">
+        <div key={index} className="flex gap-3 pb-4">
           <div className="shimmer size-9 rounded-full" />
           <div className="flex-1 space-y-2">
             <div className="shimmer h-3 w-1/3 rounded-[2px]" />

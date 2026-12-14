@@ -85,7 +85,7 @@ export function AiringTimeline({
   return (
     <section className="space-y-6" aria-label="Day lineup">
       {autoScrollTarget && <AiringAutoScroll targetId={autoScrollTarget} />}
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border-soft pb-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 pb-4">
         <div>
           <h2 className="display text-3xl sm:text-4xl">
             {isToday ? "Today" : formatDayLabel(day)}
@@ -234,7 +234,7 @@ const DEFAULT_BANDS = 3;
 export function AiringTimelineSkeleton() {
   return (
     <section className="space-y-6" aria-label="Day lineup">
-      <div className="border-b border-border-soft pb-4">
+      <div className="pb-4">
         <Skeleton className="h-9 w-40" />
         <Skeleton className="mt-2 h-3 w-56" />
       </div>
@@ -254,7 +254,7 @@ export function AiringTimelineSkeleton() {
             <Skeleton className="h-px flex-1" />
           </div>
           {Array.from({ length: band === 1 ? 2 : 1 }).map((_, row) => (
-            <div key={row} className="flex items-center gap-4 border-b border-border-soft py-3">
+            <div key={row} className="flex items-center gap-4 py-3">
               <div className="flex w-14 shrink-0 flex-col items-center gap-1">
                 <Skeleton className="h-4 w-10" />
                 <Skeleton className="h-2 w-7" />

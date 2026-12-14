@@ -28,7 +28,7 @@ export function AiringDayStrip({
   isTodayDay: boolean;
 }) {
   return (
-    <div className="sticky top-14 z-40 -mx-4 border-b border-border-soft bg-background/85 backdrop-blur-2xl sm:-mx-7 lg:-mx-10">
+    <div className="sticky top-14 z-40 -mx-4 bg-background/85 backdrop-blur-2xl sm:-mx-7 lg:-mx-10">
       <div className="mx-auto w-full max-w-[1760px] px-4 sm:px-7 lg:px-10">
         <nav
           className="no-scrollbar flex items-end gap-1 overflow-x-auto max-sm:[mask-image:linear-gradient(to_right,black_90%,transparent)]"
@@ -98,14 +98,14 @@ export function AiringDayStrip({
                   key={hour}
                   href={`#band-${hour}`}
                   className={cn(
-                    "relative flex shrink-0 items-center gap-1 rounded-[2px] px-1.5 py-0.5 font-mono text-[0.75rem] tabular-nums transition-colors before:absolute before:-inset-x-1 before:-inset-y-1.5 before:content-['']",
+                    "relative inline-flex min-h-8 shrink-0 items-center gap-1 rounded-[2px] px-1.5 font-mono text-[0.75rem] tabular-nums transition-colors before:absolute before:-inset-x-1 before:-inset-y-1.5 before:content-['']",
                     isNow
                       ? "text-signal hover:bg-signal-soft"
                       : "text-muted-foreground hover:bg-surface-1/70 hover:text-foreground",
                   )}
                 >
                   {isNow && <span className="size-1 rounded-full bg-signal" />}
-                  {String(hour).padStart(2, "0")}
+                  {String(hour).padStart(2, "0")}:00
                 </a>
               );
             })}
@@ -118,7 +118,7 @@ export function AiringDayStrip({
 
 export function AiringDayStripSkeleton() {
   return (
-    <div className="sticky top-14 z-40 -mx-4 border-b border-border-soft bg-background/85 backdrop-blur-2xl sm:-mx-7 lg:-mx-10">
+    <div className="sticky top-14 z-40 -mx-4 bg-background/85 backdrop-blur-2xl sm:-mx-7 lg:-mx-10">
       <div className="mx-auto w-full max-w-[1760px] px-4 sm:px-7 lg:px-10">
         <div className="flex items-end gap-1">
           {/* Same cell metrics as the real strip (min-w, flex-1, padding) so the

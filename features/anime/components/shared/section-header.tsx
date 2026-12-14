@@ -23,7 +23,7 @@ export function SectionHeader({
   return (
     <div
       className={cn(
-        "mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b border-border-soft pb-4 sm:mb-8",
+        "mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-2 sm:mb-7",
         className,
       )}
     >

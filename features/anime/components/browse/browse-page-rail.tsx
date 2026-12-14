@@ -39,16 +39,16 @@ function buildMarkers(pageCount: number, active: number): Marker[] {
  */
 export function BrowsePageRail({
   pages,
-  hasMore,
   containerRef,
 }: {
   pages: readonly unknown[];
-  hasMore: boolean;
   containerRef: RefObject<HTMLDivElement | null>;
 }) {
   const active = useActivePage(containerRef, pages);
 
-  if (!hasMore && pages.length <= 1) return null;
+  // One loaded page means there is nothing to jump between; keeping the rail
+  // hidden also removes the lonely floating "1" on first paint.
+  if (pages.length <= 1) return null;
 
   const markers = buildMarkers(pages.length, active);
 

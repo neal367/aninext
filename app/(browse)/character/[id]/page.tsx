@@ -1,6 +1,4 @@
-import { Suspense } from "react";
-
-import { PageTransition } from "@/components/ui/crossfade";
+import { PageTransition, RevealSuspense } from "@/components/ui/crossfade";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { getCharacterMetadata } from "@/features/anime/anime-metadata";
 import {
@@ -21,14 +19,14 @@ export async function generateMetadata({
 
 export default function CharacterPage({ params }: PageProps<"/character/[id]">) {
   return (
-    <ErrorBoundary title="Character profile failed to load">
-      <Suspense fallback={<CharacterProfileSkeleton />}>
-        {params.then(({ id }) => (
-          <PageTransition>
+    <PageTransition>
+      <ErrorBoundary title="Character profile failed to load">
+        <RevealSuspense fallback={<CharacterProfileSkeleton />}>
+          {params.then(({ id }) => (
             <CharacterProfileSection id={parseEntityId(id)} />
-          </PageTransition>
-        ))}
-      </Suspense>
-    </ErrorBoundary>
+          ))}
+        </RevealSuspense>
+      </ErrorBoundary>
+    </PageTransition>
   );
 }

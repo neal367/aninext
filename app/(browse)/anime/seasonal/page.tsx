@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
-import { Suspense } from "react";
 
+import { RevealSuspense } from "@/components/ui/crossfade";
 import { SeasonalResults } from "@/features/anime/components/browse/seasonal-results";
 import { MediaGridSkeleton } from "@/features/anime/components/shared/media-grid";
 import { parseAiringOffset } from "@/features/anime/lib/airing";
@@ -15,7 +15,7 @@ export function generateMetadata(): Metadata {
 
 export default function SeasonalPage({ searchParams }: PageProps<"/anime/seasonal">) {
   return (
-    <Suspense fallback={<MediaGridSkeleton count={20} />}>
+    <RevealSuspense fallback={<MediaGridSkeleton count={20} />}>
       {Promise.all([searchParams, cookies()]).then(([sp, cookieStore]) => {
         // The visitor's timezone decides which quarter they are *in*; resolving
         // it from the server's UTC clock sent them to the wrong season for a
@@ -30,6 +30,6 @@ export default function SeasonalPage({ searchParams }: PageProps<"/anime/seasona
           />
         );
       })}
-    </Suspense>
+    </RevealSuspense>
   );
 }

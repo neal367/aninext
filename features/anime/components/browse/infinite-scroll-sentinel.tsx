@@ -17,11 +17,13 @@ export function InfiniteScrollSentinel({
   onRetry,
   isLoading,
   error,
+  noun = "anime",
 }: {
   onLoadMore: () => void;
   onRetry: () => void;
   isLoading: boolean;
   error: unknown;
+  noun?: string | undefined;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const loadMore = useEffectEvent(() => onLoadMore());
@@ -42,18 +44,14 @@ export function InfiniteScrollSentinel({
   }, [error, isLoading]);
 
   return (
-    <div
-      ref={ref}
-      aria-busy={isLoading}
-      className="flex min-h-20 items-center justify-center border-t border-border-soft py-8"
-    >
+    <div ref={ref} aria-busy={isLoading} className="flex min-h-20 items-center justify-center py-8">
       {error ? (
         <div className="flex items-center gap-3" role="alert">
-          <span className="text-sm text-muted-foreground">Couldn&apos;t load more anime.</span>
+          <span className="text-sm text-muted-foreground">Couldn&apos;t load more {noun}.</span>
           <button
             type="button"
             onClick={onRetry}
-            className="min-h-10 cursor-pointer font-mono text-[0.8125rem] font-semibold uppercase tracking-[0.1em] text-signal hover:text-foreground focus-ring"
+            className="min-h-10 cursor-pointer rounded-[2px] px-1 font-mono text-[0.8125rem] font-semibold uppercase tracking-[0.1em] text-signal hover:text-foreground focus-ring"
           >
             Try again
           </button>
@@ -64,9 +62,9 @@ export function InfiniteScrollSentinel({
         <button
           type="button"
           onClick={onLoadMore}
-          className="min-h-11 cursor-pointer font-mono text-[0.8125rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:text-foreground focus-ring"
+          className="min-h-11 cursor-pointer rounded-[2px] px-2 font-mono text-[0.8125rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:text-foreground focus-ring"
         >
-          Load more anime
+          Load more {noun}
         </button>
       )}
     </div>

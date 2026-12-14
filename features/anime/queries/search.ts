@@ -70,6 +70,54 @@ const GLOBAL_SEARCH_QUERY = `  query GlobalSearch($search: String) {
   }
 `;
 
+/**
+ * Smaller sibling of GLOBAL_SEARCH_QUERY for the command palette. The palette
+ * shows at most a handful of rows per group; asking AniList for twelve of each
+ * on every keystroke was pure pressure on a 30 req/min budget.
+ */
+const PALETTE_SEARCH_QUERY = `  query PaletteSearch($search: String) {
+    anime: Page(page: 1, perPage: 4) {
+      media(type: ANIME, search: $search, isAdult: false) {
+        ${MEDIA_SUMMARY_FIELDS}
+      }
+    }
+    manga: Page(page: 1, perPage: 4) {
+      media(type: MANGA, search: $search, isAdult: false) {
+        ${MEDIA_SUMMARY_FIELDS}
+      }
+    }
+    characters: Page(page: 1, perPage: 3) {
+      characters(search: $search) {
+        id
+        name { full native }
+        image { medium }
+      }
+    }
+    staff: Page(page: 1, perPage: 3) {
+      staff(search: $search) {
+        id
+        name { full native }
+        image { medium }
+      }
+    }
+    studios: Page(page: 1, perPage: 3) {
+      studios(search: $search) {
+        id
+        name
+        isAnimationStudio
+        favourites
+      }
+    }
+    users: Page(page: 1, perPage: 2) {
+      users(search: $search, sort: [SEARCH_MATCH]) {
+        id
+        name
+        avatar { medium }
+      }
+    }
+  }
+`;
+
 /** One cached request fans out to anime, characters, staff, and studios. */
 export async function getGlobalSearch(query: string): Promise<GlobalSearchResults> {
   "use cache: remote";
@@ -82,6 +130,30 @@ export async function getGlobalSearch(query: string): Promise<GlobalSearchResult
   }
 
   const data = await anilistFetch<unknown>(GLOBAL_SEARCH_QUERY, { search });
+  const parsed = parseAniList(globalSearchResponseSchema, data);
+
+  return {
+    anime: trimCardList(parsed.anime.media),
+    manga: trimCardList(parsed.manga.media),
+    characters: compact(parsed.characters.characters),
+    staff: compact(parsed.staff.staff),
+    studios: compact(parsed.studios.studios),
+    users: compact(parsed.users.users),
+  };
+}
+
+/** Cached, reduced-width lookup used by the command palette type-ahead. */
+export async function getPaletteSearch(query: string): Promise<GlobalSearchResults> {
+  "use cache: remote";
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.search);
+  cacheLife("home");
+
+  const search = query.trim().slice(0, MAX_SEARCH_CHARS);
+  if (search.length < 2) {
+    return { anime: [], manga: [], characters: [], staff: [], studios: [], users: [] };
+  }
+
+  const data = await anilistFetch<unknown>(PALETTE_SEARCH_QUERY, { search });
   const parsed = parseAniList(globalSearchResponseSchema, data);
 
   return {

@@ -25,43 +25,51 @@ export function AnimeRecommendations({ nodes }: { nodes: RecommendationNode[] })
     );
   }
 
+  const seen = new Set<number>();
+  const uniqueNodes = nodes.filter((node) => {
+    const media = node.mediaRecommendation;
+    if (!media) return true;
+    if (seen.has(media.id)) return false;
+    seen.add(media.id);
+    return true;
+  });
+
   return (
-    <div>
-      <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-        {nodes.map((node) => {
-          const media = node.mediaRecommendation;
-          // Removed or hidden entries come back as null recommendations.
-          if (!media) return null;
-          return (
-            <div key={media.id} className="space-y-1.5">
-              <MediaCard media={media} />
-              {(node.rating !== undefined || node.user) && (
-                <p className="font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-muted-foreground">
-                  {node.rating !== undefined && (
-                    <span>{compactNumber.format(node.rating)} recommend</span>
-                  )}
-                  {node.rating !== undefined && node.user && <span> · </span>}
-                  {node.user && (
-                    <Link
-                      href={userHref(node.user.name)}
-                      className="normal-case tracking-normal underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
-                    >
-                      {node.user.name}
-                    </Link>
-                  )}
-                </p>
-              )}
-            </div>
-          );
-        })}
-      </div>
+    <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 2xl:grid-cols-6">
+      {uniqueNodes.map((node) => {
+        const media = node.mediaRecommendation;
+        // Removed or hidden entries come back as null recommendations.
+        if (!media) return null;
+        return (
+          <div key={media.id} className="space-y-1.5">
+            <MediaCard media={media} viewTransition />
+            {(node.rating !== undefined || node.user) && (
+              <p className="font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-muted-foreground">
+                {node.rating !== undefined && (
+                  <span>{compactNumber.format(node.rating)} recommend</span>
+                )}
+                {node.rating !== undefined && node.user && <span> · </span>}
+                {node.user && (
+                  <Link
+                    href={userHref(node.user.name)}
+                    transitionTypes={["nav-forward"]}
+                    className="rounded-[2px] normal-case tracking-normal underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+                  >
+                    {node.user.name}
+                  </Link>
+                )}
+              </p>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
 
 export function AnimeRecommendationsSkeleton() {
   return (
-    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
+    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 2xl:grid-cols-6">
       {Array.from({ length: 6 }).map((_, i) => (
         <MediaCardSkeleton key={i} />
       ))}

@@ -1,18 +1,21 @@
 import { Suspense } from "react";
 
+import { Crossfade, PageTransition, RevealSuspense } from "@/components/ui/crossfade";
+import { ErrorBoundary } from "@/components/ui/error-boundary";
 import {
   AdvancedSearchResults,
   AdvancedSearchSkeleton,
-  SearchTypeTabs,
 } from "@/features/anime/components/search/advanced-search";
 import {
   SearchEmpty,
   SearchResults,
   SearchResultsSkeleton,
 } from "@/features/anime/components/search/global-search";
-import { SearchFilters } from "@/features/anime/components/search/search-filters";
-import { SearchForm } from "@/features/anime/components/search/search-form";
-import { isMediaSearch, parseSearchParams } from "@/features/anime/lib/advanced-search";
+import {
+  SearchControls,
+  SearchControlsFallback,
+} from "@/features/anime/components/search/search-controls";
+import { parseSearchParams } from "@/features/anime/lib/advanced-search";
 
 import type { Metadata } from "next";
 
@@ -31,42 +34,50 @@ export async function generateMetadata({
 
 export default function SearchPage({ searchParams }: PageProps<"/search">) {
   return (
-    <div className="mx-auto w-full max-w-[1400px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
-      <header>
-        <p className="font-mono text-[0.8125rem] uppercase tracking-[0.16em] text-signal">Search</p>
-        <h1 className="display mt-2 text-[clamp(2.4rem,6vw,4rem)]">Find anything</h1>
+    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
+      <PageTransition>
+        <header className="pb-4">
+          <h1 className="display text-[clamp(2.4rem,6vw,4rem)]">Search</h1>
+        </header>
 
-        <Suspense fallback={<SearchResultsSkeleton />}>
-          {searchParams.then((sp) => {
-            const params = parseSearchParams(sp);
-
-            return (
-              <>
-                <div className="sticky top-14 z-40 -mx-4 mt-6 border-b border-border-soft bg-background/85 backdrop-blur-2xl sm:-mx-7 lg:-mx-10">
-                  <div className="mx-auto flex h-16 w-full max-w-[1400px] items-center px-4 sm:px-7 lg:px-10">
-                    <SearchForm params={params} />
-                  </div>
-                </div>
-                {params.query ? (
-                  <>
-                    <SearchTypeTabs params={params} />
-                    {isMediaSearch(params.type) && <SearchFilters params={params} />}
-                    <Suspense fallback={<AdvancedSearchSkeleton />}>
-                      {params.type === "all" ? (
-                        <SearchResults query={params.query} />
-                      ) : (
-                        <AdvancedSearchResults params={params} />
-                      )}
-                    </Suspense>
-                  </>
-                ) : (
-                  <SearchEmpty />
-                )}
-              </>
-            );
-          })}
+        {/* URL chrome is client-owned so typing and tab switches never unmount it. */}
+        <Suspense fallback={<SearchControlsFallback />}>
+          <SearchControls />
         </Suspense>
-      </header>
+
+        <ErrorBoundary title="Search failed to load">
+          <RevealSuspense fallback={<SearchResultsSkeleton />}>
+            {searchParams.then((sp) => {
+              const params = parseSearchParams(sp);
+
+              if (!params.query) {
+                return <SearchEmpty />;
+              }
+
+              const resultKey = [
+                params.type,
+                params.query,
+                params.page,
+                params.genre ?? "",
+                params.year ?? "",
+                params.score ?? "",
+              ].join(":");
+
+              return (
+                <Crossfade key={resultKey} name="search-results">
+                  {params.type === "all" ? (
+                    <SearchResults query={params.query} />
+                  ) : (
+                    <Suspense fallback={<AdvancedSearchSkeleton />}>
+                      <AdvancedSearchResults params={params} />
+                    </Suspense>
+                  )}
+                </Crossfade>
+              );
+            })}
+          </RevealSuspense>
+        </ErrorBoundary>
+      </PageTransition>
     </div>
   );
 }

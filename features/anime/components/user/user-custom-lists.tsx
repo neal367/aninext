@@ -32,7 +32,7 @@ export async function UserCustomListsSection({ name }: { name: string }) {
   if (anime?.length === 0 && manga?.length === 0) return null;
 
   return (
-    <section id="custom-lists" aria-label="Custom lists" className="rule scroll-mt-32 pt-12">
+    <section id="custom-lists" aria-label="Custom lists" className="scroll-mt-32 pt-12">
       <SectionHeader title="Custom lists" />
       {anime && anime.length > 0 && <CustomGroups title="Anime" groups={anime} mediaType="ANIME" />}
       {manga && manga.length > 0 && <CustomGroups title="Manga" groups={manga} mediaType="MANGA" />}
@@ -66,7 +66,7 @@ function CustomGroups({
                 {group.entries.length}
               </span>
             </p>
-            <div className="mt-2 divide-y divide-border-soft border-t border-border-soft">
+            <div className="mt-2 space-y-0.5">
               {group.entries.slice(0, 10).map((entry) => (
                 <CustomEntryRow key={entry.id} entry={entry} mediaType={mediaType} />
               ))}
@@ -136,11 +136,11 @@ function CustomEntryRow({ entry, mediaType }: { entry: UserListEntry; mediaType:
 
 export function UserCustomListsSkeleton() {
   return (
-    <section id="custom-lists" aria-label="Custom lists" className="rule scroll-mt-32 pt-12">
+    <section id="custom-lists" aria-label="Custom lists" className="scroll-mt-32 pt-12">
       <div className="mb-6 border-b border-border-soft pb-4">
         <div className="shimmer h-8 w-40 rounded-[2px]" />
       </div>
-      <div className="mt-2 divide-y divide-border-soft">
+      <div className="mt-2 space-y-0.5">
         {Array.from({ length: 4 }).map((_, index) => (
           <div key={index} className="flex items-center gap-4 py-3">
             <Skeleton className="h-16 w-11 shrink-0" />

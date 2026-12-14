@@ -22,10 +22,12 @@ export function ResultsGrid({
   children,
   containerRef,
   storageKey,
+  label = "Anime results",
 }: {
   children: ReactNode;
   containerRef: RefObject<HTMLDivElement | null>;
   storageKey: string;
+  label?: string | undefined;
 }) {
   // Whether this grid is still the page the reader is looking at.
   //
@@ -119,12 +121,7 @@ export function ResultsGrid({
   );
 
   return (
-    <div
-      ref={mergedRef}
-      className={cn(MEDIA_GRID_CLASS, "lg:mr-8")}
-      role="list"
-      aria-label="Anime results"
-    >
+    <div ref={mergedRef} className={cn(MEDIA_GRID_CLASS, "lg:mr-8")} role="list" aria-label={label}>
       {children}
     </div>
   );

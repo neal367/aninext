@@ -1,6 +1,7 @@
 import { EyeIcon, LockIcon, MessageSquareIcon, MessagesSquareIcon, PinIcon } from "lucide-react";
 import Link from "next/link";
 
+import { Crossfade } from "@/components/ui/crossfade";
 import { MediaImage } from "@/components/ui/media-image";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SourceErrorPanel } from "@/components/ui/source-error";
@@ -28,24 +29,14 @@ export async function ThreadListSection({ sort, page }: { sort: ThreadSortParam;
   const { items, pageInfo } = result.data;
   const totalPages = Math.max(1, Math.ceil(pageInfo.total / 24));
   const linkClass =
-    "font-mono text-[0.75rem] uppercase tracking-[0.12em] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring text-muted-foreground";
+    "inline-flex min-h-9 items-center rounded-[2px] font-mono text-[0.75rem] uppercase tracking-[0.12em] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring text-muted-foreground";
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
-      <header>
-        <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-signal">
-          Community
-        </p>
-        <h1 className="display mt-2 text-[clamp(2.4rem,6vw,4rem)]">Forum threads</h1>
-        <p className="mt-3 max-w-xl text-[0.95rem] leading-7 text-muted-foreground">
-          Discussions, challenges, and announcements from the AniList forums.
-        </p>
-      </header>
-
+    <Crossfade key={`${sort}-${page}`} name="threads-list">
       <div
         role="group"
         aria-label="Thread sort"
-        className="sticky top-[4.25rem] z-30 mt-6 inline-flex rounded-[2px] border border-border-soft bg-background/85 p-0.5 shadow-sm backdrop-blur-2xl"
+        className="sticky top-14 z-30 mt-6 inline-flex rounded-[2px] border border-border-soft bg-background/85 p-0.5 shadow-sm backdrop-blur-2xl"
       >
         {SORT_TABS.map((tab) => (
           <Link
@@ -53,7 +44,7 @@ export async function ThreadListSection({ sort, page }: { sort: ThreadSortParam;
             href={threadsHref({ sort: tab.value, page: 1 })}
             {...(sort === tab.value ? { "aria-current": "page" as const } : {})}
             className={cn(
-              "inline-flex min-h-8 items-center rounded-[2px] px-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors focus-ring",
+              "inline-flex min-h-9 items-center rounded-[2px] px-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors focus-ring",
               sort === tab.value
                 ? "bg-signal text-white"
                 : "text-muted-foreground hover:text-foreground",
@@ -65,13 +56,13 @@ export async function ThreadListSection({ sort, page }: { sort: ThreadSortParam;
       </div>
 
       {items.length === 0 ? (
-        <div className="mt-10">
+        <div className="mt-8">
           <EmptyState icon={MessagesSquareIcon} title="No threads" />
         </div>
       ) : (
-        <div className="mt-6 grid grid-cols-1 gap-x-10 border-t border-border-soft xl:grid-cols-2">
+        <div className="mt-6 grid grid-cols-1 gap-x-10 gap-y-1 xl:grid-cols-2">
           {items.map((thread) => (
-            <div key={thread.id} className="border-b border-border-soft">
+            <div key={thread.id} className="rounded-[2px] transition-colors hover:bg-surface-1/40">
               <ThreadRow thread={thread} />
             </div>
           ))}
@@ -80,12 +71,12 @@ export async function ThreadListSection({ sort, page }: { sort: ThreadSortParam;
 
       <nav
         aria-label="Thread pages"
-        className="mt-8 flex items-center justify-between border-t border-border-soft pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
+        className="mt-8 flex items-center justify-between pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
       >
         {page > 1 ? (
           <Link
             href={threadsHref({ sort, page: page - 1 })}
-            transitionTypes={["nav-forward"]}
+            transitionTypes={["nav-back"]}
             className={linkClass}
           >
             Previous
@@ -108,7 +99,7 @@ export async function ThreadListSection({ sort, page }: { sort: ThreadSortParam;
           <span />
         )}
       </nav>
-    </div>
+    </Crossfade>
   );
 }
 
@@ -141,14 +132,16 @@ function ThreadRow({ thread }: { thread: ThreadSummary }) {
           </div>
           <Link
             href={threadHref(thread.id)}
-            className="row-title mt-1.5 block text-[1.05rem] leading-snug transition-colors hover:text-signal focus-ring"
+            transitionTypes={["nav-forward"]}
+            className="row-title mt-1.5 block rounded-[2px] text-[1.05rem] leading-snug transition-colors focus-ring"
           >
             {thread.title}
           </Link>
           <p className="row-sub mt-1">
             <Link
               href={userHref(thread.user.name)}
-              className="underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+              transitionTypes={["nav-forward"]}
+              className="rounded-[2px] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
             >
               {thread.user.name}
             </Link>
@@ -175,6 +168,7 @@ function ThreadRow({ thread }: { thread: ThreadSummary }) {
               <Link
                 key={media.id}
                 href={mediaHref(media)}
+                transitionTypes={["nav-forward"]}
                 className="group inline-flex items-center gap-2 rounded-[2px] border border-border-soft py-1 pl-1 pr-2.5 transition-colors hover:border-signal/60 focus-ring"
               >
                 <span className="relative h-8 w-6 overflow-hidden rounded-[2px] bg-surface-2">
@@ -196,12 +190,11 @@ function ThreadRow({ thread }: { thread: ThreadSummary }) {
 
 export function ThreadListSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-[1400px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
-      <div className="shimmer h-4 w-24 rounded-[2px]" />
-      <div className="shimmer mt-3 h-14 w-1/2 rounded-[2px]" />
-      <div className="mt-10 space-y-5">
+    <div className="mt-6">
+      <div className="shimmer h-9 w-56 rounded-[2px]" />
+      <div className="mt-8 grid grid-cols-1 gap-x-10 lg:grid-cols-2">
         {Array.from({ length: 6 }).map((_, index) => (
-          <div key={index} className="space-y-2">
+          <div key={index} className="space-y-2 py-4">
             <Skeleton className="h-3 w-1/4" />
             <Skeleton className="h-5 w-2/3" />
             <Skeleton className="h-3 w-1/3" />

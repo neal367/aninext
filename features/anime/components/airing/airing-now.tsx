@@ -220,7 +220,7 @@ export function AiringNow({
           <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-muted-foreground">
             Up next
           </p>
-          <div className="divide-y divide-border-soft border-t border-border-soft">
+          <div className="space-y-0.5">
             {upNext.map((item) => {
               const itemMedia = item.media!;
               const itemCountdown = formatCountdown(item.airingAt, now);
@@ -228,7 +228,7 @@ export function AiringNow({
                 <Link
                   key={`${itemMedia.id}-${item.episode}`}
                   href={animeHref(itemMedia.id)}
-                  className="group flex items-center gap-3 py-2.5"
+                  className="group flex items-center gap-3 rounded-[2px] px-1 py-2.5 transition-colors hover:bg-surface-1/40"
                 >
                   <span className="w-12 shrink-0 font-mono text-[0.8125rem] tabular-nums text-foreground">
                     <LocalTime timestamp={item.airingAt} offsetMinutes={offsetMinutes} />
@@ -277,7 +277,7 @@ export function AiringNowSkeleton() {
       </div>
       <div className="space-y-2">
         <Skeleton className="h-3 w-14" />
-        <div className="divide-y divide-border-soft border-t border-border-soft">
+        <div className="space-y-0.5">
           {Array.from({ length: 3 }).map((_, index) => (
             <div key={index} className="flex items-center gap-3 py-2.5">
               <Skeleton className="h-3.5 w-12" />

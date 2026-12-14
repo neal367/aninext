@@ -82,7 +82,7 @@ function MangaDetail({ batch }: { batch: MangaPageBatch }) {
         items={anchorItems}
       />
 
-      <section aria-labelledby="about" className="rule scroll-mt-36 py-10 sm:py-12">
+      <section aria-labelledby="about" className="scroll-mt-36 py-10 sm:py-12">
         <SectionHeader id="about" title="About" />
         <MangaAbout media={media} authors={authors} />
       </section>
@@ -98,14 +98,15 @@ function MangaDetail({ batch }: { batch: MangaPageBatch }) {
             </ErrorBoundary>
           </section>
 
-          <section aria-labelledby="reviews" className="rule scroll-mt-36 pt-12">
+          <section aria-labelledby="reviews" className="scroll-mt-36 pt-12">
             <SectionHeader
               id="reviews"
               title="Reviews"
               action={
                 <Link
                   href={mediaReviewsHref(media)}
-                  className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+                  transitionTypes={["nav-forward"]}
+                  className="inline-flex min-h-9 items-center rounded-[2px] font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
                 >
                   All reviews
                 </Link>
@@ -118,14 +119,15 @@ function MangaDetail({ batch }: { batch: MangaPageBatch }) {
             </ErrorBoundary>
           </section>
 
-          <section aria-labelledby="more-like-this" className="rule scroll-mt-36 pt-12">
+          <section aria-labelledby="more-like-this" className="scroll-mt-36 pt-12">
             <SectionHeader
               id="more-like-this"
               title="More like this"
               action={
                 <Link
                   href={recommendationsHref(media.id)}
-                  className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+                  transitionTypes={["nav-forward"]}
+                  className="inline-flex min-h-9 items-center rounded-[2px] font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
                 >
                   All recommendations
                 </Link>
@@ -154,7 +156,8 @@ function MangaDetail({ batch }: { batch: MangaPageBatch }) {
               action={
                 <Link
                   href={mediaFranchiseHref(media)}
-                  className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+                  transitionTypes={["nav-forward"]}
+                  className="inline-flex min-h-9 items-center rounded-[2px] font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
                 >
                   Read order
                 </Link>
@@ -203,8 +206,8 @@ function MangaDetail({ batch }: { batch: MangaPageBatch }) {
 export function MangaDetailSkeleton() {
   return (
     <div className="mx-auto w-full max-w-[1760px] px-4 sm:px-7 lg:px-10">
-      <section className="rule py-10 sm:py-12">
-        <div className="mb-6 border-b border-border-soft pb-4">
+      <section className="py-10 sm:py-12">
+        <div className="mb-6">
           <div className="shimmer h-8 w-24 rounded-[2px]" />
         </div>
         <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_280px]">
@@ -228,21 +231,21 @@ export function MangaDetailSkeleton() {
       <div className="grid grid-cols-1 gap-14 pb-16 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-16">
         <div className="min-w-0 space-y-14">
           <section aria-label="Characters">
-            <div className="mb-6 border-b border-border-soft pb-4">
+            <div className="mb-6">
               <div className="shimmer h-8 w-40 rounded-[2px]" />
             </div>
             <AnimeCharactersSkeleton />
           </section>
 
-          <section aria-label="Reviews" className="rule pt-12">
-            <div className="mb-6 border-b border-border-soft pb-4">
+          <section aria-label="Reviews" className="pt-12">
+            <div className="mb-6">
               <div className="shimmer h-8 w-32 rounded-[2px]" />
             </div>
             <AnimeReviewsSkeleton />
           </section>
 
-          <section aria-label="More like this" className="rule pt-12">
-            <div className="mb-6 border-b border-border-soft pb-4">
+          <section aria-label="More like this" className="pt-12">
+            <div className="mb-6">
               <div className="shimmer h-8 w-48 rounded-[2px]" />
             </div>
             <AnimeRecommendationsSkeleton />
@@ -251,25 +254,25 @@ export function MangaDetailSkeleton() {
 
         <aside className="min-w-0 space-y-12 lg:border-l lg:border-border-soft lg:pl-8">
           <section aria-label="Stats">
-            <div className="mb-5 border-b border-border-soft pb-4">
+            <div className="mb-5">
               <div className="shimmer h-7 w-20 rounded-[2px]" />
             </div>
             <AnimeStatsSkeleton />
           </section>
           <section aria-label="Related manga">
-            <div className="mb-5 border-b border-border-soft pb-4">
+            <div className="mb-5">
               <div className="shimmer h-7 w-24 rounded-[2px]" />
             </div>
             <AnimeRelationsSkeleton />
           </section>
           <section aria-label="Staff">
-            <div className="mb-5 border-b border-border-soft pb-4">
+            <div className="mb-5">
               <div className="shimmer h-7 w-20 rounded-[2px]" />
             </div>
             <AnimeStaffSkeleton />
           </section>
           <section aria-label="Tags">
-            <div className="mb-5 border-b border-border-soft pb-4">
+            <div className="mb-5">
               <div className="shimmer h-7 w-16 rounded-[2px]" />
             </div>
             <AnimeTagsSkeleton />

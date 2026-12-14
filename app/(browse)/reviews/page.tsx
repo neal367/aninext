@@ -1,5 +1,6 @@
-import { Suspense } from "react";
-
+import { PageTransition, RevealSuspense } from "@/components/ui/crossfade";
+import { ErrorBoundary } from "@/components/ui/error-boundary";
+import { CommunityNav } from "@/features/anime/components/community/community-nav";
 import {
   ReviewsIndex,
   ReviewsIndexSkeleton,
@@ -20,21 +21,25 @@ export async function generateMetadata(): Promise<Metadata> {
 export default function ReviewsPage({ searchParams }: PageProps<"/reviews">) {
   return (
     <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
-      <header>
-        <p className="font-mono text-[0.8125rem] uppercase tracking-[0.16em] text-signal">
-          Reviews
-        </p>
-        <h1 className="display mt-2 text-[clamp(2.4rem,6vw,4rem)]">What people are saying</h1>
-        <p className="mt-4 max-w-xl text-[0.95rem] leading-7 text-muted-foreground">
-          Top-rated anime and manga reviews from the AniList community.
-        </p>
-      </header>
+      <PageTransition>
+        <header>
+          <h1 className="display text-[clamp(2.4rem,6vw,4rem)]">Reviews</h1>
+          <p className="mt-3 max-w-xl text-[0.95rem] leading-7 text-muted-foreground">
+            Top-rated anime and manga reviews from the AniList community.
+          </p>
+          <div className="mt-5 sm:mt-6">
+            <CommunityNav active="reviews" />
+          </div>
+        </header>
 
-      <Suspense fallback={<ReviewsIndexSkeleton />}>
-        {searchParams.then((sp) => (
-          <ReviewsIndex page={parsePageParam(sp["page"], 100)} />
-        ))}
-      </Suspense>
+        <ErrorBoundary title="Reviews failed to load">
+          <RevealSuspense fallback={<ReviewsIndexSkeleton />}>
+            {searchParams.then((sp) => (
+              <ReviewsIndex page={parsePageParam(sp["page"], 100)} />
+            ))}
+          </RevealSuspense>
+        </ErrorBoundary>
+      </PageTransition>
     </div>
   );
 }

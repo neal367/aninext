@@ -1,5 +1,4 @@
-import { Suspense } from "react";
-
+import { PageTransition, RevealSuspense } from "@/components/ui/crossfade";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { mediaMetadata } from "@/features/anime/anime-metadata";
 import {
@@ -29,12 +28,14 @@ export default function FranchisePage({
   searchParams,
 }: PageProps<"/anime/[id]/franchise">) {
   return (
-    <ErrorBoundary title="Franchise failed to load">
-      <Suspense fallback={<FranchiseSkeleton />}>
-        {Promise.all([params, searchParams]).then(([{ id }, sp]) => (
-          <FranchiseSection id={parseEntityId(id)} includeAll={sp["all"] === "1"} />
-        ))}
-      </Suspense>
-    </ErrorBoundary>
+    <PageTransition>
+      <ErrorBoundary title="Franchise failed to load">
+        <RevealSuspense fallback={<FranchiseSkeleton />}>
+          {Promise.all([params, searchParams]).then(([{ id }, sp]) => (
+            <FranchiseSection id={parseEntityId(id)} includeAll={sp["all"] === "1"} />
+          ))}
+        </RevealSuspense>
+      </ErrorBoundary>
+    </PageTransition>
   );
 }

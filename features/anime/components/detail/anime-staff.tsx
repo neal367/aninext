@@ -23,9 +23,12 @@ export function AnimeStaff({ edges }: { edges: StaffEdge[] }) {
 
   return (
     <div>
-      <div className="divide-y divide-border-soft border-t border-border-soft">
+      <div className="space-y-0.5">
         {visible.map((edge, index) => (
-          <div key={`${edge.node.id}-${index}`} className="flex items-center gap-3 py-2.5">
+          <div
+            key={`${edge.node.id}-${index}`}
+            className="flex items-center gap-3 rounded-[2px] px-1 py-2.5 transition-colors hover:bg-surface-1/40"
+          >
             <div className="relative size-8 shrink-0 overflow-hidden rounded-full bg-surface-2">
               {edge.node.image.medium ? (
                 <MediaImage

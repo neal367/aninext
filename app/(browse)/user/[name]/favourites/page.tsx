@@ -1,6 +1,4 @@
-import { Suspense } from "react";
-
-import { PageTransition } from "@/components/ui/crossfade";
+import { PageTransition, RevealSuspense } from "@/components/ui/crossfade";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import {
   UserFavouritesSection,
@@ -26,14 +24,14 @@ export default function UserFavouritesPage({
   searchParams,
 }: PageProps<"/user/[name]/favourites">) {
   return (
-    <ErrorBoundary title="Favourites failed to load">
-      <Suspense fallback={<UserFavouritesSkeleton />}>
-        {Promise.all([params, searchParams]).then(([{ name }, sp]) => (
-          <PageTransition>
+    <PageTransition>
+      <ErrorBoundary title="Favourites failed to load">
+        <RevealSuspense fallback={<UserFavouritesSkeleton />}>
+          {Promise.all([params, searchParams]).then(([{ name }, sp]) => (
             <UserFavouritesSection name={name} page={parsePageParam(sp["page"], 500)} />
-          </PageTransition>
-        ))}
-      </Suspense>
-    </ErrorBoundary>
+          ))}
+        </RevealSuspense>
+      </ErrorBoundary>
+    </PageTransition>
   );
 }

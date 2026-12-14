@@ -1,7 +1,8 @@
 "use client";
 
-import { Suspense, use, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { use, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
+import { RevealSuspense } from "@/components/ui/crossfade";
 import {
   renderBrowsePage,
   type BrowsePage,
@@ -51,7 +52,7 @@ export function BrowsePaginator({
   mediaType?: MediaType;
 }) {
   return (
-    <Suspense fallback={skeleton}>
+    <RevealSuspense fallback={skeleton}>
       <BrowsePaginatorContent
         initialPage={initialPage}
         collection={collection}
@@ -60,7 +61,7 @@ export function BrowsePaginator({
         emptyComponent={emptyComponent}
         mediaType={mediaType}
       />
-    </Suspense>
+    </RevealSuspense>
   );
 }
 
@@ -170,17 +171,19 @@ function BrowsePaginatorContent({
   });
 
   const pageSkeleton = <MediaGridSkeletonItems count={pageSize} />;
+  const noun = mediaType === "MANGA" ? "manga" : "anime";
+  const nounTitle = mediaType === "MANGA" ? "Manga" : "Anime";
 
   return (
     <>
-      <ResultsGrid containerRef={gridRef} storageKey={storageKey}>
+      <ResultsGrid containerRef={gridRef} storageKey={storageKey} label={`${nounTitle} results`}>
         {pages.map((page, index) => (
-          <Suspense key={index} fallback={pageSkeleton}>
+          <RevealSuspense key={index} fallback={pageSkeleton}>
             <PageContent page={page} />
-          </Suspense>
+          </RevealSuspense>
         ))}
       </ResultsGrid>
-      <BrowsePageRail pages={pages} hasMore={hasMore} containerRef={gridRef} />
+      <BrowsePageRail pages={pages} containerRef={gridRef} />
       {!hasItems ? (
         emptyComponent
       ) : hasMore ? (
@@ -189,9 +192,10 @@ function BrowsePaginatorContent({
           onRetry={retry}
           isLoading={isPending}
           error={error}
+          noun={noun}
         />
       ) : (
-        <p className="border-t border-border-soft py-8 text-center font-mono text-[0.8125rem] uppercase tracking-[0.14em] text-muted-foreground">
+        <p className="py-8 text-center font-mono text-[0.8125rem] uppercase tracking-[0.14em] text-muted-foreground">
           End of results
         </p>
       )}

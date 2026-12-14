@@ -42,8 +42,16 @@ export const staffRoleEdge = type({
   node: entityMedia,
 });
 
+export const staffVoiceCharacter = type({
+  id: "number.integer",
+  name: type({ full: "string" }),
+  "image?": type({ "medium?": optionalString })
+    .or("null")
+    .pipe((value) => value ?? undefined),
+});
+
 export const staffVoiceEdge = type({
-  characters: entityPerson
+  characters: staffVoiceCharacter
     .array()
     .or("null")
     .pipe((value) => value ?? []),

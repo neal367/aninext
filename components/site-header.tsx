@@ -6,19 +6,22 @@ import { usePathname } from "next/navigation";
 import { Suspense, use } from "react";
 import { browser } from "react-dom";
 
+import { ShortcutKey } from "@/components/ui/shortcut-key";
 import { cn } from "@/lib/utils";
 
 import type { Route } from "next";
 
+/**
+ * Four destinations, matching the mobile bottom bar. Secondary indexes
+ * (rankings, studios, people, top 100, seasonal) live in the footer, the
+ * command palette and the collection tabs — keeping the primary bar scannable
+ * at every width from tablet up.
+ */
 const navItems: Array<{ href: Route; label: string; prefetch?: boolean }> = [
   { href: "/anime/trending", label: "Anime" },
-  { href: "/anime/top100", label: "Top 100" },
   { href: "/manga/trending", label: "Manga" },
-  { href: "/studio/top", label: "Studios" },
-  { href: "/activity", label: "Community" },
-  { href: "/reviews", label: "Reviews" },
-  { href: "/rankings", label: "Rankings" },
   { href: "/airing", label: "Airing", prefetch: false },
+  { href: "/activity", label: "Community" },
 ];
 
 /**
@@ -36,6 +39,34 @@ export function SiteHeader() {
   );
 }
 
+function isNavActive(pathname: string, href: Route): boolean {
+  if (href === "/anime/trending") {
+    return (
+      pathname === "/anime" ||
+      pathname.startsWith("/anime/") ||
+      pathname.startsWith("/genre/") ||
+      pathname.startsWith("/tag/") ||
+      pathname.startsWith("/format/") ||
+      pathname.startsWith("/source/") ||
+      pathname.startsWith("/country/") ||
+      pathname.startsWith("/year/") ||
+      pathname.startsWith("/decade/")
+    );
+  }
+  if (href === "/manga/trending") return pathname === "/manga" || pathname.startsWith("/manga/");
+  if (href === "/airing") return pathname.startsWith("/airing");
+  if (href === "/activity") {
+    return (
+      pathname.startsWith("/activity") ||
+      pathname.startsWith("/threads") ||
+      pathname.startsWith("/thread/") ||
+      pathname.startsWith("/reviews") ||
+      pathname.startsWith("/review/")
+    );
+  }
+  return pathname.startsWith(href);
+}
+
 function SiteHeaderContent() {
   "use memo";
   // Active-link state is browser-only. `browser()` keeps this subtree out of
@@ -44,28 +75,12 @@ function SiteHeaderContent() {
   use(browser("Active navigation depends on the browser's current route."));
   const pathname = usePathname();
 
-  const isActive = (href: Route) => {
-    if (href === "/airing") return pathname.startsWith("/airing");
-    if (href === "/manga/trending") return pathname.startsWith("/manga");
-    if (href === "/studio/top") return pathname.startsWith("/studio/");
-    if (href === "/activity")
-      return (
-        pathname.startsWith("/activity") ||
-        pathname.startsWith("/threads") ||
-        pathname.startsWith("/thread/")
-      );
-    if (href === "/reviews") {
-      return pathname.startsWith("/reviews") || pathname.startsWith("/review/");
-    }
-    return pathname.startsWith(href) || (href === "/anime/trending" && pathname === "/anime");
-  };
-
   return (
     <header
       style={{ viewTransitionName: "site-header" }}
       className="sticky top-0 z-50 border-b border-border-soft bg-background/75 backdrop-blur-2xl"
     >
-      <div className="mx-auto flex h-14 w-full max-w-[1760px] items-center gap-8 px-4 sm:px-7 lg:px-10">
+      <div className="mx-auto flex h-14 w-full max-w-[1760px] items-center gap-4 px-4 sm:px-7 lg:gap-8 lg:px-10">
         <Link
           href="/"
           className="group flex shrink-0 items-baseline gap-1 focus-ring-wide"
@@ -80,29 +95,33 @@ function SiteHeaderContent() {
           />
         </Link>
 
-        <nav className="hidden items-center gap-7 md:flex" aria-label="Primary navigation">
-          {navItems.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              {...(item.prefetch !== undefined ? { prefetch: item.prefetch } : {})}
-              {...(isActive(item.href) ? { "aria-current": "page" as const } : {})}
-              className={cn(
-                "relative py-1 font-mono text-[0.875rem] uppercase tracking-[0.16em] transition-colors before:absolute before:-inset-x-1.5 before:-inset-y-2.5 before:content-['']",
-                isActive(item.href)
-                  ? "text-foreground"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {item.label}
-              {isActive(item.href) && (
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-x-0 -bottom-0.5 h-px bg-signal"
-                />
-              )}
-            </Link>
-          ))}
+        <nav
+          className="hidden items-center gap-4 md:flex lg:gap-6 xl:gap-7"
+          aria-label="Primary navigation"
+        >
+          {navItems.map((item) => {
+            const active = isNavActive(pathname, item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                {...(item.prefetch !== undefined ? { prefetch: item.prefetch } : {})}
+                {...(active ? { "aria-current": "page" as const } : {})}
+                className={cn(
+                  "relative whitespace-nowrap rounded-[2px] py-1 font-mono text-[0.75rem] uppercase tracking-[0.1em] transition-colors before:absolute before:-inset-x-1.5 before:-inset-y-3 before:content-[''] focus-ring lg:text-[0.8125rem] xl:tracking-[0.14em]",
+                  active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {item.label}
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 -bottom-0.5 h-px bg-signal"
+                  />
+                )}
+              </Link>
+            );
+          })}
         </nav>
 
         <div className="ml-auto flex items-center">
@@ -110,20 +129,15 @@ function SiteHeaderContent() {
             type="button"
             onClick={() => document.dispatchEvent(new CustomEvent("open-search"))}
             aria-label="Search anime, manga, people, and studios"
-            aria-keyshortcuts="Control+K Meta+K"
-            className="group flex h-9 items-center gap-2.5 rounded-sm px-2 text-muted-foreground transition-colors hover:text-foreground focus-ring"
+            aria-keyshortcuts="Control+K Meta+K /"
+            className="group flex h-10 items-center gap-2 rounded-[2px] px-1 text-muted-foreground transition-colors hover:text-foreground focus-ring md:px-0"
           >
             <SearchIcon aria-hidden="true" className="size-4 md:hidden" strokeWidth={1.5} />
-            <span className="hidden h-9 w-60 items-center gap-2 rounded-full border border-border-soft bg-surface-1/60 px-3 text-[0.8125rem] text-muted-foreground transition-colors group-hover:border-signal/60 group-hover:text-foreground md:inline-flex lg:w-72">
+            <span className="hidden h-9 items-center gap-2 rounded-full border border-border-soft bg-surface-1/60 px-3 text-[0.8125rem] text-muted-foreground transition-colors group-hover:border-signal/60 group-hover:text-foreground md:inline-flex md:w-44 lg:w-56 xl:w-64">
               <SearchIcon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.5} />
-              <span className="flex-1 text-left">Search anime, people, studios…</span>
-              <kbd className="font-mono text-[0.75rem] tracking-[0.12em] text-muted-foreground transition-colors group-hover:text-muted-foreground">
-                ⌘K
-              </kbd>
+              <span className="flex-1 truncate text-left">Search…</span>
+              <ShortcutKey className="shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
             </span>
-            <kbd className="hidden font-mono text-[0.8125rem] tracking-[0.12em] text-muted-foreground transition-colors group-hover:text-muted-foreground sm:inline md:hidden">
-              ⌘K
-            </kbd>
           </button>
         </div>
       </div>
@@ -131,14 +145,58 @@ function SiteHeaderContent() {
   );
 }
 
+/**
+ * Static header for the prerender and the first hydration pass. It intentionally
+ * has no active state: showing the four links and the search affordance beats a
+ * blank 56px bar while the pathname read resolves.
+ */
 export function SiteHeaderFallback() {
   return (
     <header
       style={{ viewTransitionName: "site-header" }}
       className="sticky top-0 z-50 border-b border-border-soft bg-background/75 backdrop-blur-2xl"
-      aria-hidden
     >
-      <div className="mx-auto h-14 w-full max-w-[1760px] px-4 sm:px-7 lg:px-10" />
+      <div className="mx-auto flex h-14 w-full max-w-[1760px] items-center gap-4 px-4 sm:px-7 lg:gap-8 lg:px-10">
+        <Link
+          href="/"
+          className="flex shrink-0 items-baseline gap-1 rounded-[2px] focus-ring-wide"
+          aria-label="AniNext home"
+        >
+          <span className="font-serif text-[1.35rem] leading-none tracking-[-0.03em] text-foreground">
+            AniNext
+          </span>
+          <span aria-hidden="true" className="size-1 rounded-full bg-signal" />
+        </Link>
+
+        <nav
+          className="hidden items-center gap-4 md:flex lg:gap-6 xl:gap-7"
+          aria-label="Primary navigation"
+        >
+          {navItems.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="rounded-[2px] py-1 font-mono text-[0.75rem] uppercase tracking-[0.1em] text-muted-foreground transition-colors hover:text-foreground focus-ring lg:text-[0.8125rem] xl:tracking-[0.14em]"
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+
+        <div className="ml-auto flex items-center">
+          <Link
+            href="/search"
+            aria-label="Search anime, manga, people, and studios"
+            className="flex h-10 items-center gap-2 rounded-[2px] px-1 text-muted-foreground transition-colors hover:text-foreground focus-ring md:px-0"
+          >
+            <SearchIcon aria-hidden="true" className="size-4 md:hidden" strokeWidth={1.5} />
+            <span className="hidden h-9 items-center gap-2 rounded-full border border-border-soft bg-surface-1/60 px-3 text-[0.8125rem] text-muted-foreground md:inline-flex md:w-44 lg:w-56 xl:w-64">
+              <SearchIcon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.5} />
+              <span className="flex-1 truncate text-left">Search…</span>
+            </span>
+          </Link>
+        </div>
+      </div>
     </header>
   );
 }

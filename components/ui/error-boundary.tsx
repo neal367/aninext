@@ -59,24 +59,50 @@ function ErrorFallback(props: { title: string }, { error, retry }: ErrorInfo) {
   const isRateLimited = anilistErr ? isRetryingKind(anilistErr.kind) : false;
 
   return (
-    <ErrorPanel
-      className="border border-border-soft p-6"
-      title={copy?.title ?? props.title}
-      message={body}
-      digest={err.digest}
-      action={
-        isRateLimited ? (
-          <RateLimitCountdown
-            seconds={Math.min(anilistErr?.retryAfterSeconds ?? 30, 60)}
-            onTick={() => retry()}
-          />
-        ) : (
-          <RetryButton onRetry={() => retry()} />
-        )
-      }
-    />
+    <div className="mx-auto flex w-full max-w-2xl items-center justify-center px-1 py-10">
+      <ErrorPanel
+        title={copy?.title ?? props.title}
+        message={body}
+        action={
+          isRateLimited ? (
+            <RateLimitCountdown
+              seconds={Math.min(anilistErr?.retryAfterSeconds ?? 30, 60)}
+              onTick={() => retry()}
+            />
+          ) : (
+            <RetryButton onRetry={() => retry()} />
+          )
+        }
+      />
+    </div>
+  );
+}
+
+/**
+ * Toolbar-sized boundary for a non-critical async chrome leaf (filters,
+ * optional rails). Falling back to a one-line retry keeps the surrounding
+ * toolbar and results usable when AniList cannot answer an optional read.
+ */
+function InlineErrorFallback(props: { title: string }, { retry }: ErrorInfo) {
+  return (
+    <div
+      role="alert"
+      className="flex min-h-11 items-center gap-3 rounded-[2px] bg-surface-1/60 px-3 font-mono text-[0.75rem] uppercase tracking-[0.1em] text-muted-foreground"
+    >
+      <span className="min-w-0 truncate">{props.title}</span>
+      <button
+        type="button"
+        onClick={() => retry()}
+        className="ml-auto inline-flex min-h-9 shrink-0 items-center rounded-[2px] px-1 text-signal transition-colors hover:text-foreground focus-ring"
+      >
+        Retry
+      </button>
+    </div>
   );
 }
 
 /** Boundary for anything that can still *throw*: a retryable panel with a digest. */
 export const ErrorBoundary = catchError(ErrorFallback);
+
+/** Compact boundary for optional toolbar/section chrome. */
+export const InlineErrorBoundary = catchError(InlineErrorFallback);

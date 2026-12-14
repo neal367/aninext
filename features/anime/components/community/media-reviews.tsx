@@ -2,6 +2,7 @@ import { MessageSquareIcon } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { Crossfade } from "@/components/ui/crossfade";
 import { MediaImage } from "@/components/ui/media-image";
 import { SourceErrorPanel } from "@/components/ui/source-error";
 import {
@@ -103,52 +104,54 @@ export async function MediaReviewsSection({
         ))}
       </nav>
 
-      {items.length === 0 ? (
-        <div className="mt-8">
-          <EmptyState
-            icon={MessageSquareIcon}
-            title="No reviews yet"
-            description="No community reviews for this title."
-          />
-        </div>
-      ) : (
-        <div className="mt-8 divide-y divide-border-soft border-t border-border-soft">
-          {items.map((review) => (
-            <ReviewCard key={review.id} review={review} />
-          ))}
-        </div>
-      )}
+      <Crossfade key={`${sort}-${page}`} name="media-reviews">
+        {items.length === 0 ? (
+          <div className="mt-8">
+            <EmptyState
+              icon={MessageSquareIcon}
+              title="No reviews yet"
+              description="No community reviews for this title."
+            />
+          </div>
+        ) : (
+          <div className="mt-6 space-y-1">
+            {items.map((review) => (
+              <ReviewCard key={review.id} review={review} />
+            ))}
+          </div>
+        )}
 
-      <nav
-        aria-label="Review pages"
-        className="mt-8 flex items-center justify-between border-t border-border-soft pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
-      >
-        {page > 1 ? (
-          <Link
-            href={mediaReviewsHref(media, { page: page - 1, sort })}
-            transitionTypes={["nav-forward"]}
-            className={linkClass}
-          >
-            Previous
-          </Link>
-        ) : (
-          <span />
-        )}
-        <span>
-          Page {page} of {totalPages}
-        </span>
-        {pageInfo.hasNextPage ? (
-          <Link
-            href={mediaReviewsHref(media, { page: page + 1, sort })}
-            transitionTypes={["nav-forward"]}
-            className={linkClass}
-          >
-            Next
-          </Link>
-        ) : (
-          <span />
-        )}
-      </nav>
+        <nav
+          aria-label="Review pages"
+          className="mt-8 flex items-center justify-between border-t border-border-soft pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
+        >
+          {page > 1 ? (
+            <Link
+              href={mediaReviewsHref(media, { page: page - 1, sort })}
+              transitionTypes={["nav-back"]}
+              className={linkClass}
+            >
+              Previous
+            </Link>
+          ) : (
+            <span />
+          )}
+          <span>
+            Page {page} of {totalPages}
+          </span>
+          {pageInfo.hasNextPage ? (
+            <Link
+              href={mediaReviewsHref(media, { page: page + 1, sort })}
+              transitionTypes={["nav-forward"]}
+              className={linkClass}
+            >
+              Next
+            </Link>
+          ) : (
+            <span />
+          )}
+        </nav>
+      </Crossfade>
     </div>
   );
 }

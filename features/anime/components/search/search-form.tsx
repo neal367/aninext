@@ -1,9 +1,10 @@
 "use client";
 
-import { SearchIcon } from "lucide-react";
+import { SearchIcon, XIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 
+import { Spinner } from "@/components/ui/spinner";
 import { useDebouncedCallback } from "@/features/anime/hooks/use-debounced-callback";
 import { searchHref, type SearchParamsState } from "@/features/anime/lib/advanced-search";
 import { MAX_SEARCH_CHARS } from "@/features/anime/lib/filter-limits";
@@ -16,7 +17,7 @@ import { MAX_SEARCH_CHARS } from "@/features/anime/lib/filter-limits";
  */
 export function SearchForm({ params }: { params: SearchParamsState }) {
   const router = useRouter();
-  const [, startTransition] = useTransition();
+  const [isPending, startTransition] = useTransition();
   const [value, setValue] = useState(params.query);
   const focusedRef = useRef(false);
   const pendingRef = useRef(false);
@@ -26,11 +27,13 @@ export function SearchForm({ params }: { params: SearchParamsState }) {
   const commit = (next: string) => {
     pendingRef.current = false;
     const base = paramsRef.current;
+    const query = next.trim();
+    if (query === base.query) return;
     startTransition(() => {
-      router.replace(searchHref({ ...base, query: next.trim(), page: 1 }), { scroll: false });
+      router.replace(searchHref({ ...base, query, page: 1 }), { scroll: false });
     });
   };
-  const debounced = useDebouncedCallback(commit, 400);
+  const debounced = useDebouncedCallback(commit, 350);
 
   useEffect(() => {
     if (!focusedRef.current && !pendingRef.current) setValue(params.query);
@@ -43,14 +46,23 @@ export function SearchForm({ params }: { params: SearchParamsState }) {
     [debounced],
   );
 
+  function handleClear() {
+    setValue("");
+    debounced.cancel();
+    pendingRef.current = false;
+    commit("");
+  }
+
   return (
     <form
       role="search"
       aria-label="Search AniList"
-      className="flex w-full items-center gap-3"
+      className="flex w-full items-center gap-2 sm:gap-3"
       onSubmit={(event) => {
         event.preventDefault();
-        debounced.flush();
+        debounced.cancel();
+        pendingRef.current = false;
+        commit(value);
       }}
     >
       <label className="relative min-w-0 flex-1">
@@ -63,10 +75,10 @@ export function SearchForm({ params }: { params: SearchParamsState }) {
           name="q"
           value={value}
           maxLength={MAX_SEARCH_CHARS}
-          placeholder="Search anime, manga, characters, staff, studios, users"
+          placeholder="Search anime, manga, people…"
           aria-label="Search anime, manga, characters, staff, studios, and users"
           autoComplete="off"
-          className="h-11 w-full rounded-[2px] border border-border-soft bg-surface-1 pl-10 pr-3 font-mono text-[0.875rem] text-foreground placeholder:text-muted-foreground focus-ring [&::-webkit-search-cancel-button]:hidden"
+          className="h-11 w-full rounded-[2px] border border-border-soft bg-surface-1 pl-10 pr-10 font-mono text-[0.875rem] text-foreground placeholder:text-muted-foreground focus-ring [&::-webkit-search-cancel-button]:hidden"
           onFocus={() => {
             focusedRef.current = true;
           }}
@@ -80,12 +92,26 @@ export function SearchForm({ params }: { params: SearchParamsState }) {
             debounced(event.target.value);
           }}
         />
+        {value && (
+          <button
+            type="button"
+            onClick={handleClear}
+            onMouseDown={(event) => event.preventDefault()}
+            aria-label="Clear search"
+            title="Clear search"
+            className="absolute right-0.5 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-[2px] text-muted-foreground transition-colors hover:text-foreground focus-ring"
+          >
+            <XIcon className="size-4" />
+          </button>
+        )}
       </label>
       <button
         type="submit"
-        className="inline-flex h-11 shrink-0 items-center justify-center rounded-[2px] bg-signal px-5 font-mono text-[0.8125rem] uppercase tracking-[0.14em] text-white transition-colors hover:bg-signal/90 focus-ring"
+        className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-[2px] bg-signal px-4 font-mono text-[0.8125rem] uppercase tracking-[0.14em] text-white transition-colors hover:bg-signal/90 focus-ring disabled:opacity-70 sm:px-5"
+        disabled={isPending}
       >
-        Search
+        {isPending ? <Spinner className="size-4" /> : null}
+        <span>{isPending ? "Searching" : "Search"}</span>
       </button>
     </form>
   );

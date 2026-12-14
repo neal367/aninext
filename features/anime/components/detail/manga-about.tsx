@@ -70,7 +70,7 @@ export function MangaAbout({ media, authors }: { media: Media; authors: StaffEdg
       </div>
 
       {details.length > 0 && (
-        <dl className="grid h-fit grid-cols-2 gap-x-6 gap-y-4 border-t border-border-soft pt-5 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+        <dl className="grid h-fit grid-cols-2 gap-x-6 gap-y-4 lg:pl-8">
           {details.map((detail) => (
             <div key={detail.label}>
               <dt className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-muted-foreground">

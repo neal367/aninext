@@ -13,7 +13,8 @@ const SHOW_AFTER_PX = 600;
 
 // Browse collections have their own page-rail navigation — the floating
 // button stays out of the way there and shows everywhere else.
-const BROWSE_RE = /^\/anime\/(trending|popular|top100|upcoming|alltimepopular|seasonal)(\/|$)/;
+const BROWSE_RE =
+  /^\/(?:anime\/(trending|popular|top100|upcoming|alltimepopular|seasonal)|manga\/(trending|popular|top100|upcoming|newest))(\/|$)/;
 
 /** Floating button that appears after scrolling down, jumping back to top. */
 export function ScrollToTopButton() {
