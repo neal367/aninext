@@ -59,6 +59,14 @@ export const ANIME_CACHE = {
   /** One page of a user's public list for a type + status. */
   userList: (name: string, type: MediaType, status: MediaListStatus, page: number) =>
     `anime:user:${name.toLowerCase()}:list:${type}:${status}:${page}` as const,
+  /** `User.stats` favoured aggregates and activity history for one profile. */
+  userStats: (name: string) => `anime:user:${name.toLowerCase()}:stats` as const,
+  /** Custom (non-status) public lists for one type. */
+  userCustomLists: (name: string, type: MediaType) =>
+    `anime:user:${name.toLowerCase()}:custom:${type}` as const,
+  /** One page of a user's favourites across all five groups. */
+  userFavouritesPage: (name: string, page: number) =>
+    `anime:user:${name.toLowerCase()}:favourites:${page}` as const,
   detail: (id: number) => `anime:detail:${id}` as const,
   characters: (id: number) => `anime:characters:${id}` as const,
   staff: (id: number) => `anime:staff:${id}` as const,

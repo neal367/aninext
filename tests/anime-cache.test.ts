@@ -78,6 +78,13 @@ describe("ANIME_CACHE", () => {
     expect(ANIME_CACHE.userList("KaizokuOtaku", "ANIME", "CURRENT", 2)).toBe(
       "anime:user:kaizokuotaku:list:ANIME:CURRENT:2",
     );
+    expect(ANIME_CACHE.userStats("KaizokuOtaku")).toBe("anime:user:kaizokuotaku:stats");
+    expect(ANIME_CACHE.userCustomLists("KaizokuOtaku", "MANGA")).toBe(
+      "anime:user:kaizokuotaku:custom:MANGA",
+    );
+    expect(ANIME_CACHE.userFavouritesPage("KaizokuOtaku", 3)).toBe(
+      "anime:user:kaizokuotaku:favourites:3",
+    );
   });
 
   test("airing tags preserve the week contract", () => {

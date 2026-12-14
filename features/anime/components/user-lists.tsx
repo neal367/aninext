@@ -5,12 +5,15 @@ import { MediaImage } from "@/components/ui/media-image";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SourceErrorPanel } from "@/components/ui/source-error";
 import { getUserList } from "@/features/anime/anime-queries";
+import { formatFuzzyDate } from "@/features/anime/lib/entity-format";
 import { formatFormat } from "@/features/anime/lib/labels";
 import { getCover, getTitle } from "@/features/anime/lib/media-helpers";
 import { safeRead } from "@/features/anime/lib/safe-read";
 import {
+  USER_LIST_SORT_TABS,
   USER_LIST_STATUS_TABS,
   userListHref,
+  userListSortToApi,
   userListStatusToApi,
   userListTypeToApi,
   type UserListParams,
@@ -33,6 +36,8 @@ export async function UserListsSection({ name, params }: { name: string; params:
       userListTypeToApi(params.type),
       userListStatusToApi(params.status),
       params.page,
+      25,
+      userListSortToApi(params.sort),
     ),
   );
   if ("error" in result) return <SourceErrorPanel info={result.error} />;
@@ -70,7 +75,7 @@ function UserLists({
           {(["anime", "manga"] as const).map((type) => (
             <Link
               key={type}
-              href={userListHref(name, { type, status: "current", page: 1 })}
+              href={userListHref(name, { type, status: "current", page: 1, sort: params.sort })}
               {...(params.type === type ? { "aria-current": "page" as const } : {})}
               className={cn(
                 "inline-flex min-h-8 items-center rounded-[2px] px-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors focus-ring",
@@ -95,10 +100,34 @@ function UserLists({
             key={value}
             name={name}
             type={params.type}
+            sort={params.sort}
             value={value}
             label={label[params.type]}
             active={params.status === value}
           />
+        ))}
+      </div>
+
+      <div
+        role="group"
+        aria-label="List sort"
+        className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1"
+      >
+        <span className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-muted-foreground">
+          Sort
+        </span>
+        {USER_LIST_SORT_TABS.map((tab) => (
+          <Link
+            key={tab.value}
+            href={userListHref(name, { ...params, sort: tab.value, page: 1 })}
+            {...(params.sort === tab.value ? { "aria-current": "page" as const } : {})}
+            className={cn(
+              "font-mono text-[0.6875rem] uppercase tracking-[0.1em] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring",
+              params.sort === tab.value ? "text-signal" : "text-muted-foreground",
+            )}
+          >
+            {tab.label}
+          </Link>
         ))}
       </div>
 
@@ -151,19 +180,21 @@ function UserLists({
 function StatusTab({
   name,
   type,
+  sort,
   value,
   label,
   active,
 }: {
   name: string;
   type: UserListType;
+  sort: UserListParams["sort"];
   value: UserListStatusParam;
   label: string;
   active: boolean;
 }) {
   return (
     <Link
-      href={userListHref(name, { type, status: value, page: 1 })}
+      href={userListHref(name, { type, sort, status: value, page: 1 })}
       {...(active ? { "aria-current": "page" as const } : {})}
       className={cn(
         "relative shrink-0 border-b px-0.5 pb-2 font-mono text-[0.75rem] uppercase tracking-[0.12em] transition-colors",
@@ -192,7 +223,20 @@ function UserListRow({ entry, type }: { entry: UserListEntry; type: UserListType
         ? `${entry.progressVolumes} / ${media.volumes} volumes`
         : `${entry.progressVolumes} volumes`
       : undefined;
-  const meta = [media.format ? formatFormat(media.format) : undefined, progress, volumes]
+  const started = formatFuzzyDate(entry.startedAt);
+  const completed = formatFuzzyDate(entry.completedAt);
+  const dateRange = started && completed ? `${started} – ${completed}` : (completed ?? started);
+  const repeat =
+    entry.repeat !== undefined && entry.repeat > 0
+      ? `${type === "anime" ? "Rewatched" : "Reread"} ×${entry.repeat}`
+      : undefined;
+  const meta = [
+    media.format ? formatFormat(media.format) : undefined,
+    progress,
+    volumes,
+    repeat,
+    dateRange,
+  ]
     .filter(Boolean)
     .join(" · ");
   const score = entry.score !== undefined && entry.score > 0 ? entry.score : undefined;
@@ -217,6 +261,7 @@ function UserListRow({ entry, type }: { entry: UserListEntry; type: UserListType
       <div className="min-w-0 flex-1">
         <p className="row-title">{title}</p>
         <p className="row-sub">{meta}</p>
+        {entry.notes && <p className="row-sub mt-0.5 line-clamp-1 italic">{entry.notes}</p>}
       </div>
       {score !== undefined && (
         <span className="flex shrink-0 items-baseline gap-1 font-mono text-[0.6875rem] text-muted-foreground">

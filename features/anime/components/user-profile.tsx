@@ -14,10 +14,11 @@ import { isSafeExternalUrl, stripHtml } from "@/features/anime/lib/media-helpers
 import { formatReviewDate } from "@/features/anime/lib/review-format";
 import { safeRead } from "@/features/anime/lib/safe-read";
 import { type UserListParams } from "@/features/anime/lib/user-profile";
-import { characterHref, staffHref, studioHref } from "@/lib/routes";
+import { characterHref, staffHref, studioHref, userFavouritesHref } from "@/lib/routes";
 
 import { MediaCard } from "./media-card";
 import { SectionHeader } from "./section-header";
+import { UserCustomListsSection, UserCustomListsSkeleton } from "./user-custom-lists";
 import { UserInsightsSection, UserInsightsSkeleton } from "./user-insights";
 import { UserListsSection, UserListsSkeleton } from "./user-lists";
 
@@ -147,7 +148,11 @@ export function UserProfile({
         <UserListsSection name={user.name} params={listParams} />
       </Suspense>
 
-      <Favourites favourites={user.favourites} />
+      <Suspense fallback={<UserCustomListsSkeleton />}>
+        <UserCustomListsSection name={user.name} />
+      </Suspense>
+
+      <Favourites name={user.name} favourites={user.favourites} />
     </div>
   );
 }
@@ -195,7 +200,7 @@ function StatCard({
   );
 }
 
-function Favourites({ favourites }: { favourites: UserFavourites }) {
+function Favourites({ name, favourites }: { name: string; favourites: UserFavourites }) {
   const hasPeople =
     favourites.characters.length > 0 ||
     favourites.staff.length > 0 ||
@@ -207,7 +212,17 @@ function Favourites({ favourites }: { favourites: UserFavourites }) {
 
   return (
     <section aria-label="Favourites" className="rule pt-12">
-      <SectionHeader title="Favourites" />
+      <SectionHeader
+        title="Favourites"
+        action={
+          <Link
+            href={userFavouritesHref(name)}
+            className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+          >
+            View all
+          </Link>
+        }
+      />
 
       {favourites.anime.length > 0 && <FavouriteMedia title="Anime" items={favourites.anime} />}
       {favourites.manga.length > 0 && <FavouriteMedia title="Manga" items={favourites.manga} />}

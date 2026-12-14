@@ -327,6 +327,14 @@ export type MediaListStatus =
   | "PAUSED"
   | "REPEATING";
 
+/** `MediaListSort` values offered on public profile lists. */
+export type MediaListSort =
+  | "UPDATED_TIME_DESC"
+  | "SCORE_DESC"
+  | "PROGRESS_DESC"
+  | "MEDIA_TITLE_ROMAJI"
+  | "MEDIA_POPULARITY_DESC";
+
 export interface UserStats {
   count: number;
   meanScore: number;
@@ -380,7 +388,42 @@ export interface UserListEntry {
   progressVolumes?: number | undefined;
   score?: number | undefined;
   updatedAt?: number | undefined;
+  notes?: string | undefined;
+  repeat?: number | undefined;
+  priority?: number | undefined;
+  startedAt?: FuzzyDate | undefined;
+  completedAt?: FuzzyDate | undefined;
   media?: UserListMedia | undefined;
+}
+
+/** One named list from a user's public `MediaListCollection`. */
+export interface UserListGroup {
+  name: string;
+  isCustomList: boolean;
+  status?: string | undefined;
+  entries: UserListEntry[];
+}
+
+export interface UserActivityPoint {
+  /** Epoch seconds (UTC midnight of the activity day). */
+  date: number;
+  amount: number;
+  level: number;
+}
+
+export interface UserFavouredAmount<T> {
+  value: T;
+  amount: number;
+}
+
+/** `User.stats` favoured-* aggregates + activity history for one profile. */
+export interface UserStatsInsights {
+  activityHistory: UserActivityPoint[];
+  favouredGenres: UserFavouredAmount<string>[];
+  favouredTags: UserFavouredAmount<{ id: number; name: string }>[];
+  favouredActors: UserFavouredAmount<SearchPerson>[];
+  favouredStaff: UserFavouredAmount<SearchPerson>[];
+  favouredStudios: UserFavouredAmount<SearchStudio>[];
 }
 
 export interface UserListPage {

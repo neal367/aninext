@@ -15,6 +15,7 @@ import {
   genreLandingResponseSchema,
   globalSearchResponseSchema,
   mangaPageBatchResponseSchema,
+  mediaListCollectionResponseSchema,
   mediaSchema,
   parseAniList,
   popularCharactersResponseSchema,
@@ -27,9 +28,11 @@ import {
   staffProfileResponseSchema,
   studioProfileResponseSchema,
   tagCollectionResponseSchema,
+  userFavouritesPageResponseSchema,
   userInsightsResponseSchema,
   userListResponseSchema,
   userProfileResponseSchema,
+  userStatsInsightsResponseSchema,
 } from "@/features/anime/lib/anime-schemas";
 import { AniListError } from "@/lib/anilist-errors";
 
@@ -437,6 +440,81 @@ describe("AniList schemas", () => {
       parsed.Media?.characters.edges?.[0]?.voiceActorsByLanguage["JAPANESE"]?.[0]?.name.full,
     ).toBe("VA");
     expect(parsed.Media?.reviews.nodes[0]?.media?.type).toBe("MANGA");
+  });
+
+  test("parses user stats insights, custom list collections, and favourites pages", () => {
+    const stats = parseAniList(userStatsInsightsResponseSchema, {
+      User: {
+        stats: {
+          activityHistory: [{ date: 1_700_000_000, amount: 4, level: 3 }, null],
+          favouredGenres: [{ genre: "Action", amount: 12 }],
+          favouredTags: [{ tag: { id: 1, name: "Isekai" }, amount: 9 }],
+          favouredActors: [
+            {
+              staff: { id: 95011, name: { full: "Kouichi Yamadera" }, image: { medium: "a.jpg" } },
+              amount: 23,
+            },
+          ],
+          favouredStaff: [],
+          favouredStudios: [
+            { studio: { id: 858, name: "WIT STUDIO", isAnimationStudio: true }, amount: 7 },
+          ],
+        },
+      },
+    });
+    expect(stats.User?.stats?.activityHistory).toHaveLength(1);
+    expect(stats.User?.stats?.favouredGenres[0]?.value).toBe("Action");
+    expect(stats.User?.stats?.favouredTags[0]?.value.name).toBe("Isekai");
+    expect(stats.User?.stats?.favouredActors[0]?.value.name.full).toBe("Kouichi Yamadera");
+    expect(stats.User?.stats?.favouredStudios[0]?.value.name).toBe("WIT STUDIO");
+
+    const entry = {
+      id: 1,
+      status: "CURRENT",
+      progress: 3,
+      score: 8.5,
+      notes: "peak",
+      repeat: 1,
+      startedAt: { year: 2024, month: 1, day: 2 },
+      completedAt: null,
+      media: {
+        id: 21,
+        type: "ANIME",
+        title: { romaji: "ONE PIECE" },
+        coverImage: {},
+        averageScore: 88,
+      },
+    };
+    const collection = parseAniList(mediaListCollectionResponseSchema, {
+      MediaListCollection: {
+        hasNextChunk: true,
+        lists: [
+          { name: "All-time", isCustomList: true, status: "CURRENT", entries: [entry, null] },
+          { name: "Watching", isCustomList: false, status: "CURRENT", entries: [] },
+        ],
+      },
+    });
+    expect(collection.MediaListCollection?.lists).toHaveLength(2);
+    expect(collection.MediaListCollection?.lists[0]?.entries[0]?.notes).toBe("peak");
+    expect(collection.MediaListCollection?.lists[0]?.entries[0]?.startedAt?.year).toBe(2024);
+
+    const favourites = parseAniList(userFavouritesPageResponseSchema, {
+      User: {
+        favourites: {
+          anime: { pageInfo: { total: 30, hasNextPage: true }, nodes: [media, null] },
+          manga: { pageInfo: { total: 0, hasNextPage: false }, nodes: [] },
+          characters: {
+            pageInfo: { total: 1, hasNextPage: false },
+            nodes: [{ id: 1, name: { full: "Luffy" }, image: { medium: "x.jpg" } }],
+          },
+          staff: { pageInfo: { total: 0, hasNextPage: false }, nodes: [] },
+          studios: { pageInfo: { total: 0, hasNextPage: false }, nodes: [] },
+        },
+      },
+    });
+    expect(favourites.User?.favourites.anime.nodes).toHaveLength(1);
+    expect(favourites.User?.favourites.anime.pageInfo.hasNextPage).toBe(true);
+    expect(favourites.User?.favourites.characters.nodes[0]?.name.full).toBe("Luffy");
   });
 
   test("parses public user profiles and list pages", () => {

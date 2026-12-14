@@ -63,6 +63,12 @@ export function userHref(name: string): Route<string> {
   return `/user/${encodeURIComponent(name)}` as Route<string>;
 }
 
+/** One page of a user's favourites; page one keeps the clean URL. */
+export function userFavouritesHref(name: string, page = 1): Route<string> {
+  const base = `/user/${encodeURIComponent(name)}/favourites`;
+  return page > 1 ? (`${base}?page=${page}` as Route<string>) : (base as Route<string>);
+}
+
 /** Paginated review index; page one keeps the clean URL. */
 export function reviewsHref(page: number): Route<string> {
   return page <= 1 ? "/reviews" : (`/reviews?page=${page}` as Route<string>);

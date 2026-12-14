@@ -1,4 +1,4 @@
-import type { MediaListStatus, MediaType } from "../types/anime";
+import type { MediaListSort, MediaListStatus, MediaType } from "../types/anime";
 import type { Route } from "next";
 
 export type UserListType = "anime" | "manga";
@@ -11,11 +11,30 @@ export type UserListStatusParam =
   | "dropped"
   | "repeating";
 
+export type UserListSortParam = "updated" | "score" | "progress" | "title" | "popularity";
+
 export interface UserListParams {
   type: UserListType;
   status: UserListStatusParam;
   page: number;
+  sort: UserListSortParam;
 }
+
+export const USER_LIST_SORT_TABS: readonly {
+  value: UserListSortParam;
+  label: string;
+  api: MediaListSort;
+}[] = [
+  { value: "updated", label: "Recently updated", api: "UPDATED_TIME_DESC" },
+  { value: "score", label: "Your score", api: "SCORE_DESC" },
+  { value: "progress", label: "Progress", api: "PROGRESS_DESC" },
+  { value: "title", label: "Title A–Z", api: "MEDIA_TITLE_ROMAJI" },
+  { value: "popularity", label: "Most popular", api: "MEDIA_POPULARITY_DESC" },
+] as const;
+
+const SORT_BY_PARAM = new Map<string, UserListSortParam>(
+  USER_LIST_SORT_TABS.map(({ value }) => [value, value] as const),
+);
 
 export const USER_LIST_STATUS_TABS = [
   { value: "current", label: { anime: "Watching", manga: "Reading" } },
@@ -49,7 +68,14 @@ export function parseUserListParams(
   const pageValue = firstString(searchParams["page"]) ?? "";
   const page = /^\d+$/.test(pageValue) ? Math.min(500, Math.max(1, Number(pageValue))) : 1;
 
-  return { type, status, page };
+  const sortValue = firstString(searchParams["sort"])?.trim().toLowerCase();
+  const sort = SORT_BY_PARAM.get(sortValue ?? "") ?? "updated";
+
+  return { type, status, page, sort };
+}
+
+export function userListSortToApi(sort: UserListSortParam): MediaListSort {
+  return USER_LIST_SORT_TABS.find((tab) => tab.value === sort)?.api ?? "UPDATED_TIME_DESC";
 }
 
 /** Defaults stay out of the URL: `/user/name`, `?type=manga`, `?status=completed`. */
@@ -57,6 +83,7 @@ export function userListHref(name: string, params: UserListParams): Route<string
   const search = new URLSearchParams();
   if (params.type !== "anime") search.set("type", params.type);
   if (params.status !== "current") search.set("status", params.status);
+  if (params.sort !== "updated") search.set("sort", params.sort);
   if (params.page > 1) search.set("page", String(params.page));
   const query = search.toString();
   return `/user/${encodeURIComponent(name)}${query ? `?${query}` : ""}` as Route<string>;
