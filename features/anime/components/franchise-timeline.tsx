@@ -3,9 +3,8 @@ import { notFound } from "next/navigation";
 
 import { MediaImage } from "@/components/ui/media-image";
 import { SourceErrorPanel } from "@/components/ui/source-error";
-import { getFranchise } from "@/features/anime/anime-queries";
+import { getFranchiseGraph } from "@/features/anime/anime-queries";
 import { formatFuzzyDate } from "@/features/anime/lib/entity-format";
-import { buildFranchiseEntries } from "@/features/anime/lib/franchise";
 import { formatFormat } from "@/features/anime/lib/labels";
 import { getCover, getMediaTitle, getTitle } from "@/features/anime/lib/media-helpers";
 import { safeRead } from "@/features/anime/lib/safe-read";
@@ -13,7 +12,8 @@ import { franchiseHref, mediaHref } from "@/lib/routes";
 
 import { MediaScore } from "./media-score";
 
-import type { Media, MediaType, RelationEdge } from "@/features/anime/types/anime";
+import type { FranchiseEntry } from "@/features/anime/lib/franchise";
+import type { Media, MediaType } from "@/features/anime/types/anime";
 
 export async function FranchiseSection({
   id,
@@ -26,14 +26,15 @@ export async function FranchiseSection({
 }) {
   if (id === null) notFound();
 
-  const result = await safeRead(() => getFranchise(id, mediaType));
+  const result = await safeRead(() => getFranchiseGraph(id, mediaType, includeAll));
   if ("error" in result) return <SourceErrorPanel info={result.error} />;
   if (!result.data.media) notFound();
 
   return (
     <FranchisePage
       media={result.data.media}
-      relations={result.data.relations}
+      entries={result.data.entries}
+      truncated={result.data.truncated}
       mediaType={mediaType}
       includeAll={includeAll}
     />
@@ -42,12 +43,14 @@ export async function FranchiseSection({
 
 export function FranchisePage({
   media,
-  relations,
+  entries,
+  truncated,
   mediaType = "ANIME",
   includeAll = false,
 }: {
   media: Media;
-  relations: RelationEdge[];
+  entries: FranchiseEntry[];
+  truncated: boolean;
   mediaType?: MediaType;
   includeAll?: boolean;
 }) {
@@ -69,8 +72,8 @@ export function FranchisePage({
         </p>
         <h1 className="display mt-2 text-[clamp(2.4rem,6vw,4.6rem)]">{title}</h1>
         <p className="mt-4 max-w-xl text-[0.95rem] leading-7 text-muted-foreground">
-          Chronological release order across related {includeAll ? "anime and manga" : kind}.
-          Relation labels are relative to {title}.
+          Chronological release order across the whole {includeAll ? "anime and manga" : kind}{" "}
+          franchise graph. Each label shows how a title connects to its neighbour in the chain.
         </p>
         <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 font-mono text-[0.75rem] uppercase tracking-[0.12em]">
           <FranchiseModeLink href={franchiseHref(media.id, mediaType, false)} active={!includeAll}>
@@ -83,12 +86,7 @@ export function FranchisePage({
       </header>
 
       <div className="mt-10">
-        <FranchiseTimeline
-          media={media}
-          relations={relations}
-          mediaType={mediaType}
-          includeAll={includeAll}
-        />
+        <FranchiseTimeline entries={entries} truncated={truncated} mediaType={mediaType} />
       </div>
     </div>
   );
@@ -119,81 +117,84 @@ function FranchiseModeLink({
 }
 
 function FranchiseTimeline({
-  media,
-  relations,
+  entries,
+  truncated,
   mediaType,
-  includeAll,
 }: {
-  media: Media;
-  relations: RelationEdge[];
+  entries: FranchiseEntry[];
+  truncated: boolean;
   mediaType: MediaType;
-  includeAll: boolean;
 }) {
-  const entries = buildFranchiseEntries(media, relations, mediaType, includeAll);
-
   return (
-    <ol className="relative border-l border-border-soft">
-      {entries.map((entry) => {
-        const node = entry.node;
-        const title = getTitle(node.title);
-        const cover = getCover(node.coverImage, "medium");
-        const date =
-          formatFuzzyDate(node.startDate) ??
-          (node.seasonYear ? String(node.seasonYear) : "Unknown");
-        const nodeIsManga =
-          node.type === "MANGA" || (node.type === undefined && mediaType === "MANGA");
-        const length = nodeIsManga
-          ? node.chapters
-            ? `${node.chapters} ${node.chapters === 1 ? "chapter" : "chapters"}`
-            : undefined
-          : node.episodes
-            ? `${node.episodes} ${node.episodes === 1 ? "episode" : "episodes"}`
-            : undefined;
-        const meta = [date, node.format ? formatFormat(node.format) : undefined, length]
-          .filter(Boolean)
-          .join(" · ");
+    <>
+      <ol className="relative border-l border-border-soft">
+        {entries.map((entry) => {
+          const node = entry.node;
+          const title = getTitle(node.title);
+          const cover = getCover(node.coverImage, "medium");
+          const date =
+            formatFuzzyDate(node.startDate) ??
+            (node.seasonYear ? String(node.seasonYear) : "Unknown");
+          const nodeIsManga =
+            node.type === "MANGA" || (node.type === undefined && mediaType === "MANGA");
+          const length = nodeIsManga
+            ? node.chapters
+              ? `${node.chapters} ${node.chapters === 1 ? "chapter" : "chapters"}`
+              : undefined
+            : node.episodes
+              ? `${node.episodes} ${node.episodes === 1 ? "episode" : "episodes"}`
+              : undefined;
+          const meta = [date, node.format ? formatFormat(node.format) : undefined, length]
+            .filter(Boolean)
+            .join(" · ");
 
-        return (
-          <li key={node.id} className="relative pb-8 pl-6 last:pb-0">
-            <span
-              aria-hidden="true"
-              className={`absolute -left-[5px] top-2 size-2.5 rounded-full ${
-                entry.current ? "bg-signal" : "bg-border"
-              }`}
-            />
-            <Link href={mediaHref(node)} className="group flex items-start gap-4 focus-ring">
-              <div className="relative h-24 w-16 shrink-0 overflow-hidden rounded-[2px] bg-surface-2">
-                {cover ? (
-                  <MediaImage
-                    src={cover}
-                    alt={title}
-                    fill
-                    sizes="64px"
-                    className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none"
-                  />
-                ) : (
-                  <span className="flex h-full items-center justify-center p-1 text-center font-mono text-[0.625rem] uppercase text-muted-foreground">
+          return (
+            <li key={node.id} className="relative pb-8 pl-6 last:pb-0">
+              <span
+                aria-hidden="true"
+                className={`absolute -left-[5px] top-2 size-2.5 rounded-full ${
+                  entry.current ? "bg-signal" : "bg-border"
+                }`}
+              />
+              <Link href={mediaHref(node)} className="group flex items-start gap-4 focus-ring">
+                <div className="relative h-24 w-16 shrink-0 overflow-hidden rounded-[2px] bg-surface-2">
+                  {cover ? (
+                    <MediaImage
+                      src={cover}
+                      alt={title}
+                      fill
+                      sizes="64px"
+                      className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none"
+                    />
+                  ) : (
+                    <span className="flex h-full items-center justify-center p-1 text-center font-mono text-[0.625rem] uppercase text-muted-foreground">
+                      {title}
+                    </span>
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground">
+                    {entry.current ? "You are here" : entry.relation}
+                  </p>
+                  <p className="mt-1 truncate font-serif text-base leading-snug text-foreground transition-colors group-hover:text-signal">
                     {title}
-                  </span>
+                  </p>
+                  <p className="row-sub">{meta}</p>
+                </div>
+                {node.averageScore !== undefined && (
+                  <MediaScore score={node.averageScore} className="text-[0.8125rem]" />
                 )}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground">
-                  {entry.current ? "You are here" : entry.relation}
-                </p>
-                <p className="mt-1 truncate font-serif text-base leading-snug text-foreground transition-colors group-hover:text-signal">
-                  {title}
-                </p>
-                <p className="row-sub">{meta}</p>
-              </div>
-              {node.averageScore !== undefined && (
-                <MediaScore score={node.averageScore} className="text-[0.8125rem]" />
-              )}
-            </Link>
-          </li>
-        );
-      })}
-    </ol>
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+      {truncated && (
+        <p className="mt-6 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground">
+          Large franchise — showing the earliest {entries.length} titles in release order.
+        </p>
+      )}
+    </>
   );
 }
 

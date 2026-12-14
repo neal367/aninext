@@ -19,7 +19,7 @@ export interface LandingDef<T> {
 }
 
 const byParam = <T extends string>(defs: readonly LandingDef<T>[]) => {
-  const map = new Map(defs.map((def) => [def.param, def]));
+  const map = new Map(defs.map((def) => [def.param, def] as const));
   return (param: string | null | undefined): LandingDef<T> | null =>
     param ? (map.get(param.trim().toLowerCase()) ?? null) : null;
 };
@@ -34,7 +34,7 @@ export const FORMAT_LANDINGS: readonly LandingDef<MediaFormat>[] = [
 ].map((value) => ({ value, param: value.toLowerCase(), label: formatFormat(value) }));
 
 export const SOURCE_LANDINGS: readonly LandingDef<MediaSource>[] = FILTER_SOURCES.map(
-  ({ value, label }) => ({ value, param: value.toLowerCase(), label: formatSource(value) }),
+  ({ value }) => ({ value, param: value.toLowerCase(), label: formatSource(value) }),
 );
 
 export const parseCountryLanding = byParam(COUNTRY_LANDINGS);

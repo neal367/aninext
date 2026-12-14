@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { buildFranchiseEntries } from "@/features/anime/lib/franchise";
+import { buildFranchiseEntries, compareFranchiseNodes } from "@/features/anime/lib/franchise";
 
 import type { Media, RelationEdge } from "@/features/anime/types/anime";
 
@@ -64,7 +64,17 @@ describe("buildFranchiseEntries", () => {
 
     expect(entries.map((entry) => entry.node.id)).toEqual([3, 1, 2]);
     expect(entries.find((entry) => entry.current)?.node.id).toBe(1);
+    expect(entries.find((entry) => entry.current)?.depth).toBe(0);
     expect(entries.find((entry) => entry.node.id === 2)?.relation).toBe("SEQUEL");
+    expect(entries.find((entry) => entry.node.id === 2)?.depth).toBe(1);
+  });
+
+  test("compareFranchiseNodes orders by release date with undated last", () => {
+    const dated = { id: 1, title: {}, coverImage: {}, startDate: { year: 2020 } };
+    const undated = { id: 2, title: {}, coverImage: {} };
+    expect(compareFranchiseNodes(dated, undated)).toBeLessThan(0);
+    expect(compareFranchiseNodes(undated, dated)).toBeGreaterThan(0);
+    expect(compareFranchiseNodes(dated, dated)).toBe(0);
   });
 
   test("keeps an undated entry last", () => {

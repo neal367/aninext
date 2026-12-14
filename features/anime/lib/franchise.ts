@@ -24,6 +24,13 @@ export interface FranchiseEntry {
   node: FranchiseNode;
   relation: string;
   current: boolean;
+  /** BFS distance from the seed title (0 for the seed itself). */
+  depth: number;
+}
+
+/** Release-order comparator shared by the timeline sort and BFS frontier priority. */
+export function compareFranchiseNodes(a: FranchiseNode, b: FranchiseNode): number {
+  return dateKey(a) - dateKey(b);
 }
 
 function dateKey(node: FranchiseNode): number {
@@ -53,11 +60,12 @@ export function buildFranchiseEntries(
       node,
       relation: edge.relationType.replaceAll("_", " "),
       current: false,
+      depth: 1,
     });
   }
 
   // Added last so the current title wins the Map dedupe for its own id.
-  entries.push({ node: media, relation: "This title", current: true });
+  entries.push({ node: media, relation: "This title", current: true, depth: 0 });
 
   const unique = [...new Map(entries.map((entry) => [entry.node.id, entry])).values()];
   return unique.sort((a, b) => dateKey(a.node) - dateKey(b.node));
