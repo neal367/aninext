@@ -1,0 +1,365 @@
+import { type } from "arktype";
+
+import { compact } from "../anime-nodes";
+import { mediaSchema } from "./media";
+import {
+  cover,
+  fuzzyDate,
+  mediaFormat,
+  mediaStatus,
+  mediaType,
+  optionalNumber,
+  optionalString,
+  pageInfo,
+  searchPerson,
+  searchStudio,
+  studio,
+  studios,
+  title,
+} from "./shared";
+
+import type {
+  MediaListStatus,
+  UserListEntry,
+  UserListGroup,
+  UserStatsInsights,
+} from "../../types/anime";
+
+export const MEDIA_LIST_STATUSES: readonly string[] = [
+  "CURRENT",
+  "PLANNING",
+  "COMPLETED",
+  "DROPPED",
+  "PAUSED",
+  "REPEATING",
+];
+
+export const mediaListStatus = type("string").pipe((value): MediaListStatus => {
+  return MEDIA_LIST_STATUSES.includes(value) ? (value as MediaListStatus) : "CURRENT";
+});
+
+export const userStats = type({
+  count: "number.integer >= 0",
+  meanScore: type("number | null").pipe((value) => value ?? 0),
+  "minutesWatched?": optionalNumber,
+  "episodesWatched?": optionalNumber,
+  "chaptersRead?": optionalNumber,
+  "volumesRead?": optionalNumber,
+});
+
+export const favouriteMedia = type({
+  "nodes?": mediaSchema
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value) => compact(value)),
+})
+  .or("null")
+  .pipe((value) => value ?? { nodes: [] });
+
+export const favouritePeople = type({
+  "nodes?": searchPerson
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value) => compact(value)),
+})
+  .or("null")
+  .pipe((value) => value ?? { nodes: [] });
+
+export const favouriteStudios = type({
+  "nodes?": searchStudio
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value) => compact(value)),
+})
+  .or("null")
+  .pipe((value) => value ?? { nodes: [] });
+
+export const userProfile = type({
+  id: "number.integer",
+  name: "string",
+  "about?": optionalString,
+  avatar: type({
+    "large?": optionalString,
+    "medium?": optionalString,
+  })
+    .or("null")
+    .pipe((value) => value ?? {}),
+  "bannerImage?": optionalString,
+  "createdAt?": optionalNumber,
+  "siteUrl?": optionalString,
+  statistics: type({
+    anime: userStats,
+    manga: userStats,
+  }),
+  favourites: type({
+    anime: favouriteMedia,
+    manga: favouriteMedia,
+    characters: favouritePeople,
+    staff: favouritePeople,
+    studios: favouriteStudios,
+  }),
+});
+
+export const userProfileResponseSchema = type({
+  User: userProfile.or("null").pipe((value) => value ?? null),
+});
+
+export const userListMedia = type({
+  id: "number.integer",
+  "type?": mediaType,
+  title,
+  coverImage: cover,
+  "format?": mediaFormat,
+  "status?": mediaStatus,
+  "episodes?": optionalNumber,
+  "chapters?": optionalNumber,
+  "volumes?": optionalNumber,
+  "averageScore?": optionalNumber,
+});
+
+export const userListEntry = type({
+  id: "number.integer",
+  status: mediaListStatus,
+  progress: "number.integer >= 0",
+  "progressVolumes?": optionalNumber,
+  "score?": optionalNumber,
+  "updatedAt?": optionalNumber,
+  "notes?": optionalString,
+  "repeat?": optionalNumber,
+  "priority?": optionalNumber,
+  "startedAt?": fuzzyDate,
+  "completedAt?": fuzzyDate,
+  media: userListMedia.or("null").pipe((value): UserListEntry["media"] => value ?? undefined),
+});
+
+export const userListResponseSchema = type({
+  Page: type({
+    pageInfo,
+    mediaList: userListEntry
+      .or("null")
+      .array()
+      .or("null")
+      .pipe((value): UserListEntry[] => compact(value)),
+  }),
+});
+
+export const userStatusStat = type({
+  status: "string",
+  count: "number.integer >= 0",
+});
+
+export const userReleaseYearStat = type({
+  releaseYear: "number.integer",
+  count: "number.integer >= 0",
+});
+
+export const userInsightsBucket = type({
+  "statuses?": userStatusStat
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value) => value ?? []),
+  "releaseYears?": userReleaseYearStat
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value) => value ?? []),
+});
+
+export const userInsightsResponseSchema = type({
+  User: type({
+    statistics: type({
+      anime: userInsightsBucket,
+      manga: userInsightsBucket,
+    }),
+  })
+    .or("null")
+    .pipe((value) => value ?? null),
+});
+
+export const userStatsInsights = type({
+  activityHistory: type({
+    date: "number.integer",
+    amount: "number.integer >= 0",
+    level: "number.integer >= 0",
+  })
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value) => compact(value)),
+  favouredGenres: type({
+    genre: "string",
+    amount: "number.integer >= 0",
+  })
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value) => compact(value)),
+  favouredTags: type({
+    tag: type({ id: "number.integer", name: "string" }),
+    amount: "number.integer >= 0",
+  })
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value) => compact(value)),
+  favouredActors: type({
+    staff: searchPerson,
+    amount: "number.integer >= 0",
+  })
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value) => compact(value)),
+  favouredStaff: type({
+    staff: searchPerson,
+    amount: "number.integer >= 0",
+  })
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value) => compact(value)),
+  favouredStudios: type({
+    studio: searchStudio,
+    amount: "number.integer >= 0",
+  })
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value) => compact(value)),
+})
+  .or("null")
+  .pipe((value): UserStatsInsights | null =>
+    value
+      ? {
+          activityHistory: value.activityHistory,
+          favouredGenres: value.favouredGenres.map((entry) => ({
+            value: entry.genre,
+            amount: entry.amount,
+          })),
+          favouredTags: value.favouredTags.map((entry) => ({
+            value: entry.tag,
+            amount: entry.amount,
+          })),
+          favouredActors: value.favouredActors.map((entry) => ({
+            value: entry.staff,
+            amount: entry.amount,
+          })),
+          favouredStaff: value.favouredStaff.map((entry) => ({
+            value: entry.staff,
+            amount: entry.amount,
+          })),
+          favouredStudios: value.favouredStudios.map((entry) => ({
+            value: entry.studio,
+            amount: entry.amount,
+          })),
+        }
+      : null,
+  );
+
+export const userStatsInsightsResponseSchema = type({
+  User: type({ stats: userStatsInsights })
+    .or("null")
+    .pipe((value) => value ?? null),
+});
+
+export const mediaListGroup = type({
+  name: "string",
+  isCustomList: "boolean",
+  "status?": optionalString,
+  entries: userListEntry
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value): UserListEntry[] => compact(value)),
+});
+
+export const mediaListCollectionResponseSchema = type({
+  MediaListCollection: type({
+    "hasNextChunk?": type("boolean | null").pipe((value) => value ?? false),
+    lists: mediaListGroup
+      .or("null")
+      .array()
+      .or("null")
+      .pipe((value): UserListGroup[] => compact(value)),
+  })
+    .or("null")
+    .pipe((value) => value ?? null),
+});
+
+export const userFavouritesPageResponseSchema = type({
+  User: type({
+    favourites: type({
+      anime: type({
+        "pageInfo?": pageInfo,
+        "nodes?": mediaSchema
+          .or("null")
+          .array()
+          .or("null")
+          .pipe((value) => compact(value)),
+      })
+        .or("null")
+        .pipe((value) => ({
+          pageInfo: value?.pageInfo ?? { total: 0, hasNextPage: false },
+          nodes: value?.nodes ?? [],
+        })),
+      manga: type({
+        "pageInfo?": pageInfo,
+        "nodes?": mediaSchema
+          .or("null")
+          .array()
+          .or("null")
+          .pipe((value) => compact(value)),
+      })
+        .or("null")
+        .pipe((value) => ({
+          pageInfo: value?.pageInfo ?? { total: 0, hasNextPage: false },
+          nodes: value?.nodes ?? [],
+        })),
+      characters: type({
+        "pageInfo?": pageInfo,
+        "nodes?": searchPerson
+          .or("null")
+          .array()
+          .or("null")
+          .pipe((value) => compact(value)),
+      })
+        .or("null")
+        .pipe((value) => ({
+          pageInfo: value?.pageInfo ?? { total: 0, hasNextPage: false },
+          nodes: value?.nodes ?? [],
+        })),
+      staff: type({
+        "pageInfo?": pageInfo,
+        "nodes?": searchPerson
+          .or("null")
+          .array()
+          .or("null")
+          .pipe((value) => compact(value)),
+      })
+        .or("null")
+        .pipe((value) => ({
+          pageInfo: value?.pageInfo ?? { total: 0, hasNextPage: false },
+          nodes: value?.nodes ?? [],
+        })),
+      studios: type({
+        "pageInfo?": pageInfo,
+        "nodes?": searchStudio
+          .or("null")
+          .array()
+          .or("null")
+          .pipe((value) => compact(value)),
+      })
+        .or("null")
+        .pipe((value) => ({
+          pageInfo: value?.pageInfo ?? { total: 0, hasNextPage: false },
+          nodes: value?.nodes ?? [],
+        })),
+    }),
+  })
+    .or("null")
+    .pipe((value) => value ?? null),
+});

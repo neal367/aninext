@@ -12,7 +12,7 @@
     "format:check": "oxfmt --check",
     "typegen": "next typegen",
     "typecheck": "next typegen && tsc --noEmit -p tsconfig.json && tsc --noEmit -p tests/tsconfig.json",
-    "check:ark": "ark check features/anime/lib/anime-schemas.ts",
+    "check:ark": "ark check features/anime/lib/schemas/",
     "check:layers": "bun scripts/check-layers.ts",
     "check:build-log": "bun scripts/check-build-log.ts",
     "check:build-shell": "bun scripts/check-build-shell.ts",
