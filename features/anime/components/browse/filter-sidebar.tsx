@@ -152,7 +152,7 @@ export function FilterSidebarContent({
   );
 
   const formatOptions = mediaType === "MANGA" ? MANGA_FORMAT_OPTIONS : FORMAT_OPTIONS;
-  const sections: Array<{
+  type SectionDef = {
     key: OptionFilterKey;
     label: string;
     options: readonly { value: string; label: string }[];
@@ -160,7 +160,8 @@ export function FilterSidebarContent({
     defaultOpen?: boolean | undefined;
     scroll?: boolean | undefined;
     selectionLimit?: number | undefined;
-  }> = [
+  };
+  const sections: Array<SectionDef> = [
     {
       key: "sort",
       label: "Sort",
@@ -297,6 +298,29 @@ export function FilterSidebarContent({
     },
   ];
 
+  // Everyday facets stay one tap away; the long tail collapses into a single
+  // "Refine" group whose grids render flat (no accordion per facet), so the
+  // sidebar opens as four sections instead of twenty. Active refine facets
+  // auto-open the group and surface in its count badge.
+  const PRIMARY_KEYS: ReadonlySet<OptionFilterKey> = new Set(["sort", "genre", "format", "status"]);
+  const primarySections = sections.filter((section) => PRIMARY_KEYS.has(section.key));
+  const refineSections = sections.filter((section) => !PRIMARY_KEYS.has(section.key));
+  const sectionCount = (section: SectionDef) =>
+    isMultiFilter(section.key) ? section.selected.length : Number(Boolean(section.selected[0]));
+  const refineCount = refineSections.reduce((sum, section) => sum + sectionCount(section), 0);
+
+  const refineToggle = (section: SectionDef) => (value: string) => {
+    if (isPending || (entityActive && section.key !== "sort")) return;
+    if (!isMultiFilter(section.key)) {
+      updateFilter(section.key, value || undefined);
+      return;
+    }
+    const next = section.selected.includes(value)
+      ? section.selected.filter((item) => item !== value)
+      : [...section.selected, value];
+    updateFilter(section.key, next.length ? next : undefined);
+  };
+
   return (
     <aside
       className={cn(
@@ -308,7 +332,7 @@ export function FilterSidebarContent({
       <FiltersHeader facetCount={facetCount} onClear={clearAll} mobile={mobile} />
 
       <div className="flex flex-col">
-        {sections.map((section) => (
+        {primarySections.map((section) => (
           <FilterOptionSection
             key={section.key}
             filterKey={section.key}
@@ -323,6 +347,30 @@ export function FilterSidebarContent({
             updateFilter={updateFilter}
           />
         ))}
+        <FilterSection id="refine" label="Refine" count={refineCount} defaultOpen={refineCount > 0}>
+          <div className="space-y-5">
+            {refineSections.map((section) => (
+              <div key={section.key}>
+                <p className="mb-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-muted-foreground">
+                  {section.label}
+                  {sectionCount(section) > 0 && (
+                    <span className="ml-1.5 text-signal">{sectionCount(section)}</span>
+                  )}
+                </p>
+                <FilterOptionGrid
+                  options={section.options}
+                  selected={section.selected}
+                  onToggle={refineToggle(section)}
+                  scroll={section.scroll}
+                  disabled={isPending || (entityActive && section.key !== "sort")}
+                  {...(section.selectionLimit !== undefined
+                    ? { selectionLimit: section.selectionLimit }
+                    : {})}
+                />
+              </div>
+            ))}
+          </div>
+        </FilterSection>
         <FilterSection
           id="studio"
           label="Studio"

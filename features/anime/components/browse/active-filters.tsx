@@ -29,7 +29,7 @@ export function ActiveFilters({
       aria-live="polite"
       aria-busy={isPending}
       data-pending={isPending ? "" : undefined}
-      className="sticky top-14 z-30 -mt-2 mb-4 flex flex-wrap items-center gap-2 border-b border-border-soft bg-background/85 py-3 backdrop-blur-2xl transition-opacity data-[pending]:opacity-50"
+      className="sticky top-[7.5rem] z-30 -mt-2 mb-4 flex flex-wrap items-center gap-2 border-b border-border-soft bg-background/85 py-3 backdrop-blur-2xl transition-opacity data-[pending]:opacity-50"
     >
       <span className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-muted-foreground">
         Active

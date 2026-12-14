@@ -2,7 +2,7 @@
 
 import { SearchIcon, XIcon } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 
 import { useDebouncedCallback } from "../../hooks/use-debounced-callback";
 import { MAX_SEARCH_CHARS } from "../../lib/filter-limits";
@@ -22,6 +22,12 @@ export function SearchBar({ mediaType = "ANIME" }: { mediaType?: MediaType }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [value, setValue] = useState(searchParams.get("search") ?? "");
+  const [, startTransition] = useTransition();
+  // The input owns its text while focused or while a debounced edit is in
+  // flight. Syncing from the URL on every param change used to roll typed
+  // characters back whenever an older commit landed mid-typing.
+  const focusedRef = useRef(false);
+  const pendingRef = useRef(false);
   // Entity catalogs (studio/character) can't combine with text search.
   const entityActive = searchParams.has("studio") || searchParams.has("character");
 
@@ -32,7 +38,10 @@ export function SearchBar({ mediaType = "ANIME" }: { mediaType?: MediaType }) {
       else params.delete("search");
       const query = params.toString();
       rememberSearch(query);
-      router.replace(query ? `?${query}` : "?", { scroll: false });
+      pendingRef.current = false;
+      startTransition(() => {
+        router.replace(query ? `?${query}` : "?", { scroll: false });
+      });
     },
     [router],
   );
@@ -43,7 +52,9 @@ export function SearchBar({ mediaType = "ANIME" }: { mediaType?: MediaType }) {
   }, [pathname]);
 
   useEffect(() => {
-    setValue(searchParams.get("search") ?? "");
+    if (!focusedRef.current && !pendingRef.current) {
+      setValue(searchParams.get("search") ?? "");
+    }
     clearPendingSearchIfCommitted(searchParams);
   }, [searchParams]);
 
@@ -59,14 +70,15 @@ export function SearchBar({ mediaType = "ANIME" }: { mediaType?: MediaType }) {
   function handleClear() {
     setValue("");
     debouncedUpdate.cancel();
+    pendingRef.current = false;
     updateSearch("");
   }
 
   return (
     <form role="search" aria-label={`Search ${label}`} onSubmit={handleSubmit} className="w-full">
-      <div className="group relative flex h-10 items-center border-b border-border-soft transition-colors focus-within:border-signal">
+      <div className="group relative flex h-11 items-center border-b border-border-soft transition-colors focus-within:border-signal">
         <SearchIcon
-          className="size-3.5 shrink-0 text-muted-foreground transition-colors group-focus-within:text-signal"
+          className="size-4 shrink-0 text-muted-foreground transition-colors group-focus-within:text-signal"
           aria-hidden="true"
         />
         <input
@@ -77,10 +89,18 @@ export function SearchBar({ mediaType = "ANIME" }: { mediaType?: MediaType }) {
           maxLength={MAX_SEARCH_CHARS}
           value={value}
           placeholder={entityActive ? "Search unavailable in catalog mode" : `Search ${label}`}
-          className="h-full w-full min-w-0 bg-transparent px-2.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+          className="h-full w-full min-w-0 bg-transparent px-2.5 font-mono text-sm text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+          onFocus={() => {
+            focusedRef.current = true;
+          }}
+          onBlur={() => {
+            focusedRef.current = false;
+            debouncedUpdate.flush();
+          }}
           onChange={(event) => {
             const nextValue = event.target.value;
             setValue(nextValue);
+            pendingRef.current = true;
             debouncedUpdate(nextValue);
           }}
           aria-label={`Search ${label}`}
@@ -91,9 +111,9 @@ export function SearchBar({ mediaType = "ANIME" }: { mediaType?: MediaType }) {
             onClick={handleClear}
             aria-label="Clear search"
             title="Clear search"
-            className="flex size-8 shrink-0 items-center justify-center rounded-[2px] text-muted-foreground transition-colors hover:text-foreground focus-ring"
+            className="flex size-9 shrink-0 items-center justify-center rounded-[2px] text-muted-foreground transition-colors hover:text-foreground focus-ring"
           >
-            <XIcon className="size-3.5" />
+            <XIcon className="size-4" />
           </button>
         )}
       </div>
@@ -102,5 +122,5 @@ export function SearchBar({ mediaType = "ANIME" }: { mediaType?: MediaType }) {
 }
 
 export function SearchBarFallback() {
-  return <div className="h-10 border-b border-border-soft shimmer" />;
+  return <div className="h-11 border-b border-border-soft shimmer" />;
 }

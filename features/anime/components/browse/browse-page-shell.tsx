@@ -14,11 +14,13 @@ import {
   MobileFilterDrawerFallback,
 } from "@/features/anime/components/browse/mobile-filter-drawer";
 import { AnimeResults } from "@/features/anime/components/detail/anime-results";
-import { SearchBar, SearchBarFallback } from "@/features/anime/components/search/search-bar";
+import { SearchBarFallback } from "@/features/anime/components/search/search-bar";
 import { MediaGridSkeleton } from "@/features/anime/components/shared/media-grid";
 import { getCollectionDisplayConfig } from "@/features/anime/lib/collection-config";
 import { GENRES } from "@/features/anime/lib/genres";
 import { safeRead } from "@/features/anime/lib/safe-read";
+
+import { BrowseToolbar } from "./browse-toolbar";
 
 import type {
   AnimeFilters,
@@ -40,33 +42,40 @@ export function BrowsePageShell({
   const config = getCollectionDisplayConfig(collection, mediaType);
 
   return (
-    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-10 sm:px-7 sm:pt-14 lg:px-10">
+    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <header>
-        <h1 className="display text-[clamp(2.8rem,8vw,6rem)]">{config.pageHeading}</h1>
-        <div className="mt-6 sm:mt-8">
+        <h1 className="display text-[clamp(2.4rem,6vw,4rem)]">{config.pageHeading}</h1>
+        <div className="mt-5 sm:mt-6">
           <Suspense fallback={<nav className="h-9 border-b border-border-soft" aria-hidden />}>
             <CollectionNav mediaType={mediaType} />
           </Suspense>
         </div>
       </header>
 
-      <div className="mt-7 flex items-center gap-3 md:hidden">
-        <div className="min-w-0 flex-1">
-          <Suspense fallback={<SearchBarFallback />}>
-            <SearchBar mediaType={mediaType} />
-          </Suspense>
-        </div>
-        <Suspense fallback={<MobileFilterDrawerFallback />}>
-          <MobileFilterDrawerWithTags collection={collection} mediaType={mediaType} />
-        </Suspense>
-      </div>
+      <Suspense
+        fallback={
+          <div className="sticky top-14 z-40 -mx-4 border-b border-border-soft bg-background/85 backdrop-blur-2xl sm:-mx-7 lg:-mx-10">
+            <div className="mx-auto flex h-16 w-full max-w-[1760px] items-center px-4 sm:px-7 lg:px-10">
+              <SearchBarFallback />
+            </div>
+          </div>
+        }
+      >
+        <BrowseToolbar
+          mediaType={mediaType}
+          filterSlot={
+            <span className="md:hidden">
+              <Suspense fallback={<MobileFilterDrawerFallback />}>
+                <MobileFilterDrawerWithTags collection={collection} mediaType={mediaType} />
+              </Suspense>
+            </span>
+          }
+        />
+      </Suspense>
 
       <div className="mt-8 grid grid-cols-1 gap-10 md:grid-cols-[240px_minmax(0,1fr)] md:gap-10 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-14">
         <aside className="hidden min-w-0 md:block">
-          <div className="sticky top-20 max-h-[calc(100vh-6rem)] space-y-5 overflow-x-hidden overflow-y-auto pr-1 scrollbar-thin">
-            <Suspense fallback={<SearchBarFallback />}>
-              <SearchBar mediaType={mediaType} />
-            </Suspense>
+          <div className="sticky top-[8.5rem] max-h-[calc(100vh-9.5rem)] overflow-x-hidden overflow-y-auto pr-1 scrollbar-thin">
             <Suspense fallback={<FilterSidebarSkeleton />}>
               <FilterSidebarWithTags collection={collection} mediaType={mediaType} />
             </Suspense>
