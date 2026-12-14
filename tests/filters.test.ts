@@ -49,6 +49,8 @@ function expectAgreement(query: Query) {
   const serverView = {
     genre: server.genre ?? [],
     tag: server.tag ?? [],
+    genreExclude: server.genreExclude ?? [],
+    tagExclude: server.tagExclude ?? [],
     format: server.format ?? [],
     status: server.status ?? [],
     season: server.season ?? "",
@@ -200,6 +202,23 @@ describe("parseFilters and getFilterState agree", () => {
     expect(expectAgreement({ sort: "chapters" }).sort).toBe("CHAPTERS_DESC");
     expect(expectAgreement({ sort: "volumes" }).sort).toBe("VOLUMES_DESC");
     expect(expectAgreement({ sort: "duration" }).sort).toBe("DURATION_DESC");
+  });
+
+  test("on exclusion filters", () => {
+    const filters = expectAgreement({
+      genre: "Action",
+      genreExclude: ["comedy", "Drama", "bogus-genre"],
+      tagExclude: ["Isekai", "Isekai"],
+    });
+    expect(filters).toEqual({
+      genre: ["Action"],
+      genreExclude: ["Comedy", "Drama"],
+      tagExclude: ["Isekai"],
+    });
+    expect(filterParamValue("genreExclude", "Comedy")).toBe("comedy");
+    // Exclusions survive a normalize round-trip (Server Action boundary).
+    expect(normalizeFilters(filters).genreExclude).toEqual(["Comedy", "Drama"]);
+    expect(normalizeFilters(filters).tagExclude).toEqual(["Isekai"]);
   });
 
   test("drops invalid range, provider, and tag-rank filters", () => {
@@ -390,6 +409,16 @@ describe("buildFilterHash", () => {
     expect(buildFilterHash({ sources: ["LIGHT_NOVEL", "MANGA"] })).toBe(
       buildFilterHash({ sources: ["MANGA", "LIGHT_NOVEL"] }),
     );
+  });
+
+  test("hash distinguishes inclusions from exclusions", () => {
+    expect(buildFilterHash({ genre: ["Comedy"] })).not.toBe(
+      buildFilterHash({ genreExclude: ["Comedy"] }),
+    );
+    expect(buildFilterHash({ genreExclude: ["Comedy", "Drama"] })).toBe(
+      buildFilterHash({ genreExclude: ["Drama", "Comedy"] }),
+    );
+    expect(buildFilterHash({ tagExclude: ["Isekai"] })).toBe("tagExclude=Isekai");
   });
 
   test("normalizeFilters accepts both sources spellings", () => {

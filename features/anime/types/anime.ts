@@ -651,6 +651,8 @@ export type BrowseCollection = AnimeCollection | MangaCollection;
 export interface AnimeFilters {
   genre?: string[] | undefined;
   tag?: string[] | undefined;
+  genreExclude?: string[] | undefined;
+  tagExclude?: string[] | undefined;
   format?: MediaFormat[] | undefined;
   status?: MediaStatus[] | undefined;
   season?: MediaSeason | undefined;

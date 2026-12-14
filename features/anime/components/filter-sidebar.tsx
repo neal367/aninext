@@ -183,6 +183,15 @@ export function FilterSidebarContent({
       selectionLimit: MAX_GENRE_FILTERS,
     },
     {
+      key: "genreExclude",
+      label: "Exclude genre",
+      options: genreOptions,
+      selected: filterState.genreExclude,
+      defaultOpen: filterState.genreExclude.length > 0,
+      scroll: true,
+      selectionLimit: MAX_GENRE_FILTERS,
+    },
+    {
       key: "format",
       label: "Format",
       options: formatOptions,
@@ -320,12 +329,25 @@ export function FilterSidebarContent({
           />
         ))}
         {tags.length > 0 && (
-          <FilterSection id="tag" label="Tags" count={filterState.tag.length}>
+          <FilterSection
+            id="tag"
+            label="Tags"
+            count={filterState.tag.length + filterState.tagExclude.length}
+          >
             <TagFilter
               tags={tags}
               selected={filterState.tag}
               disabled={isPending}
               onChange={(next) => updateFilter("tag", next.length ? next : undefined)}
+            />
+            <p className="mb-1.5 mt-4 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground">
+              Exclude tags
+            </p>
+            <TagFilter
+              tags={tags}
+              selected={filterState.tagExclude}
+              disabled={isPending}
+              onChange={(next) => updateFilter("tagExclude", next.length ? next : undefined)}
             />
             {filterState.tag.length > 0 && (
               <div className="mt-3">

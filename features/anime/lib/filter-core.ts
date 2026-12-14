@@ -150,7 +150,15 @@ const SORT_PARAM_BY_VALUE = new Map(
 
 export const FILTER_ADULT_GENRES = ["Ecchi", "Hentai"] as const;
 
-export const MULTI_FILTER_KEYS = ["genre", "tag", "format", "status", "source"] as const;
+export const MULTI_FILTER_KEYS = [
+  "genre",
+  "tag",
+  "genreExclude",
+  "tagExclude",
+  "format",
+  "status",
+  "source",
+] as const;
 
 const SEASON_VALUES = FILTER_SEASONS.map(({ value }) => value);
 
@@ -220,6 +228,17 @@ export function readFilters(source: SearchParamSource): AnimeFilters {
     .filter((value) => value.length <= MAX_TAG_CHARS)
     .slice(0, MAX_TAG_FILTERS);
   if (tag.length) filters.tag = tag;
+
+  const genreExclude = canonicalValues(source.getAll("genreExclude"), GENRE_BY_LOWER).slice(
+    0,
+    MAX_GENRE_FILTERS,
+  );
+  if (genreExclude.length) filters.genreExclude = genreExclude;
+
+  const tagExclude = uniqueValues(source.getAll("tagExclude"))
+    .filter((value) => value.length <= MAX_TAG_CHARS)
+    .slice(0, MAX_TAG_FILTERS);
+  if (tagExclude.length) filters.tagExclude = tagExclude;
 
   const format = canonicalValues(source.getAll("format"), FORMAT_BY_LOWER);
   if (format.length) filters.format = format;
@@ -345,6 +364,7 @@ export function normalizeFilters(value: unknown): AnimeFilters {
  */
 const LOWERCASE_PARAM_KEYS = new Set([
   "genre",
+  "genreExclude",
   "format",
   "status",
   "season",
@@ -393,6 +413,8 @@ export function buildFilterHash(filters: AnimeFilters): string {
 
   addList("genre", filters.genre);
   addList("tag", filters.tag);
+  addList("genreExclude", filters.genreExclude);
+  addList("tagExclude", filters.tagExclude);
   addList("format", filters.format);
   addList("status", filters.status);
   if (filters.season) parts.push(`season=${encodeURIComponent(filters.season)}`);

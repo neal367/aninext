@@ -54,6 +54,8 @@ export type FilterKey =
   | "search"
   | "genre"
   | "tag"
+  | "genreExclude"
+  | "tagExclude"
   | "format"
   | "status"
   | "season"
@@ -75,6 +77,8 @@ export type FilterKey =
 export type FilterState = {
   genre: string[];
   tag: string[];
+  genreExclude: string[];
+  tagExclude: string[];
   format: string[];
   status: string[];
   season: string;
@@ -107,6 +111,8 @@ export const FILTER_TYPE_LABELS: Record<FilterKey, string> = {
   search: "Search",
   genre: "Genre",
   tag: "Tag",
+  genreExclude: "Exclude genre",
+  tagExclude: "Exclude tag",
   format: "Format",
   status: "Status",
   season: "Season",
@@ -128,7 +134,9 @@ export const FILTER_TYPE_LABELS: Record<FilterKey, string> = {
 export const FILTER_ORDER: FilterKey[] = [
   "search",
   "genre",
+  "genreExclude",
   "tag",
+  "tagExclude",
   "format",
   "status",
   "season",
@@ -226,6 +234,8 @@ export function filterStateFromFilters(filters: AnimeFilters): FilterState {
   return {
     genre: filters.genre ?? [],
     tag: filters.tag ?? [],
+    genreExclude: filters.genreExclude ?? [],
+    tagExclude: filters.tagExclude ?? [],
     format: filters.format ?? [],
     status: filters.status ?? [],
     season: filters.season ?? "",
@@ -261,6 +271,12 @@ export function getActiveFilters(
   if (state.search) filters.push({ key: "search", label: state.search });
   state.genre.forEach((value) => filters.push({ key: "genre", label: value, value }));
   state.tag.forEach((value) => filters.push({ key: "tag", label: value, value }));
+  state.genreExclude.forEach((value) =>
+    filters.push({ key: "genreExclude", label: `Not ${value}`, value }),
+  );
+  state.tagExclude.forEach((value) =>
+    filters.push({ key: "tagExclude", label: `Not ${value}`, value }),
+  );
   state.format.forEach((value) =>
     filters.push({ key: "format", label: formatFilterValue(value), value }),
   );
@@ -330,6 +346,8 @@ export function getFacetFilterCount(state: FilterState): number {
   return (
     state.genre.length +
     state.tag.length +
+    state.genreExclude.length +
+    state.tagExclude.length +
     state.format.length +
     state.status.length +
     Number(Boolean(state.season)) +

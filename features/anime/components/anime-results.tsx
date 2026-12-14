@@ -59,6 +59,8 @@ function getEmptyComponent(collection: BrowseCollection, filters: AnimeFilters) 
   if (
     filters.genre?.length ||
     filters.tag?.length ||
+    filters.genreExclude?.length ||
+    filters.tagExclude?.length ||
     filters.format?.length ||
     filters.status?.length ||
     filters.country ||

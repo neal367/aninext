@@ -203,6 +203,7 @@ const BROWSE_QUERY = `
     $type: MediaType, $page: Int, $perPage: Int, $sort: [MediaSort], $season: MediaSeason, $seasonYear: Int,
     $status: MediaStatus, $statusIn: [MediaStatus], $formatIn: [MediaFormat],
     $genreIn: [String], $tagIn: [String], $country: CountryCode, $search: String, $isAdult: Boolean,
+    $genreNotIn: [String], $tagNotIn: [String],
     $averageScoreGreater: Int, $popularityGreater: Int, $episodesGreater: Int, $episodesLesser: Int,
     $averageScoreLesser: Int, $popularityLesser: Int, $chaptersGreater: Int, $chaptersLesser: Int,
     $sourceIn: [MediaSource], $minimumTagRank: Int, $licensedByIdIn: [Int],
@@ -220,6 +221,8 @@ const BROWSE_QUERY = `
         format_in: $formatIn
         genre_in: $genreIn
         tag_in: $tagIn
+        genre_not_in: $genreNotIn
+        tag_not_in: $tagNotIn
         countryOfOrigin: $country
         search: $search
         isAdult: $isAdult
@@ -281,6 +284,8 @@ export async function getBrowseCollection(
 
   if (filters.genre?.length) variables["genreIn"] = filters.genre;
   if (filters.tag?.length) variables["tagIn"] = filters.tag;
+  if (filters.genreExclude?.length) variables["genreNotIn"] = filters.genreExclude;
+  if (filters.tagExclude?.length) variables["tagNotIn"] = filters.tagExclude;
   if (filters.format?.length) {
     const allowed = new Set(formatsForMediaType(mediaType));
     const formats = filters.format.filter((format) => allowed.has(format));
