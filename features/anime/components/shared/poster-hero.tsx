@@ -56,6 +56,7 @@ export function PosterHero({
   return (
     <Link
       href={mediaHref(media)}
+      transitionTypes={["nav-forward"]}
       className={cn(
         "group relative block overflow-hidden rounded-[3px] bg-surface-1 focus-ring-wide",
         className,
@@ -63,7 +64,7 @@ export function PosterHero({
     >
       {cover &&
         (shareTransition ? (
-          <ViewTransition name={`anime-cover-${media.id}`} share="morph" default="none">
+          <ViewTransition name={`media-cover-${media.id}`} share="morph" default="none">
             {cover}
           </ViewTransition>
         ) : (

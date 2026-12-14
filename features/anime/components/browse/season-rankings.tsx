@@ -1,6 +1,7 @@
 import { StarIcon } from "lucide-react";
 import Link from "next/link";
 
+import { Crossfade } from "@/components/ui/crossfade";
 import { SourceErrorPanel } from "@/components/ui/source-error";
 import { getSeasonRankings, type SeasonRankings } from "@/features/anime/anime-queries";
 import { safeRead } from "@/features/anime/lib/safe-read";
@@ -75,12 +76,14 @@ export function SeasonRankingsContent({
         <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground">
           <Link
             href={rankingsHref(previous.season, previous.seasonYear, mediaType)}
+            transitionTypes={["nav-back"]}
             className="underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
           >
             ← {formatSeasonLabel(previous.season)} {previous.seasonYear}
           </Link>
           <Link
             href={rankingsHref(next.season, next.seasonYear, mediaType)}
+            transitionTypes={["nav-forward"]}
             className="underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
           >
             {formatSeasonLabel(next.season)} {next.seasonYear} →
@@ -88,49 +91,51 @@ export function SeasonRankingsContent({
         </div>
       </header>
 
-      <div className="mt-12 space-y-14">
-        <section aria-label="Top rated">
-          <SectionHeader title="Top rated" description="Highest average scores" />
-          {rankings.rated.length > 0 ? (
-            <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-              {rankings.rated.map((media, index) => (
-                <MediaCard key={media.id} media={media} rank={index + 1} />
-              ))}
-            </div>
-          ) : (
-            <EmptyState icon={StarIcon} title="No ranked titles" />
-          )}
-        </section>
+      <Crossfade key={`${mediaType}-${rankings.season}-${rankings.seasonYear}`}>
+        <div className="mt-12 space-y-14">
+          <section aria-label="Top rated">
+            <SectionHeader title="Top rated" description="Highest average scores" />
+            {rankings.rated.length > 0 ? (
+              <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                {rankings.rated.map((media, index) => (
+                  <MediaCard key={media.id} media={media} rank={index + 1} />
+                ))}
+              </div>
+            ) : (
+              <EmptyState icon={StarIcon} title="No ranked titles" />
+            )}
+          </section>
 
-        <section aria-label="Most popular">
-          <SectionHeader title="Most popular" description="Most followed this season" />
-          {rankings.popular.length > 0 ? (
-            <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-              {rankings.popular.map((media, index) => (
-                <MediaCard key={media.id} media={media} rank={index + 1} />
-              ))}
-            </div>
-          ) : (
-            <EmptyState icon={StarIcon} title="No popular titles" />
-          )}
-        </section>
+          <section aria-label="Most popular">
+            <SectionHeader title="Most popular" description="Most followed this season" />
+            {rankings.popular.length > 0 ? (
+              <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                {rankings.popular.map((media, index) => (
+                  <MediaCard key={media.id} media={media} rank={index + 1} />
+                ))}
+              </div>
+            ) : (
+              <EmptyState icon={StarIcon} title="No popular titles" />
+            )}
+          </section>
 
-        <section aria-label="Next season">
-          <SectionHeader
-            title={`${formatSeasonLabel(rankings.nextSeason)} ${rankings.nextSeasonYear} preview`}
-            description="Most anticipated next season"
-          />
-          {rankings.upcoming.length > 0 ? (
-            <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-              {rankings.upcoming.map((media) => (
-                <MediaCard key={media.id} media={media} />
-              ))}
-            </div>
-          ) : (
-            <EmptyState icon={StarIcon} title="Nothing announced yet" />
-          )}
-        </section>
-      </div>
+          <section aria-label="Next season">
+            <SectionHeader
+              title={`${formatSeasonLabel(rankings.nextSeason)} ${rankings.nextSeasonYear} preview`}
+              description="Most anticipated next season"
+            />
+            {rankings.upcoming.length > 0 ? (
+              <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                {rankings.upcoming.map((media) => (
+                  <MediaCard key={media.id} media={media} />
+                ))}
+              </div>
+            ) : (
+              <EmptyState icon={StarIcon} title="Nothing announced yet" />
+            )}
+          </section>
+        </div>
+      </Crossfade>
     </>
   );
 }

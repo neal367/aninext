@@ -490,6 +490,51 @@
   }
 }
 
+/* Directional navigation (transitionTypes nav-forward/nav-back): forward
+   exits left and enters from the right, back is the mirror. Durations ride
+   the page-fade timing above so typed and untyped navigations feel alike. */
+::view-transition-old(.nav-forward-out) {
+  --slide-offset: -60px;
+  animation:
+    160ms ease-out both page-fade-out,
+    400ms ease-in-out both slide-x reverse;
+}
+::view-transition-new(.nav-forward-in) {
+  --slide-offset: 60px;
+  animation:
+    220ms ease-out 160ms both page-fade-in,
+    400ms ease-in-out both slide-x;
+}
+::view-transition-old(.nav-back-out) {
+  --slide-offset: 60px;
+  animation:
+    160ms ease-out both page-fade-out,
+    400ms ease-in-out both slide-x reverse;
+}
+::view-transition-new(.nav-back-in) {
+  --slide-offset: -60px;
+  animation:
+    220ms ease-out 160ms both page-fade-in,
+    400ms ease-in-out both slide-x;
+}
+@keyframes slide-x {
+  from {
+    translate: var(--slide-offset);
+  }
+}
+
+/* Anchored header: stays put (above sliding content) during transitions. */
+::view-transition-group(site-header) {
+  animation: none;
+  z-index: 100;
+}
+::view-transition-old(site-header) {
+  display: none;
+}
+::view-transition-new(site-header) {
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

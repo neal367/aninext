@@ -49,6 +49,7 @@ function UserFavouritesPage({
     <div className="mx-auto w-full max-w-[1200px] px-4 pb-16 pt-10 sm:px-7 lg:px-10">
       <Link
         href={userHref(name)}
+        transitionTypes={["nav-back"]}
         className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
       >
         ← {name}
@@ -104,7 +105,11 @@ function UserFavouritesPage({
         className="mt-10 flex items-center justify-between border-t border-border-soft pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
       >
         {page > 1 ? (
-          <Link href={userFavouritesHref(name, page - 1)} className={linkClass}>
+          <Link
+            href={userFavouritesHref(name, page - 1)}
+            transitionTypes={["nav-back"]}
+            className={linkClass}
+          >
             Previous
           </Link>
         ) : (
@@ -112,7 +117,11 @@ function UserFavouritesPage({
         )}
         <span>Page {page}</span>
         {data.hasNextPage ? (
-          <Link href={userFavouritesHref(name, page + 1)} className={linkClass}>
+          <Link
+            href={userFavouritesHref(name, page + 1)}
+            transitionTypes={["nav-forward"]}
+            className={linkClass}
+          >
             Next
           </Link>
         ) : (

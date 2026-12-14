@@ -31,7 +31,11 @@ export async function MediaEpisodesSection({ id }: { id: number | null }) {
 
   return (
     <div className="mx-auto w-full max-w-[1100px] px-4 pb-16 pt-10 sm:px-7 lg:px-10">
-      <Link href={animeHref(media.id)} className="group flex items-center gap-4 focus-ring">
+      <Link
+        href={animeHref(media.id)}
+        transitionTypes={["nav-back"]}
+        className="group flex items-center gap-4 focus-ring"
+      >
         <div className="relative h-20 w-14 shrink-0 overflow-hidden rounded-[2px] bg-surface-2">
           {cover ? (
             <MediaImage

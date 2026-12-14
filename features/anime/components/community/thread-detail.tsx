@@ -32,7 +32,7 @@ export async function ThreadDetailSection({ id, page }: { id: number | null; pag
 
   return (
     <div className="mx-auto w-full max-w-[900px] px-4 pb-16 pt-10 sm:px-7 lg:px-10">
-      <Link href={threadsHref()} className={linkClass}>
+      <Link href={threadsHref()} transitionTypes={["nav-back"]} className={linkClass}>
         ← All threads
       </Link>
 
@@ -135,7 +135,11 @@ export async function ThreadDetailSection({ id, page }: { id: number | null; pag
           className="mt-8 flex items-center justify-between border-t border-border-soft pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
         >
           {page > 1 ? (
-            <Link href={threadHref(thread.id, page - 1)} className={linkClass}>
+            <Link
+              href={threadHref(thread.id, page - 1)}
+              transitionTypes={["nav-back"]}
+              className={linkClass}
+            >
               Previous
             </Link>
           ) : (
@@ -145,7 +149,11 @@ export async function ThreadDetailSection({ id, page }: { id: number | null; pag
             Page {page} of {totalPages}
           </span>
           {pageInfo.hasNextPage ? (
-            <Link href={threadHref(thread.id, page + 1)} className={linkClass}>
+            <Link
+              href={threadHref(thread.id, page + 1)}
+              transitionTypes={["nav-forward"]}
+              className={linkClass}
+            >
               Next
             </Link>
           ) : (

@@ -1,12 +1,26 @@
 import { ViewTransition } from "react";
 
 /**
- * Minimal page crossfade — a plain opacity fade with no directional movement.
- * Wrap page-level content so navigations stay subtle instead of sliding.
+ * Page-level transition. Untyped navigations (tab switches, refresh) get a
+ * plain opacity crossfade; links tagged with `transitionTypes` (see
+ * `lib/routes` call sites: cards forward, back-links backward) slide in the
+ * matching direction, per the Next.js view-transitions guide.
  */
 export function PageTransition({ children }: { children: React.ReactNode }) {
   return (
-    <ViewTransition enter="page-fade-in" exit="page-fade-out" default="none">
+    <ViewTransition
+      enter={{
+        "nav-forward": "nav-forward-in",
+        "nav-back": "nav-back-in",
+        default: "page-fade-in",
+      }}
+      exit={{
+        "nav-forward": "nav-forward-out",
+        "nav-back": "nav-back-out",
+        default: "page-fade-out",
+      }}
+      default="none"
+    >
       {children}
     </ViewTransition>
   );

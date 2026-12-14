@@ -96,7 +96,11 @@ export async function RecommendationsSection({
         className="mt-8 flex items-center justify-between border-t border-border-soft pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
       >
         {page > 1 ? (
-          <Link href={recommendationsHref(mediaId, page - 1)} className={linkClass}>
+          <Link
+            href={recommendationsHref(mediaId, page - 1)}
+            transitionTypes={["nav-back"]}
+            className={linkClass}
+          >
             Previous
           </Link>
         ) : (
@@ -106,7 +110,11 @@ export async function RecommendationsSection({
           Page {page} of {totalPages}
         </span>
         {pageInfo.hasNextPage ? (
-          <Link href={recommendationsHref(mediaId, page + 1)} className={linkClass}>
+          <Link
+            href={recommendationsHref(mediaId, page + 1)}
+            transitionTypes={["nav-forward"]}
+            className={linkClass}
+          >
             Next
           </Link>
         ) : (

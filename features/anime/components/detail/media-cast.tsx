@@ -41,7 +41,11 @@ export async function MediaCastSection({
 
   return (
     <div className="mx-auto w-full max-w-[1100px] px-4 pb-16 pt-10 sm:px-7 lg:px-10">
-      <Link href={mediaHref(media)} className="group flex items-center gap-4 focus-ring">
+      <Link
+        href={mediaHref(media)}
+        transitionTypes={["nav-back"]}
+        className="group flex items-center gap-4 focus-ring"
+      >
         <div className="relative h-20 w-14 shrink-0 overflow-hidden rounded-[2px] bg-surface-2">
           {cover ? (
             <MediaImage

@@ -35,6 +35,7 @@ export async function ReviewsIndex({ page }: { page: number }) {
         {page > 1 ? (
           <Link
             href={reviewsHref(page - 1)}
+            transitionTypes={["nav-back"]}
             className="underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
           >
             Previous
@@ -48,6 +49,7 @@ export async function ReviewsIndex({ page }: { page: number }) {
         {pageInfo.hasNextPage ? (
           <Link
             href={reviewsHref(page + 1)}
+            transitionTypes={["nav-forward"]}
             className="underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
           >
             Next

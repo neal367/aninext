@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ViewTransition } from "react";
 
 import { MediaImage } from "@/components/ui/media-image";
 import { SourceErrorPanel } from "@/components/ui/source-error";
@@ -61,6 +62,7 @@ export function FranchisePage({
     <div className="mx-auto w-full max-w-[1000px] px-4 pb-16 pt-10 sm:px-7 lg:px-10">
       <Link
         href={mediaHref(media)}
+        transitionTypes={["nav-back"]}
         className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
       >
         ← Back to {title}
@@ -159,13 +161,15 @@ function FranchiseTimeline({
               <Link href={mediaHref(node)} className="group flex items-start gap-4 focus-ring">
                 <div className="relative h-24 w-16 shrink-0 overflow-hidden rounded-[2px] bg-surface-2">
                   {cover ? (
-                    <MediaImage
-                      src={cover}
-                      alt={title}
-                      fill
-                      sizes="64px"
-                      className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none"
-                    />
+                    <ViewTransition name={`media-cover-${node.id}`} share="morph" default="none">
+                      <MediaImage
+                        src={cover}
+                        alt={title}
+                        fill
+                        sizes="64px"
+                        className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none"
+                      />
+                    </ViewTransition>
                   ) : (
                     <span className="flex h-full items-center justify-center p-1 text-center font-mono text-[0.625rem] uppercase text-muted-foreground">
                       {title}

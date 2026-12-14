@@ -61,7 +61,10 @@ function SiteHeaderContent() {
   };
 
   return (
-    <header className="sticky top-0 z-50 border-b border-border-soft bg-background/75 backdrop-blur-2xl">
+    <header
+      style={{ viewTransitionName: "site-header" }}
+      className="sticky top-0 z-50 border-b border-border-soft bg-background/75 backdrop-blur-2xl"
+    >
       <div className="mx-auto flex h-14 w-full max-w-[1760px] items-center gap-8 px-4 sm:px-7 lg:px-10">
         <Link
           href="/"
@@ -106,12 +109,19 @@ function SiteHeaderContent() {
           <button
             type="button"
             onClick={() => document.dispatchEvent(new CustomEvent("open-search"))}
-            aria-label="Search anime and manga"
+            aria-label="Search anime, manga, people, and studios"
             aria-keyshortcuts="Control+K Meta+K"
             className="group flex h-9 items-center gap-2.5 rounded-sm px-2 text-muted-foreground transition-colors hover:text-foreground focus-ring"
           >
-            <SearchIcon aria-hidden="true" className="size-4" strokeWidth={1.5} />
-            <kbd className="hidden font-mono text-[0.8125rem] tracking-[0.12em] text-muted-foreground transition-colors group-hover:text-muted-foreground sm:inline">
+            <SearchIcon aria-hidden="true" className="size-4 md:hidden" strokeWidth={1.5} />
+            <span className="hidden h-9 w-60 items-center gap-2 rounded-full border border-border-soft bg-surface-1/60 px-3 text-[0.8125rem] text-muted-foreground transition-colors group-hover:border-signal/60 group-hover:text-foreground md:inline-flex lg:w-72">
+              <SearchIcon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.5} />
+              <span className="flex-1 text-left">Search anime, people, studios…</span>
+              <kbd className="font-mono text-[0.75rem] tracking-[0.12em] text-muted-foreground transition-colors group-hover:text-muted-foreground">
+                ⌘K
+              </kbd>
+            </span>
+            <kbd className="hidden font-mono text-[0.8125rem] tracking-[0.12em] text-muted-foreground transition-colors group-hover:text-muted-foreground sm:inline md:hidden">
               ⌘K
             </kbd>
           </button>
@@ -124,6 +134,7 @@ function SiteHeaderContent() {
 export function SiteHeaderFallback() {
   return (
     <header
+      style={{ viewTransitionName: "site-header" }}
       className="sticky top-0 z-50 border-b border-border-soft bg-background/75 backdrop-blur-2xl"
       aria-hidden
     >

@@ -1,6 +1,7 @@
 import { SearchIcon } from "lucide-react";
 import Link from "next/link";
 
+import { Crossfade } from "@/components/ui/crossfade";
 import { SourceErrorPanel } from "@/components/ui/source-error";
 import { getAdvancedSearch } from "@/features/anime/anime-queries";
 import {
@@ -177,7 +178,9 @@ function AdvancedSearchView({
           />
         </div>
       ) : (
-        <Results result={result} />
+        <Crossfade key={`${result.type}-${params.page}-${params.query}`}>
+          <Results result={result} />
+        </Crossfade>
       )}
 
       <SearchPagination params={params} hasNextPage={result.pageInfo.hasNextPage} />
@@ -202,6 +205,7 @@ function SearchPagination({
       {params.page > 1 ? (
         <Link
           href={searchHref({ ...params, page: params.page - 1 })}
+          transitionTypes={["nav-forward"]}
           className="underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
         >
           Previous
@@ -213,6 +217,7 @@ function SearchPagination({
       {hasNextPage ? (
         <Link
           href={searchHref({ ...params, page: params.page + 1 })}
+          transitionTypes={["nav-forward"]}
           className="underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
         >
           Next

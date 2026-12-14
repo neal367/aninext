@@ -81,7 +81,11 @@ export async function ThreadListSection({ sort, page }: { sort: ThreadSortParam;
         className="mt-8 flex items-center justify-between border-t border-border-soft pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
       >
         {page > 1 ? (
-          <Link href={threadsHref({ sort, page: page - 1 })} className={linkClass}>
+          <Link
+            href={threadsHref({ sort, page: page - 1 })}
+            transitionTypes={["nav-forward"]}
+            className={linkClass}
+          >
             Previous
           </Link>
         ) : (
@@ -91,7 +95,11 @@ export async function ThreadListSection({ sort, page }: { sort: ThreadSortParam;
           Page {page} of {totalPages}
         </span>
         {pageInfo.hasNextPage ? (
-          <Link href={threadsHref({ sort, page: page + 1 })} className={linkClass}>
+          <Link
+            href={threadsHref({ sort, page: page + 1 })}
+            transitionTypes={["nav-forward"]}
+            className={linkClass}
+          >
             Next
           </Link>
         ) : (

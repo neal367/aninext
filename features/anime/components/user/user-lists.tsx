@@ -1,6 +1,7 @@
 import { ListIcon } from "lucide-react";
 import Link from "next/link";
 
+import { Crossfade } from "@/components/ui/crossfade";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SourceErrorPanel } from "@/components/ui/source-error";
 import { getUserList } from "@/features/anime/anime-queries";
@@ -135,11 +136,13 @@ function UserLists({
           />
         </div>
       ) : (
-        <div className="mt-2 divide-y divide-border-soft border-b border-border-soft">
-          {data.entries.map((entry) => (
-            <UserListRow key={entry.id} entry={entry} type={params.type} />
-          ))}
-        </div>
+        <Crossfade key={`${params.type}-${params.status}-${params.sort}-${params.page}`}>
+          <div className="mt-2 divide-y divide-border-soft border-b border-border-soft">
+            {data.entries.map((entry) => (
+              <UserListRow key={entry.id} entry={entry} type={params.type} />
+            ))}
+          </div>
+        </Crossfade>
       )}
 
       <nav
@@ -149,6 +152,7 @@ function UserLists({
         {params.page > 1 ? (
           <Link
             href={userListHref(name, { ...params, page: params.page - 1 })}
+            transitionTypes={["nav-forward"]}
             className="underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
           >
             Previous
@@ -160,6 +164,7 @@ function UserLists({
         {data.pageInfo.hasNextPage ? (
           <Link
             href={userListHref(name, { ...params, page: params.page + 1 })}
+            transitionTypes={["nav-forward"]}
             className="underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
           >
             Next

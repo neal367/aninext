@@ -2,6 +2,7 @@ import { ActivityIcon, ExternalLinkIcon, MessageSquareIcon } from "lucide-react"
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { Crossfade } from "@/components/ui/crossfade";
 import { MediaImage } from "@/components/ui/media-image";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SourceErrorPanel } from "@/components/ui/source-error";
@@ -104,11 +105,13 @@ export async function ActivityFeedSection({
           />
         </div>
       ) : (
-        <div className="mt-6 divide-y divide-border-soft border-t border-border-soft">
-          {items.map((item) => (
-            <ActivityRow key={item.id} item={item} />
-          ))}
-        </div>
+        <Crossfade key={`${type}-${page}`}>
+          <div className="mt-6 divide-y divide-border-soft border-t border-border-soft">
+            {items.map((item) => (
+              <ActivityRow key={item.id} item={item} />
+            ))}
+          </div>
+        </Crossfade>
       )}
 
       <nav
@@ -116,7 +119,11 @@ export async function ActivityFeedSection({
         className="mt-8 flex items-center justify-between border-t border-border-soft pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
       >
         {page > 1 ? (
-          <Link href={hrefFor({ type, page: page - 1 })} className={linkClass}>
+          <Link
+            href={hrefFor({ type, page: page - 1 })}
+            transitionTypes={["nav-forward"]}
+            className={linkClass}
+          >
             Previous
           </Link>
         ) : (
@@ -126,7 +133,11 @@ export async function ActivityFeedSection({
           Page {page} of {totalPages}
         </span>
         {pageInfo.hasNextPage ? (
-          <Link href={hrefFor({ type, page: page + 1 })} className={linkClass}>
+          <Link
+            href={hrefFor({ type, page: page + 1 })}
+            transitionTypes={["nav-forward"]}
+            className={linkClass}
+          >
             Next
           </Link>
         ) : (
