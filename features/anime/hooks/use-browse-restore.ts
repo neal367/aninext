@@ -72,7 +72,52 @@ export function useBrowseRestore({
   const done = useRef(false);
   const busy = useRef(false);
   const attempts = useRef(0);
+  const interrupted = useRef(false);
+  const holdTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const [retryTick, setRetryTick] = useState(0);
+
+  const cancelRestore = useCallback(() => {
+    interrupted.current = true;
+    if (holdTimer.current) {
+      clearInterval(holdTimer.current);
+      holdTimer.current = null;
+    }
+  }, []);
+
+  // A reader who scrolls, taps, or presses a paging key during the replay has
+  // taken over the viewport. Stop re-asserting the saved offset immediately:
+  // otherwise the hold timer and the loading pages fight their scroll.
+  useEffect(() => {
+    if (targetPages === null && scrollY <= 0) return;
+
+    const onScrollIntent = () => cancelRestore();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "].includes(event.key)) {
+        cancelRestore();
+      }
+    };
+    const options = { passive: true, capture: true } as const;
+
+    window.addEventListener("wheel", onScrollIntent, options);
+    window.addEventListener("touchstart", onScrollIntent, options);
+    window.addEventListener("touchmove", onScrollIntent, options);
+    window.addEventListener("pointerdown", onScrollIntent, options);
+    window.addEventListener("keydown", onKeyDown, true);
+
+    return () => {
+      window.removeEventListener("wheel", onScrollIntent, options);
+      window.removeEventListener("touchstart", onScrollIntent, options);
+      window.removeEventListener("touchmove", onScrollIntent, options);
+      window.removeEventListener("pointerdown", onScrollIntent, options);
+      window.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [cancelRestore, scrollY, targetPages]);
+
+  useEffect(() => {
+    return () => {
+      if (holdTimer.current) clearInterval(holdTimer.current);
+    };
+  }, []);
 
   /**
    * Restore the saved offset once the document is actually tall enough.
@@ -85,7 +130,7 @@ export function useBrowseRestore({
    */
   const scrollToSaved = useCallback(
     (attempt = 0) => {
-      if (scrollY <= 0) return;
+      if (scrollY <= 0 || interrupted.current) return;
 
       // Only the end of the document is definitive: until it is tall enough to
       // hold the saved offset, any scroll is clamped to whatever currently fits
@@ -115,6 +160,11 @@ export function useBrowseRestore({
       done.current = true;
       busy.current = false;
       syncPage(pageCount);
+
+      // The reader interacted while the replay was loading. Keep the depth
+      // cursor in sync, but never move the viewport after that.
+      if (interrupted.current) return;
+
       scrollToSaved();
 
       // Hold the position for a moment after landing.
@@ -125,11 +175,19 @@ export function useBrowseRestore({
       // Re-asserting for a short window closes that race and then stops — the
       // reader's own scrolling is never fought after that.
       let holds = 0;
-      const holdTimer = setInterval(() => {
+      holdTimer.current = setInterval(() => {
+        if (interrupted.current) {
+          if (holdTimer.current) clearInterval(holdTimer.current);
+          holdTimer.current = null;
+          return;
+        }
         holds += 1;
         const drifted = Math.abs(window.scrollY - scrollY) > 8;
         if (drifted) scrollToSaved();
-        if (holds >= RESTORE_HOLD_TICKS) clearInterval(holdTimer);
+        if (holds >= RESTORE_HOLD_TICKS) {
+          if (holdTimer.current) clearInterval(holdTimer.current);
+          holdTimer.current = null;
+        }
       }, RESTORE_HOLD_INTERVAL_MS);
     },
     [scrollToSaved, scrollY, syncPage],
