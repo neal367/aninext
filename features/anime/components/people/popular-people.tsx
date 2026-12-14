@@ -18,6 +18,7 @@ import { EmptyState } from "../shared/empty-state";
 import type { Route } from "next";
 
 type PeopleKind = "characters" | "staff";
+import { parsePageParam } from "@/lib/page-params";
 
 const KIND_META: Record<
   PeopleKind,
@@ -37,12 +38,6 @@ const KIND_META: Record<
   },
 };
 
-function parsePage(value: string | string[] | undefined): number {
-  const raw = Array.isArray(value) ? value[0] : value;
-  if (!raw || !/^\d+$/.test(raw)) return 1;
-  return Math.min(20, Math.max(1, Number(raw)));
-}
-
 export async function PopularPeopleSection({
   kind,
   page,
@@ -50,7 +45,7 @@ export async function PopularPeopleSection({
   kind: PeopleKind;
   page: string | string[] | undefined;
 }) {
-  const safePage = parsePage(page);
+  const safePage = parsePageParam(page, 20);
   const result = await safeRead(() =>
     kind === "characters" ? getPopularCharacters(safePage) : getPopularStaff(safePage),
   );

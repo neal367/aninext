@@ -17,7 +17,7 @@ export async function AnimeHeroSection({ id }: { id: number | null }) {
   return <AnimeHero media={result.data.media} />;
 }
 
-export function AnimeHero({ media }: { media: Media }) {
+function AnimeHero({ media }: { media: Media }) {
   return <MediaHero media={media} kind="anime" />;
 }
 

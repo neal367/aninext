@@ -6,14 +6,9 @@ import {
   UserFavouritesSection,
   UserFavouritesSkeleton,
 } from "@/features/anime/components/user/user-favourites";
+import { parsePageParam } from "@/lib/page-params";
 
 import type { Metadata } from "next";
-
-function parsePage(value: string | string[] | undefined): number {
-  const raw = Array.isArray(value) ? value[0] : value;
-  if (!raw || !/^\d+$/.test(raw)) return 1;
-  return Math.min(500, Math.max(1, Number(raw)));
-}
 
 export async function generateMetadata({
   params,
@@ -35,7 +30,7 @@ export default function UserFavouritesPage({
       <Suspense fallback={<UserFavouritesSkeleton />}>
         {Promise.all([params, searchParams]).then(([{ name }, sp]) => (
           <PageTransition>
-            <UserFavouritesSection name={name} page={parsePage(sp["page"])} />
+            <UserFavouritesSection name={name} page={parsePageParam(sp["page"], 500)} />
           </PageTransition>
         ))}
       </Suspense>

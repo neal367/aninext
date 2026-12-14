@@ -19,7 +19,7 @@ export const STATUS_LABELS: Record<string, string> = {
   HIATUS: "Hiatus",
 };
 
-export const SOURCE_LABELS: Record<string, string> = {
+const SOURCE_LABELS: Record<string, string> = {
   ORIGINAL: "Original",
   MANGA: "Manga",
   LIGHT_NOVEL: "Light novel",
@@ -37,7 +37,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   PICTURE_BOOK: "Picture book",
 };
 
-export const COUNTRY_LABELS: Record<string, string> = {
+const COUNTRY_LABELS: Record<string, string> = {
   JP: "Japan",
   KR: "South Korea",
   CN: "China",

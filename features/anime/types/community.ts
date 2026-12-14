@@ -18,7 +18,7 @@ export interface TextActivityItem {
   user: ActivityUser;
 }
 
-export interface ListActivityItem {
+interface ListActivityItem {
   kind: "list";
   id: number;
   status: string;

@@ -8,7 +8,7 @@ import type {
 } from "../types/anime";
 
 /** The subset of a media entry needed by the franchise timeline. */
-export type FranchiseNode = Pick<Media, "id" | "title" | "coverImage"> & {
+type FranchiseNode = Pick<Media, "id" | "title" | "coverImage"> & {
   format?: MediaFormat | undefined;
   seasonYear?: number | undefined;
   episodes?: number | undefined;

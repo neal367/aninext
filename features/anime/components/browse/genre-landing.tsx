@@ -24,7 +24,7 @@ export async function GenreLandingSection({ genre }: { genre: string | null }) {
   return <GenreLandingPage data={result.data} />;
 }
 
-export function GenreLandingPage({ data }: { data: GenreLanding }) {
+function GenreLandingPage({ data }: { data: GenreLanding }) {
   const animeHref = `/anime/trending?genre=${encodeURIComponent(data.genre)}` as Route<string>;
   const mangaHref = `/manga/trending?genre=${encodeURIComponent(data.genre)}` as Route<string>;
 

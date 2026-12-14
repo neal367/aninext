@@ -31,7 +31,7 @@ export const pageInfo = type({
 
 // Manga entries share the Media object but add MANGA/NOVEL/ONE_SHOT formats.
 // The browse filter whitelist stays anime-only; this one validates responses.
-export const MEDIA_FORMATS: readonly string[] = [...FILTER_FORMATS, "MANGA", "NOVEL", "ONE_SHOT"];
+const MEDIA_FORMATS: readonly string[] = [...FILTER_FORMATS, "MANGA", "NOVEL", "ONE_SHOT"];
 
 export const mediaType = type("string | null").pipe((value): MediaType | undefined => {
   if (value === null) return undefined;

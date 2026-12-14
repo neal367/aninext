@@ -84,7 +84,7 @@ export function stripHtml(value?: string): string | undefined {
   return text || undefined;
 }
 
-export type AiringPhase = "upcoming" | "live" | "aired";
+type AiringPhase = "upcoming" | "live" | "aired";
 
 export function getAiringPhase(airingAt: number, now = Date.now() / 1000): AiringPhase {
   if (airingAt > now) return "upcoming";

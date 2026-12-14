@@ -5,15 +5,9 @@ import { getMangaPageBatch } from "@/features/anime/anime-queries";
 import { MediaCastSection, MediaCastSkeleton } from "@/features/anime/components/detail/media-cast";
 import { parseEntityId } from "@/features/anime/lib/entity";
 import { getMediaTitle } from "@/features/anime/lib/media-helpers";
+import { parsePageParam } from "@/lib/page-params";
 
 import type { Metadata } from "next";
-
-function parsePage(value: string | string[] | undefined): number {
-  if (typeof value !== "string" || !/^\d+$/.test(value)) return 1;
-  const page = Number(value);
-  if (!Number.isSafeInteger(page) || page <= 0) return 1;
-  return Math.min(page, 100);
-}
 
 export async function generateMetadata({
   params,
@@ -41,7 +35,11 @@ export default function MangaCastPage({ params, searchParams }: PageProps<"/mang
     <ErrorBoundary title="Cast failed to load">
       <Suspense fallback={<MediaCastSkeleton />}>
         {Promise.all([params, searchParams]).then(([{ id }, sp]) => (
-          <MediaCastSection id={parseEntityId(id)} mediaType="MANGA" page={parsePage(sp["page"])} />
+          <MediaCastSection
+            id={parseEntityId(id)}
+            mediaType="MANGA"
+            page={parsePageParam(sp["page"], 100)}
+          />
         ))}
       </Suspense>
     </ErrorBoundary>

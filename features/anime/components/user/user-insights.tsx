@@ -109,6 +109,7 @@ function InsightCard({
     .sort((a, b) => statusOrder(a.status) - statusOrder(b.status));
   const total = statuses.reduce((sum, entry) => sum + entry.count, 0);
   const years = topReleaseYears(bucket.releaseYears);
+  const maxYearCount = years[0]?.count ?? 1;
 
   if (statuses.length === 0 && years.length === 0) return null;
 
@@ -164,7 +165,7 @@ function InsightCard({
                 <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
                   <span
                     className="block h-full rounded-full bg-signal/70"
-                    style={{ width: `${(year.count / years[0]!.count) * 100}%` }}
+                    style={{ width: `${(year.count / maxYearCount) * 100}%` }}
                   />
                 </span>
                 <span className="w-10 shrink-0 text-right font-mono text-[0.6875rem] tabular-nums text-foreground/70">

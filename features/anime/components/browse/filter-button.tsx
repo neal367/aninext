@@ -4,7 +4,7 @@ import { XIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-export type FilterOption = { value: string; label: string };
+type FilterOption = { value: string; label: string };
 
 export function FilterButton({
   active,

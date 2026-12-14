@@ -9,7 +9,7 @@ import type {
 } from "@/features/anime/types/anime";
 import type { Metadata } from "next";
 
-export interface CollectionConfig {
+interface CollectionConfig {
   title: string;
   heading: string;
   description: string;

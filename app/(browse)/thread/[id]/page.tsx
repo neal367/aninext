@@ -9,14 +9,9 @@ import {
 } from "@/features/anime/components/community/thread-detail";
 import { parseEntityId } from "@/features/anime/lib/entity";
 import { stripHtml } from "@/features/anime/lib/media-helpers";
+import { parsePageParam } from "@/lib/page-params";
 
 import type { Metadata } from "next";
-
-function parsePage(value: string | string[] | undefined): number {
-  const raw = Array.isArray(value) ? value[0] : value;
-  if (!raw || !/^\d+$/.test(raw)) return 1;
-  return Math.min(500, Math.max(1, Number(raw)));
-}
 
 export async function generateMetadata({
   params,
@@ -45,7 +40,7 @@ export default function ThreadPage({ params, searchParams }: PageProps<"/thread/
       <Suspense fallback={<ThreadDetailSkeleton />}>
         {Promise.all([params, searchParams]).then(([{ id }, sp]) => (
           <PageTransition>
-            <ThreadDetailSection id={parseEntityId(id)} page={parsePage(sp["page"])} />
+            <ThreadDetailSection id={parseEntityId(id)} page={parsePageParam(sp["page"], 500)} />
           </PageTransition>
         ))}
       </Suspense>

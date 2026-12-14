@@ -39,7 +39,7 @@ export async function AnimeDetailBot({ id }: { id: number | null }) {
   return <AnimeDetail batch={result.data} />;
 }
 
-export function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAnimePageBatch>> }) {
+function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAnimePageBatch>> }) {
   const { media, characters, recommendations, airingSchedule, relations, staff, reviews } = batch;
   if (!media) notFound();
 

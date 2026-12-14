@@ -50,23 +50,3 @@ function Deferred({ children }: { children: ReactNode }) {
  * Kept together so the whole time-dependent run is one browser-only subtree
  * rather than several, and so call sites stay a single element.
  */
-export function AiringPhaseText({
-  phase,
-  countdown,
-  className,
-  separator = " · ",
-}: {
-  phase?: string;
-  countdown?: string;
-  className?: string;
-  separator?: string;
-}) {
-  const parts = [phase, countdown].filter(Boolean);
-  if (parts.length === 0) return null;
-
-  return (
-    <span className={cn(className)}>
-      <BrowserOnly fallback={<span aria-hidden>—</span>}>{parts.join(separator)}</BrowserOnly>
-    </span>
-  );
-}

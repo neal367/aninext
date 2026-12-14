@@ -6,18 +6,13 @@ import { SourceErrorPanel } from "@/components/ui/source-error";
 import { getPopularStudios, type PopularStudios } from "@/features/anime/anime-queries";
 import { formatCount } from "@/features/anime/lib/entity-format";
 import { safeRead } from "@/features/anime/lib/safe-read";
+import { parsePageParam } from "@/lib/page-params";
 import { studioHref } from "@/lib/routes";
 
 import { EmptyState } from "../shared/empty-state";
 
-function parsePage(value: string | string[] | undefined): number {
-  const raw = Array.isArray(value) ? value[0] : value;
-  if (!raw || !/^\d+$/.test(raw)) return 1;
-  return Math.min(20, Math.max(1, Number(raw)));
-}
-
 export async function PopularStudiosSection({ page }: { page: string | string[] | undefined }) {
-  const safePage = parsePage(page);
+  const safePage = parsePageParam(page, 20);
   const result = await safeRead(() => getPopularStudios(safePage));
   if ("error" in result) return <SourceErrorPanel info={result.error} />;
 

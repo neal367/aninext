@@ -1,3 +1,4 @@
+import "server-only";
 import { cacheTag, cacheLife } from "next/cache";
 
 import { anilistFetch } from "@/lib/anilist";

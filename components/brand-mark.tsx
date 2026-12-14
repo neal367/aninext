@@ -7,7 +7,7 @@
  * display explicitly and no text sits directly inside a block container.
  */
 export const BRAND_SIGNAL = "#ff5433";
-export const BRAND_INK = "#fff8f4";
+const BRAND_INK = "#fff8f4";
 
 export function BrandMark({
   size,

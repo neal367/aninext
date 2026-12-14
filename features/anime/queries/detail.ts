@@ -1,3 +1,4 @@
+import "server-only";
 import { cacheTag, cacheLife } from "next/cache";
 
 import { anilistFetch } from "@/lib/anilist";
@@ -267,7 +268,7 @@ const ANIME_PAGE_BATCH_QUERY = `
   }
 `;
 
-export interface AnimePageBatch {
+interface AnimePageBatch {
   media: Media | null;
   characters: CharacterEdge[];
   staff: StaffEdge[];
@@ -350,7 +351,7 @@ const ANIME_CALENDAR_QUERY = `
   }
 `;
 
-export interface AnimeCalendar {
+interface AnimeCalendar {
   media: Media;
   schedule: AiringScheduleNode[];
 }
@@ -532,7 +533,7 @@ export async function getFranchise(id: number, mediaType: MediaType = "ANIME"): 
   };
 }
 
-export interface FranchiseGraph {
+interface FranchiseGraph {
   media: Media | null;
   entries: FranchiseEntry[];
   /** True when depth/budget caps left part of the graph unexplored. */

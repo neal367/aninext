@@ -25,7 +25,7 @@ import type {
   UserStatsInsights,
 } from "../../types/anime";
 
-export const MEDIA_LIST_STATUSES: readonly string[] = [
+const MEDIA_LIST_STATUSES: readonly string[] = [
   "CURRENT",
   "PLANNING",
   "COMPLETED",

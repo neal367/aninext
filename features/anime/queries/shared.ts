@@ -30,7 +30,7 @@ export const MEDIA_CARD_FIELDS = `
 
 // Grid cards clamp the synopsis to three lines (~220 characters), so the full
 // multi-KB description only inflates the cache entry and the RSC payload.
-export const CARD_SYNOPSIS_CHARS = 220;
+const CARD_SYNOPSIS_CHARS = 220;
 
 export function trimCardMedia(media: Media): Media {
   const description = stripHtml(media.description);

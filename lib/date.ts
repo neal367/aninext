@@ -23,8 +23,8 @@ const MINUTES_PER_DAY = 1_440;
 const pad2 = (value: number): string => String(value).padStart(2, "0");
 
 /** Valid range of a real-world UTC offset, in minutes east of UTC. */
-export const MIN_UTC_OFFSET_MINUTES = -12 * 60;
-export const MAX_UTC_OFFSET_MINUTES = 14 * 60;
+const MIN_UTC_OFFSET_MINUTES = -12 * 60;
+const MAX_UTC_OFFSET_MINUTES = 14 * 60;
 
 /** Whether a number can represent a real-world timezone offset. */
 export function isValidUtcOffsetMinutes(offsetMinutes: number): boolean {

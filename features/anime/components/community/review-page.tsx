@@ -35,7 +35,7 @@ export async function ReviewPageSection({ id }: { id: number | null }) {
   return <ReviewPage review={result.data} />;
 }
 
-export function ReviewPage({ review }: { review: Review }) {
+function ReviewPage({ review }: { review: Review }) {
   const media = review.media;
   const title = media ? getTitle(media.title) : "AniList review";
   const cover = media ? getCover(media.coverImage, "medium") : undefined;

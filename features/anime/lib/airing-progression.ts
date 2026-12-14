@@ -6,7 +6,7 @@ import type { AiringProgressionPoint } from "../types/anime";
  * the points are thinned evenly (first and last always kept) before they
  * enter the cache entry and the RSC payload.
  */
-export const MAX_PROGRESSION_POINTS = 120;
+const MAX_PROGRESSION_POINTS = 120;
 
 export function downsampleProgression(
   points: readonly AiringProgressionPoint[],

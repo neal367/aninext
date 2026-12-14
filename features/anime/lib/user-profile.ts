@@ -1,3 +1,5 @@
+import { parsePageParam } from "@/lib/page-params";
+
 import type { MediaListSort, MediaListStatus, MediaType } from "../types/anime";
 import type { Route } from "next";
 
@@ -65,8 +67,7 @@ export function parseUserListParams(
   const statusValue = firstString(searchParams["status"])?.trim().toLowerCase();
   const status = STATUS_BY_PARAM.get(statusValue ?? "") ?? "current";
 
-  const pageValue = firstString(searchParams["page"]) ?? "";
-  const page = /^\d+$/.test(pageValue) ? Math.min(500, Math.max(1, Number(pageValue))) : 1;
+  const page = parsePageParam(searchParams["page"], 500);
 
   const sortValue = firstString(searchParams["sort"])?.trim().toLowerCase();
   const sort = SORT_BY_PARAM.get(sortValue ?? "") ?? "updated";

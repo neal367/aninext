@@ -2,7 +2,7 @@ import { addDays, calendarDayFromEpoch } from "@/lib/date";
 
 import type { UserActivityPoint } from "../types/anime";
 
-export interface ActivityCell {
+interface ActivityCell {
   day: string;
   amount: number;
   level: number;

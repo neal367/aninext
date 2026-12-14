@@ -6,16 +6,11 @@ import {
   ActivityFeedSkeleton,
   UserActivitySection,
 } from "@/features/anime/components/community/activity-feed";
+import { parsePageParam } from "@/lib/page-params";
 import { userActivityHref } from "@/lib/routes";
 
 import type { ActivityTypeParam } from "@/features/anime/types/anime";
 import type { Metadata } from "next";
-
-function parsePage(value: string | string[] | undefined): number {
-  const raw = Array.isArray(value) ? value[0] : value;
-  if (!raw || !/^\d+$/.test(raw)) return 1;
-  return Math.min(100, Math.max(1, Number(raw)));
-}
 
 function parseType(value: string | string[] | undefined): ActivityTypeParam {
   const raw = Array.isArray(value) ? value[0] : value;
@@ -46,7 +41,7 @@ export default function UserActivityPage({
             <UserActivitySection
               name={name}
               type={parseType(sp["type"])}
-              page={parsePage(sp["page"])}
+              page={parsePageParam(sp["page"], 100)}
               hrefFor={(options) => userActivityHref(name, options)}
             />
           </PageTransition>

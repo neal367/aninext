@@ -4,15 +4,9 @@ import {
   ReviewsIndex,
   ReviewsIndexSkeleton,
 } from "@/features/anime/components/community/reviews-index";
+import { parsePageParam } from "@/lib/page-params";
 
 import type { Metadata } from "next";
-
-function parsePage(value: string | string[] | undefined): number {
-  if (typeof value !== "string" || !/^\d+$/.test(value)) return 1;
-  const page = Number(value);
-  if (!Number.isSafeInteger(page) || page <= 0) return 1;
-  return Math.min(page, 100);
-}
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
@@ -38,7 +32,7 @@ export default function ReviewsPage({ searchParams }: PageProps<"/reviews">) {
 
       <Suspense fallback={<ReviewsIndexSkeleton />}>
         {searchParams.then((sp) => (
-          <ReviewsIndex page={parsePage(sp["page"])} />
+          <ReviewsIndex page={parsePageParam(sp["page"], 100)} />
         ))}
       </Suspense>
     </div>

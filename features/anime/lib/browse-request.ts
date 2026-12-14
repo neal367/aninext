@@ -16,11 +16,11 @@ import type {
  * consumed, instead of trusting the props that happened to render the page.
  */
 
-export const BROWSE_PAGE_MIN = 1;
+const BROWSE_PAGE_MIN = 1;
 // No collection has anywhere near this many pages. The ceiling exists only to
 // stop a crafted request from turning `page` into an arbitrary integer.
 export const BROWSE_PAGE_MAX = 500;
-export const BROWSE_PAGE_SIZE_MIN = 1;
+const BROWSE_PAGE_SIZE_MIN = 1;
 // AniList's Page input caps perPage at 50.
 export const BROWSE_PAGE_SIZE_MAX = 50;
 export const BROWSE_DEFAULT_PAGE_SIZE = 25;

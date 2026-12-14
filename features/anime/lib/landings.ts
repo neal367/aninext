@@ -10,7 +10,7 @@ import { formatCountry, formatFormat, formatSource } from "./labels";
 
 import type { MediaCountry, MediaFormat, MediaSource } from "../types/anime";
 
-export interface LandingDef<T> {
+interface LandingDef<T> {
   /** Canonical (AniList-cased) value. */
   value: T;
   /** URL segment (lowercase, readable). */

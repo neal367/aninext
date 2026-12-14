@@ -19,7 +19,7 @@ const MAX_BROWSE_ENTRIES = 12;
 /** A depth beyond this is treated as corrupt rather than replayed. */
 export const MAX_RESTORE_PAGES = 25;
 
-export interface BrowseState {
+interface BrowseState {
   /** Loaded page count. */
   n?: unknown;
   /** Scroll offset in pixels. */

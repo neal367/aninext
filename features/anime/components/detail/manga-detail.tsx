@@ -38,7 +38,7 @@ export async function MangaDetailBot({ id }: { id: number | null }) {
   return <MangaDetail batch={result.data} />;
 }
 
-export function MangaDetail({ batch }: { batch: MangaPageBatch }) {
+function MangaDetail({ batch }: { batch: MangaPageBatch }) {
   const { media, characters, recommendations, relations, staff, reviews } = batch;
   if (!media) notFound();
 

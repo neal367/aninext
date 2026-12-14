@@ -6,6 +6,7 @@ import {
   ThreadListSection,
   ThreadListSkeleton,
 } from "@/features/anime/components/community/thread-index";
+import { parsePageParam } from "@/lib/page-params";
 
 import type { ThreadSortParam } from "@/features/anime/anime-queries";
 import type { Metadata } from "next";
@@ -16,12 +17,6 @@ export const metadata: Metadata = {
   alternates: { canonical: "/threads" },
   robots: { index: false, follow: true },
 };
-
-function parsePage(value: string | string[] | undefined): number {
-  const raw = Array.isArray(value) ? value[0] : value;
-  if (!raw || !/^\d+$/.test(raw)) return 1;
-  return Math.min(100, Math.max(1, Number(raw)));
-}
 
 function parseSort(value: string | string[] | undefined): ThreadSortParam {
   const raw = Array.isArray(value) ? value[0] : value;
@@ -34,7 +29,10 @@ export default function ThreadsPage({ searchParams }: PageProps<"/threads">) {
       <Suspense fallback={<ThreadListSkeleton />}>
         {searchParams.then((sp) => (
           <PageTransition>
-            <ThreadListSection sort={parseSort(sp["sort"])} page={parsePage(sp["page"])} />
+            <ThreadListSection
+              sort={parseSort(sp["sort"])}
+              page={parsePageParam(sp["page"], 100)}
+            />
           </PageTransition>
         ))}
       </Suspense>

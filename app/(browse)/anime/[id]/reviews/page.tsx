@@ -8,16 +8,10 @@ import {
 } from "@/features/anime/components/community/media-reviews";
 import { parseEntityId } from "@/features/anime/lib/entity";
 import { getMediaTitle } from "@/features/anime/lib/media-helpers";
+import { parsePageParam } from "@/lib/page-params";
 
 import type { MediaReviewSort } from "@/features/anime/types/anime";
 import type { Metadata } from "next";
-
-function parsePage(value: string | string[] | undefined): number {
-  if (typeof value !== "string" || !/^\d+$/.test(value)) return 1;
-  const page = Number(value);
-  if (!Number.isSafeInteger(page) || page <= 0) return 1;
-  return Math.min(page, 100);
-}
 
 function parseSort(value: string | string[] | undefined): MediaReviewSort {
   return value === "newest" || value === "score" ? value : "rating";
@@ -55,7 +49,7 @@ export default function AnimeReviewsPage({
           <MediaReviewsSection
             id={parseEntityId(id)}
             mediaType="ANIME"
-            page={parsePage(sp["page"])}
+            page={parsePageParam(sp["page"], 100)}
             sort={parseSort(sp["sort"])}
           />
         ))}

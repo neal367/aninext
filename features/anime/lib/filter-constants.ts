@@ -122,64 +122,6 @@ export function isMultiFilter(key: FacetFilterKey): boolean {
   return MULTI_FILTER_KEYS.includes(key as (typeof MULTI_FILTER_KEYS)[number]);
 }
 
-export const FILTER_TYPE_LABELS: Record<FilterKey, string> = {
-  search: "Search",
-  genre: "Genre",
-  tag: "Tag",
-  genreExclude: "Exclude genre",
-  tagExclude: "Exclude tag",
-  format: "Format",
-  status: "Status",
-  season: "Season",
-  year: "Year",
-  country: "Country",
-  sort: "Sort",
-  score: "Score",
-  popularity: "Popularity",
-  scoreMax: "Max score",
-  popularityMax: "Max popularity",
-  length: "Length",
-  source: "Source",
-  tagRank: "Tag relevance",
-  provider: "Licensed by",
-  studio: "Studio",
-  character: "Character",
-  decade: "Decade",
-  isAdult: "Content",
-};
-
-export const FILTER_ORDER: FilterKey[] = [
-  "search",
-  "genre",
-  "genreExclude",
-  "tag",
-  "tagExclude",
-  "format",
-  "status",
-  "season",
-  "year",
-  "country",
-  "sort",
-  "score",
-  "popularity",
-  "scoreMax",
-  "popularityMax",
-  "length",
-  "source",
-  "tagRank",
-  "provider",
-  "studio",
-  "character",
-  "decade",
-  "isAdult",
-];
-
-/**
- * Client-side door: `useSearchParams()` projected into the form view-model.
- *
- * Uniqueness and validation belong to `readFilters`; this only adapts its
- * `undefined`-based `AnimeFilters` to the empty-string defaults the inputs need.
- */
 export function getFilterState(searchParams: SearchParamReader): FilterState {
   return filterStateFromFilters(readFilters(searchParams));
 }
