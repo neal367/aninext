@@ -12,14 +12,14 @@ export function MediaGrid({
   page,
 }: {
   items: Media[];
-  rankStart?: number;
+  rankStart?: number | undefined;
   // Featured (2-column) cards only belong on the first page — on later pages
   // they can't fit the partial last row of the previous page and leave a hole
   // in the grid (the "missing card" at the infinite-scroll join).
-  firstPage?: boolean;
+  firstPage?: boolean | undefined;
   // Page number stamped on every card so the pagination rail can tell which
   // page is under the sticky-header line without scanning rects.
-  page?: number;
+  page?: number | undefined;
 }) {
   "use memo";
   return (

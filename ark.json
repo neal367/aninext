@@ -1,0 +1,8 @@
+{
+  "$schema": "./node_modules/@ark/aot/ark.schema.json",
+  "precompile": {
+    "config": "./features/anime/lib/arktype.config.ts",
+    "preset": "smallest",
+    "prune": false
+  }
+}

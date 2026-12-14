@@ -2,7 +2,12 @@ import { MAX_GENRE_FILTERS, MAX_SEARCH_CHARS } from "./filter-limits";
 import { GENRES } from "./genres";
 import { SEASONS } from "./season";
 
-import type { AnimeFilters } from "@/features/anime/types/anime";
+import type {
+  AnimeFilters,
+  MediaCountry,
+  MediaFormat,
+  MediaStatus,
+} from "@/features/anime/types/anime";
 
 /**
  * Filter vocabulary and the one parser that applies it.
@@ -28,7 +33,7 @@ export const FILTER_FORMATS = [
   "OVA",
   "ONA",
   "MUSIC",
-] as const;
+] as const satisfies readonly MediaFormat[];
 
 export const FILTER_STATUSES = [
   "FINISHED",
@@ -36,19 +41,21 @@ export const FILTER_STATUSES = [
   "NOT_YET_RELEASED",
   "CANCELLED",
   "HIATUS",
-] as const;
+] as const satisfies readonly MediaStatus[];
 
 export const FILTER_COUNTRIES = [
   { value: "JP", label: "Japan" },
   { value: "KR", label: "South Korea" },
   { value: "CN", label: "China" },
   { value: "TW", label: "Taiwan" },
-] as const;
+] as const satisfies readonly { value: MediaCountry; label: string }[];
 
 export const FILTER_SEASONS = SEASONS.map((season) => ({
   value: season,
   label: season.charAt(0) + season.slice(1).toLowerCase(),
 }));
+
+const FILTER_COUNTRY_VALUES = FILTER_COUNTRIES.map(({ value }) => value);
 
 export const FILTER_ADULT_GENRES = ["Ecchi", "Hentai"] as const;
 
@@ -111,7 +118,7 @@ export function readFilters(source: SearchParamSource): AnimeFilters {
   if (isValidFilterYear(year)) filters.year = Number(year);
 
   const country = source.get("country") ?? "";
-  if (FILTER_COUNTRIES.some(({ value }) => value === country)) filters.country = country;
+  if (isOneOf(country, FILTER_COUNTRY_VALUES)) filters.country = country;
 
   const search = (source.get("search") ?? "").trim().slice(0, MAX_SEARCH_CHARS);
   if (search) filters.search = search;

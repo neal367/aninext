@@ -39,7 +39,7 @@ export function AdultContentFilter({
         aria-expanded={open}
         disabled={disabled}
         onClick={() => onOpenChange(!open)}
-        className="flex min-h-8 w-full items-center gap-2 text-left focus-ring disabled:pointer-events-none disabled:opacity-50"
+        className="flex min-h-11 w-full items-center gap-2 text-left focus-ring disabled:pointer-events-none disabled:opacity-50"
       >
         <ChevronDownIcon
           className={cn(

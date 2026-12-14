@@ -23,10 +23,10 @@ export function MediaCard({
   coverTier,
 }: {
   media: Media;
-  rank?: number;
-  viewTransition?: boolean;
-  priority?: boolean;
-  coverTier?: CoverTier;
+  rank?: number | undefined;
+  viewTransition?: boolean | undefined;
+  priority?: boolean | undefined;
+  coverTier?: CoverTier | undefined;
 }) {
   "use memo";
   const title = getMediaTitle(media);

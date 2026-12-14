@@ -53,7 +53,7 @@ export function AiringNow({
   offsetMinutes,
 }: {
   schedules: AiringScheduleNode[];
-  offsetMinutes?: number;
+  offsetMinutes?: number | undefined;
 }) {
   "use memo";
   const now = useNow();

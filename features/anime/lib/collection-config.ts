@@ -1,4 +1,9 @@
-import type { AnimeCollection } from "@/features/anime/types/anime";
+import type {
+  AnimeCollection,
+  MediaSeason,
+  MediaSort,
+  MediaStatus,
+} from "@/features/anime/types/anime";
 import type { Metadata } from "next";
 
 export interface CollectionConfig {
@@ -8,9 +13,9 @@ export interface CollectionConfig {
   pageHeading: string;
   pageDescription: string;
   navLabel: string;
-  sort: string[];
-  status?: string;
-  season?: string;
+  sort: MediaSort[];
+  status?: MediaStatus;
+  season?: MediaSeason;
   seasonYear?: number;
   cacheLife: "trending" | "home" | "static";
 }
@@ -95,7 +100,7 @@ export const COLLECTION_NAV_ITEMS = COLLECTION_ORDER.map((id) => ({
 
 export function getCollectionConfig(
   collection: AnimeCollection,
-  currentSeason?: { season: string; seasonYear: number },
+  currentSeason?: { season: MediaSeason; seasonYear: number },
 ): CollectionConfig {
   const config = COLLECTIONS[collection];
   if (collection === "popular") {

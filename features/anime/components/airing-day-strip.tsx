@@ -66,8 +66,8 @@ export function AiringDayStrip({
               <Link
                 key={day}
                 href={`/airing/${day}` as Route}
-                prefetch={isSelected ? false : undefined}
-                aria-current={isSelected ? "date" : undefined}
+                {...(isSelected ? { prefetch: false } : {})}
+                {...(isSelected ? { "aria-current": "date" as const } : {})}
                 className={cn(
                   "group relative flex min-w-[4rem] snap-start flex-col items-center gap-0.5 rounded-[2px] px-2 pb-2.5 pt-3 transition-colors sm:min-w-0 sm:flex-1",
                   isSelected

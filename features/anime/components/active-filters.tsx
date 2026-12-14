@@ -40,7 +40,7 @@ export function ActiveFilters({ filters }: { filters: AnimeFilters }) {
         type="button"
         onClick={clearAll}
         disabled={isPending}
-        className="ml-1 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring disabled:pointer-events-none disabled:opacity-40"
+        className="ml-1 min-h-8 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring disabled:pointer-events-none disabled:opacity-40"
       >
         Clear
       </button>

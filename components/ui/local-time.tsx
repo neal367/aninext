@@ -66,8 +66,8 @@ function BrowserTime({
 }: {
   timestamp: number;
   format: Format;
-  offsetMinutes?: number;
-  className?: string;
+  offsetMinutes?: number | undefined;
+  className?: string | undefined;
 }) {
   // The value depends on the visitor's timezone and on a live clock, neither of
   // which exists on the server. Suspending during server rendering keeps the
@@ -89,9 +89,9 @@ export function LocalTime({
   className,
 }: {
   timestamp: number;
-  format?: Format;
-  offsetMinutes?: number;
-  className?: string;
+  format?: Format | undefined;
+  offsetMinutes?: number | undefined;
+  className?: string | undefined;
 }) {
   "use memo";
   return (

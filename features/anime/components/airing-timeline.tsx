@@ -268,7 +268,7 @@ function ScheduleRow({
 }: {
   item: AiringScheduleNode;
   now: number;
-  offsetMinutes?: number;
+  offsetMinutes?: number | undefined;
 }) {
   const media = item.media!;
   const title = getTitle(media.title);

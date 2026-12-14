@@ -32,7 +32,7 @@ export function InfiniteScrollSentinel({
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting) loadMore();
+        if (entries[0]?.isIntersecting) loadMore();
       },
       { rootMargin: "600px" },
     );
@@ -44,8 +44,8 @@ export function InfiniteScrollSentinel({
   return (
     <div
       ref={ref}
-      className="flex items-center justify-center border-t border-border-soft py-8"
-      aria-label="Load more anime"
+      aria-busy={isLoading}
+      className="flex min-h-20 items-center justify-center border-t border-border-soft py-8"
     >
       {error ? (
         <div className="flex items-center gap-3" role="alert">
@@ -53,13 +53,21 @@ export function InfiniteScrollSentinel({
           <button
             type="button"
             onClick={onRetry}
-            className="cursor-pointer font-mono text-[0.8125rem] font-semibold uppercase tracking-[0.1em] text-signal hover:text-foreground focus-ring"
+            className="min-h-10 cursor-pointer font-mono text-[0.8125rem] font-semibold uppercase tracking-[0.1em] text-signal hover:text-foreground focus-ring"
           >
             Try again
           </button>
         </div>
+      ) : isLoading ? (
+        <Spinner className="size-5" />
       ) : (
-        isLoading && <Spinner className="size-5" />
+        <button
+          type="button"
+          onClick={onLoadMore}
+          className="min-h-11 cursor-pointer font-mono text-[0.8125rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:text-foreground focus-ring"
+        >
+          Load more anime
+        </button>
       )}
     </div>
   );

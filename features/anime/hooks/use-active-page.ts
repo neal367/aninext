@@ -34,7 +34,7 @@ export function useActivePage(
       (entries) => {
         let changed = false;
         for (const entry of entries) {
-          const page = Number((entry.target as HTMLElement).dataset.page);
+          const page = Number((entry.target as HTMLElement).dataset["page"]);
           if (!Number.isSafeInteger(page)) continue;
           if (entry.isIntersecting) {
             if (!visible.has(page)) {

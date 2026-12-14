@@ -14,22 +14,22 @@ export function MediaImage({
 }: {
   src: string;
   alt: string;
-  fill?: boolean;
-  sizes?: string;
-  className?: string;
-  priority?: boolean;
-  loading?: "lazy" | "eager";
-  unoptimized?: boolean;
+  fill?: boolean | undefined;
+  sizes?: string | undefined;
+  className?: string | undefined;
+  priority?: boolean | undefined;
+  loading?: "lazy" | "eager" | undefined;
+  unoptimized?: boolean | undefined;
 }) {
   return (
     <Image
       src={src}
       alt={alt}
-      fill={fill}
-      sizes={sizes}
-      priority={priority}
-      loading={loading ?? (priority ? "eager" : undefined)}
-      unoptimized={unoptimized}
+      {...(fill !== undefined ? { fill } : {})}
+      {...(sizes !== undefined ? { sizes } : {})}
+      {...(priority !== undefined ? { priority } : {})}
+      {...(loading !== undefined ? { loading } : {})}
+      {...(unoptimized !== undefined ? { unoptimized } : {})}
       className={cn(className)}
     />
   );

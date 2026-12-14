@@ -7,9 +7,9 @@ export function EpisodeProgress({
   barClassName,
 }: {
   episode: number;
-  total?: number;
-  className?: string;
-  barClassName?: string;
+  total?: number | undefined;
+  className?: string | undefined;
+  barClassName?: string | undefined;
 }) {
   const pct = total ? Math.min(100, Math.round((episode / total) * 100)) : null;
   return (

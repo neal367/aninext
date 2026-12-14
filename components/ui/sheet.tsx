@@ -52,10 +52,10 @@ function withTriggerProps(
   return React.cloneElement(element, {
     ...props,
     onClick: (event: React.MouseEvent) => {
-      (original.onClick as React.MouseEventHandler | undefined)?.(event);
-      props.onClick(event);
+      (original["onClick"] as React.MouseEventHandler | undefined)?.(event);
+      props["onClick"](event);
     },
-    children: original.children ?? props.children,
+    children: original["children"] ?? props["children"],
   });
 }
 

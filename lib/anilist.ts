@@ -1,7 +1,7 @@
 import "server-only";
 import { AniListError } from "./anilist-errors";
 
-const ENDPOINT = process.env.ANILIST_ENDPOINT ?? "https://graphql.anilist.co";
+const ENDPOINT = process.env["ANILIST_ENDPOINT"] ?? "https://graphql.anilist.co";
 const USER_AGENT = "AniNext/0.1 (+https://ani-next.vercel.app)";
 // Per-attempt network cap. Short enough that a stalled socket can be retried
 // inside the total budget instead of consuming it whole (a 15s cap left ~5s —
@@ -21,8 +21,10 @@ const MAX_RATE_LIMIT_WAIT_MS = 10_000;
 
 const MAX_CONCURRENT = 3;
 
-// Degraded upstream: 30 req/min. Pace request starts so bursts can't burn the
-// whole window at once, and gate all starts behind a shared 429 backoff.
+// Degraded upstream: 30 req/min. Live header check on 2026-12-14 still reported
+// `X-RateLimit-Limit: 30`, so keep the conservative budget. Pace request starts
+// so bursts can't burn the whole window at once, and gate all starts behind a
+// shared 429 backoff.
 const MIN_START_INTERVAL_MS = 300;
 
 // Sliding window rate limiter (adaptive limit starting at 30, floor 10, ceiling 30)
@@ -201,7 +203,7 @@ function onUltimateFailure() {
   state.failureTimestamps.push(now);
   while (
     state.failureTimestamps.length > 0 &&
-    now - state.failureTimestamps[0] > FAILURE_WINDOW_MS
+    now - (state.failureTimestamps[0] ?? now) > FAILURE_WINDOW_MS
   ) {
     state.failureTimestamps.shift();
   }
@@ -422,7 +424,12 @@ export async function anilistFetch<T>(
 
       if (json.errors?.length) {
         onUltimateFailure();
-        throw new AniListError(json.errors[0].message, "graphql", undefined, res.status);
+        throw new AniListError(
+          json.errors[0]?.message ?? "AniList returned a GraphQL error",
+          "graphql",
+          undefined,
+          res.status,
+        );
       }
 
       onUltimateFailure();

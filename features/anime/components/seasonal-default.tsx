@@ -27,7 +27,7 @@ export function SeasonalDefault({
   year: string;
   serverSeason: string;
   serverYear: number;
-  offsetMinutes?: number;
+  offsetMinutes?: number | undefined;
 }) {
   const router = useRouter();
   const done = useRef(false);

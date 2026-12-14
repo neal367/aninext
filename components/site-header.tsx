@@ -66,8 +66,8 @@ function SiteHeaderContent() {
             <Link
               key={item.href}
               href={item.href}
-              prefetch={item.prefetch}
-              aria-current={isActive(item.href) ? "page" : undefined}
+              {...(item.prefetch !== undefined ? { prefetch: item.prefetch } : {})}
+              {...(isActive(item.href) ? { "aria-current": "page" as const } : {})}
               className={cn(
                 "relative py-1 font-mono text-[0.875rem] uppercase tracking-[0.16em] transition-colors before:absolute before:-inset-x-1.5 before:-inset-y-2.5 before:content-['']",
                 isActive(item.href)

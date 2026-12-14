@@ -33,11 +33,11 @@ type FilterOptionSectionProps = {
   label: string;
   options: readonly { value: string; label: string }[];
   selected: readonly string[];
-  defaultOpen?: boolean;
-  scroll?: boolean;
+  defaultOpen?: boolean | undefined;
+  scroll?: boolean | undefined;
   multiple: boolean;
-  disabled?: boolean;
-  selectionLimit?: number;
+  disabled?: boolean | undefined;
+  selectionLimit?: number | undefined;
   updateFilter: (key: OptionFilterKey, value: string | string[] | undefined) => void;
 };
 
@@ -61,7 +61,7 @@ export function FilterSidebar({
   collection,
 }: {
   genres: readonly string[];
-  mobile?: boolean;
+  mobile?: boolean | undefined;
   collection: AnimeCollection;
 }) {
   "use memo";
@@ -87,7 +87,7 @@ export function FilterSidebarContent({
   actions,
 }: {
   genres: readonly string[];
-  mobile?: boolean;
+  mobile?: boolean | undefined;
   collection: AnimeCollection;
   state: ReturnType<typeof useFilterState>;
   actions: ReturnType<typeof useFilterActions>;
@@ -124,9 +124,9 @@ export function FilterSidebarContent({
     label: string;
     options: readonly { value: string; label: string }[];
     selected: readonly string[];
-    defaultOpen?: boolean;
-    scroll?: boolean;
-    selectionLimit?: number;
+    defaultOpen?: boolean | undefined;
+    scroll?: boolean | undefined;
+    selectionLimit?: number | undefined;
   }> = [
     {
       key: "genre",
@@ -303,8 +303,8 @@ function FilterSection({
   id: string;
   label: string;
   children: React.ReactNode;
-  defaultOpen?: boolean;
-  count?: number;
+  defaultOpen?: boolean | undefined;
+  count?: number | undefined;
 }) {
   "use memo";
   const [toggled, setToggled] = useState<boolean | null>(null);
@@ -324,7 +324,7 @@ function FilterSection({
         // points at nothing.
         aria-controls={open ? contentId : undefined}
         onClick={() => setToggled(!open)}
-        className="flex min-h-8 w-full items-center gap-2 text-left focus-ring"
+        className="flex min-h-11 w-full items-center gap-2 text-left focus-ring"
       >
         <ChevronDownIcon
           className={cn(

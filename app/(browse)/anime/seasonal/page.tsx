@@ -23,8 +23,8 @@ export default function SeasonalPage({ searchParams }: PageProps<"/anime/seasona
         const cookieOffset = cookieStore.get("tz_offset")?.value;
         return (
           <SeasonalResults
-            season={typeof sp.season === "string" ? sp.season : undefined}
-            year={typeof sp.year === "string" ? sp.year : undefined}
+            season={typeof sp["season"] === "string" ? sp["season"] : undefined}
+            year={typeof sp["year"] === "string" ? sp["year"] : undefined}
             filters={parseFilters(sp)}
             offsetMinutes={cookieOffset ? parseAiringOffset(cookieOffset) : undefined}
           />

@@ -20,6 +20,7 @@ export function TrendingIndex({ items }: { items: Media[] }) {
   if (items.length === 0) return null;
 
   const lead = items[0];
+  if (!lead) return null;
   const rest = items.slice(1, 7);
 
   return (
@@ -105,6 +106,7 @@ export function SeasonMosaic({
   if (items.length === 0) return null;
 
   const [lead, ...rest] = items;
+  if (!lead) return null;
 
   return (
     <section aria-labelledby="season">

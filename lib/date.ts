@@ -129,7 +129,7 @@ export function getLocalOffsetMinutes(date: Date = new Date()): number {
 
 /** Add days to a YYYY-MM-DD string (UTC-safe, zone-independent). */
 export function addDays(day: string, days: number): string {
-  const [year, month, dayOfMonth] = day.split("-").map(Number);
+  const [year = 0, month = 0, dayOfMonth = 0] = day.split("-").map(Number);
   return formatUtcDay(new Date(Date.UTC(year, month - 1, dayOfMonth + days)));
 }
 
@@ -138,9 +138,9 @@ export function isValidCalendarDay(day: string): boolean {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
   if (!match) return false;
 
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const dayOfMonth = Number(match[3]);
+  const year = Number(match[1] ?? 0);
+  const month = Number(match[2] ?? 0);
+  const dayOfMonth = Number(match[3] ?? 0);
   const probe = new Date(Date.UTC(year, month - 1, dayOfMonth));
 
   return (
@@ -166,7 +166,7 @@ export function calendarDayToUtc(day: string): Date | null {
 export function epochSecondsForDayStart(day: string, offsetMinutes = 0): number | null {
   if (!isValidCalendarDay(day)) return null;
 
-  const [year, month, dayOfMonth] = day.split("-").map(Number);
+  const [year = 0, month = 0, dayOfMonth = 0] = day.split("-").map(Number);
   const utcMidnight = Date.UTC(year, month - 1, dayOfMonth);
   const start = Math.floor(utcMidnight / 1000) - offsetMinutes * 60;
 

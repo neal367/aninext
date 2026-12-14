@@ -36,17 +36,25 @@ Open [http://localhost:3000](http://localhost:3000). The homepage, six browse co
 
 ```bash
 bun run analyze     # next build --analyze: production bundle report
+bun run check:ark   # verify ArkType definitions are precompilable
 bun run dev         # Request Insights is enabled for dev requests
 ```
 
 `experimental.requestInsights` records per-request server timelines in the Next.js DevTools overlay; `bun run analyze` writes the bundle report from the same compilation as the production build.
+
+## Observability
+
+- Vercel Analytics and Speed Insights are deferred to the browser, so they never enter the static shell or compete with first paint.
+- Server errors are logged as one structured JSON line per request. Set `ERROR_REPORT_URL` (and optionally `ERROR_REPORT_TOKEN`) to also POST that payload to an external collector.
 
 ## Stack
 
 - **[Next.js 16.5](https://nextjs.org/)**: App Router, Cache Components, Server Functions, Instant Navigations
 - **[React 19](https://react.dev/)** with React Compiler: Suspense, `use()`, View Transitions
 - **[Geist Serif](https://vercel.com/font)** as the single typeface for editorial UI and tabular metadata
-- **[TypeScript](https://www.typescriptlang.org/)** and **[Tailwind CSS v4](https://tailwindcss.com/)**
+- **[TypeScript](https://www.typescriptlang.org/)** with `strict`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`, and `erasableSyntaxOnly`
+- **[ArkType](https://arktype.io/)** for runtime validation of AniList responses, precompiled at build time with `@ark/aot`
+- **[Tailwind CSS v4](https://tailwindcss.com/)**
 - **[shadcn/ui](https://ui.shadcn.com/)** on **[Base UI](https://base-ui.com/)**
 - **[AniList GraphQL](https://docs.anilist.co/)** — read-only data source; no auth, no mutations
 - **[Bun](https://bun.sh/)** runtime, **[oxlint](https://oxc.rs/)** + **[oxfmt](https://oxc.rs/)** for lint and formatting

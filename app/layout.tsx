@@ -34,12 +34,17 @@ const BOT_PROTECTED_ROUTES = [{ path: "/anime/*", method: "POST" }];
 // challenge request 404s, and the SDK's patched fetch then waits on a challenge
 // that never arrives — which silently stalls the Server Action it is attached
 // to. Mount it only where that routing exists.
-const BOTID_ENABLED = process.env.VERCEL === "1";
+const BOTID_ENABLED = process.env["VERCEL"] === "1";
 
 export const viewport: Viewport = {
   themeColor: "#060606",
   colorScheme: "dark",
 };
+
+// The shared shell must stay prerenderable. Request-specific work remains
+// behind Suspense in the route segments; `"navigation"` would be too strict
+// here because /airing reads cookies and redirects.
+export const ensureStatic = "shell";
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

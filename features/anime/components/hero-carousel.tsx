@@ -58,12 +58,15 @@ export function HeroCarousel({ items }: { items: Media[] }) {
   };
 
   const handleTouchStart = (event: React.TouchEvent) => {
-    dragStartX.current = event.touches[0].clientX;
+    const touch = event.touches[0];
+    if (touch) dragStartX.current = touch.clientX;
   };
 
   const handleTouchEnd = (event: React.TouchEvent) => {
     if (dragStartX.current === null) return;
-    const diff = event.changedTouches[0].clientX - dragStartX.current;
+    const touch = event.changedTouches[0];
+    if (!touch) return;
+    const diff = touch.clientX - dragStartX.current;
     if (Math.abs(diff) > SWIPE_THRESHOLD) {
       if (diff > 0) prevSlide();
       else next();
@@ -86,6 +89,8 @@ export function HeroCarousel({ items }: { items: Media[] }) {
     dragStartX.current = null;
     isDragging.current = false;
   };
+
+  if (!media) return null;
 
   return (
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the carousel is a composite widget: the handlers implement drag and arrow-key paging, and it is focusable and labelled for exactly that role
@@ -130,7 +135,6 @@ export function HeroCarousel({ items }: { items: Media[] }) {
                     fill
                     priority={i === 0 || isCurrent}
                     sizes="100vw"
-                    unoptimized
                     className="object-cover object-[50%_28%]"
                   />
                 </div>

@@ -24,8 +24,8 @@ export function CollectionNav() {
           <HoverPrefetchLink
             key={id}
             href={`/anime/${id}`}
-            prefetch={id === "seasonal" ? false : undefined}
-            aria-current={isActive ? "page" : undefined}
+            {...(id === "seasonal" ? { prefetch: false } : {})}
+            {...(isActive ? { "aria-current": "page" as const } : {})}
             className={cn(
               "relative flex min-h-11 shrink-0 items-center pb-3 pt-2 font-mono text-[0.8125rem] uppercase tracking-[0.16em] transition-colors",
               isActive ? "text-foreground" : "text-muted-foreground hover:text-foreground",

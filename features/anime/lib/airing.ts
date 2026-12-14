@@ -21,7 +21,7 @@ export interface AiringContext {
   /** The visitor's today, resolved once so cached reads never capture it. */
   today: string;
   /** Validated minutes east of UTC, or undefined when unknown. */
-  offsetMinutes?: number;
+  offsetMinutes?: number | undefined;
   /** The offset with a stable fallback for arithmetic. */
   offset: number;
 }
@@ -84,9 +84,10 @@ export function parseAiringParams(sp: { [key: string]: string | string[] | undef
   day: string | undefined;
   offsetMinutes: number | undefined;
 } {
-  const rawDay = sp.day;
+  const rawDay = sp["day"];
   const day = typeof rawDay === "string" && isValidCalendarDay(rawDay) ? rawDay : undefined;
-  const offsetMinutes = typeof sp.offset === "string" ? parseAiringOffset(sp.offset) : undefined;
+  const offsetMinutes =
+    typeof sp["offset"] === "string" ? parseAiringOffset(sp["offset"]) : undefined;
 
   return { day, offsetMinutes };
 }

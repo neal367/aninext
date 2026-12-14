@@ -9,7 +9,7 @@ import { join } from "node:path";
  *
  * No browser or e2e framework needed: the generated HTML *is* the shell.
  */
-const ROOT = join(import.meta.dir, "..");
+const ROOT = process.cwd();
 
 const SHELLS = [
   {

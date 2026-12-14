@@ -1,0 +1,17 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["bun", "node"]
+  },
+  "include": [
+    "../next-env.d.ts",
+    "../tests/**/*.ts",
+    "../scripts/**/*.ts",
+    "../features/**/*.ts",
+    "../features/**/*.tsx",
+    "../lib/**/*.ts",
+    "../components/**/*.ts",
+    "../components/**/*.tsx"
+  ],
+  "exclude": ["../node_modules"]
+}

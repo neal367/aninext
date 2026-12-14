@@ -55,7 +55,6 @@ export function AnimeHero({ media }: { media: Media }) {
             alt=""
             fill
             priority
-            unoptimized
             sizes="100vw"
             className="object-cover object-[50%_30%]"
           />

@@ -24,10 +24,10 @@ export async function SeasonalResults({
   filters,
   offsetMinutes,
 }: {
-  season?: string;
-  year?: string;
+  season?: string | undefined;
+  year?: string | undefined;
   filters: AnimeFilters;
-  offsetMinutes?: number;
+  offsetMinutes?: number | undefined;
 }) {
   await io();
   const season = parseSeason(rawSeason);

@@ -16,8 +16,8 @@ export function FilterButton({
   active: boolean;
   onClick: () => void;
   children: React.ReactNode;
-  className?: string;
-  disabled?: boolean;
+  className?: string | undefined;
+  disabled?: boolean | undefined;
 }) {
   return (
     <button
@@ -26,7 +26,7 @@ export function FilterButton({
       disabled={disabled}
       aria-pressed={active}
       className={cn(
-        "flex min-h-8 min-w-0 items-center justify-start rounded-[2px] px-2 py-1 text-left font-mono text-[0.8125rem] leading-tight transition-colors focus-ring",
+        "flex min-h-11 min-w-0 items-center justify-start rounded-[2px] px-2 py-1.5 text-left font-mono text-[0.8125rem] leading-tight transition-colors focus-ring",
         active
           ? "bg-signal text-white"
           : "text-muted-foreground hover:bg-surface-1 hover:text-foreground",
@@ -50,10 +50,10 @@ export function FilterOptionGrid({
   options: readonly FilterOption[];
   selected: readonly string[];
   onToggle: (value: string) => void;
-  scroll?: boolean;
-  disabled?: boolean;
+  scroll?: boolean | undefined;
+  disabled?: boolean | undefined;
   /** Maximum selected values for a multi-select section. */
-  selectionLimit?: number;
+  selectionLimit?: number | undefined;
 }) {
   // A single-select grid carries its "Any" placeholder as an empty value, so
   // `selected.includes("")` was true on a pristine page and the clear option
@@ -100,8 +100,8 @@ export function FilterChip({
 }: {
   label: string;
   onRemove: () => void;
-  className?: string;
-  disabled?: boolean;
+  className?: string | undefined;
+  disabled?: boolean | undefined;
 }) {
   "use memo";
   return (
@@ -116,10 +116,10 @@ export function FilterChip({
         type="button"
         onClick={onRemove}
         disabled={disabled}
-        className="flex size-4 shrink-0 items-center justify-center rounded-[2px] text-muted-foreground transition-colors hover:bg-signal hover:text-white focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal disabled:pointer-events-none disabled:opacity-40"
+        className="flex size-6 shrink-0 items-center justify-center rounded-[2px] text-muted-foreground transition-colors hover:bg-signal hover:text-white focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal disabled:pointer-events-none disabled:opacity-40"
         aria-label={`Remove ${label}`}
       >
-        <XIcon className="size-2.5" />
+        <XIcon className="size-3" />
       </button>
     </span>
   );

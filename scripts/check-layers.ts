@@ -18,7 +18,7 @@ import { join, relative } from "node:path";
  * fails rather than reporting.
  */
 
-const ROOT = join(import.meta.dir, "..");
+const ROOT = process.cwd();
 
 type Layer = "app" | "features" | "components" | "lib" | "other";
 
@@ -90,7 +90,9 @@ for (const file of walk(ROOT)) {
   const source = readFileSync(file, "utf8");
 
   for (const match of source.matchAll(IMPORT_PATTERN)) {
-    const target = importedLayer(match[1]);
+    const specifier = match[1];
+    if (!specifier) continue;
+    const target = importedLayer(specifier);
     if (target === null || target === "other") continue;
     if (!rule.allowed.includes(target)) {
       violations.push(

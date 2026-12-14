@@ -19,7 +19,7 @@ import { AniListError, type AniListErrorKind } from "./anilist-errors";
 export interface SourceErrorInfo {
   kind: AniListErrorKind;
   message: string;
-  retryAfterSeconds?: number;
+  retryAfterSeconds?: number | undefined;
 }
 
 export const KIND_COPY: Record<AniListErrorKind, { title: string; body: string }> = {

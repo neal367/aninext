@@ -41,7 +41,7 @@ export default function AiringDayPage({
             // resolves from the `tz_offset` cookie, never the URL.
             const day = parseDayParam(rawDay);
             if (!day) redirect(`/airing/${formatLocalDay()}` as Route);
-            if (typeof sp.offset === "string") redirect(`/airing/${day}` as Route);
+            if (typeof sp["offset"] === "string") redirect(`/airing/${day}` as Route);
             const cookieOffset = cookieStore.get("tz_offset")?.value;
             const resolvedOffset = cookieOffset ? parseAiringOffset(cookieOffset) : undefined;
             return <AiringDayView day={day} offsetMinutes={resolvedOffset} />;

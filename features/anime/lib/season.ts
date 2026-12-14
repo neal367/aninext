@@ -1,6 +1,13 @@
 import { shiftToOffset } from "@/lib/date";
 
-export const SEASONS = ["WINTER", "SPRING", "SUMMER", "FALL"] as const;
+import type { MediaSeason } from "@/features/anime/types/anime";
+
+export const SEASONS = [
+  "WINTER",
+  "SPRING",
+  "SUMMER",
+  "FALL",
+] as const satisfies readonly MediaSeason[];
 
 /**
  * Month/year of an instant in a timezone the caller controls.
@@ -19,7 +26,7 @@ function getSeasonInfo(now: Date, offsetMinutes?: number) {
   return { month: shifted.getUTCMonth(), year: shifted.getUTCFullYear() };
 }
 
-export type Season = (typeof SEASONS)[number];
+export type Season = MediaSeason;
 
 export function getCurrentSeason(
   offsetMinutes?: number,
@@ -27,5 +34,5 @@ export function getCurrentSeason(
 ): { season: Season; seasonYear: number } {
   const { month, year } = getSeasonInfo(now, offsetMinutes);
   const seasonIndex = Math.floor(month / 3);
-  return { season: SEASONS[seasonIndex], seasonYear: year };
+  return { season: SEASONS[seasonIndex] ?? SEASONS[0], seasonYear: year };
 }

@@ -154,6 +154,7 @@ function stubFetch(
     peakConcurrency = Math.max(peakConcurrency, inFlight);
     try {
       const responder = responders[index];
+      if (!responder) throw new Error(`missing responder at index ${index}`);
       if (options.delayMs) await new Promise((resolve) => setTimeout(resolve, options.delayMs));
       return await responder();
     } finally {
@@ -513,7 +514,7 @@ describe("anilistFetch — start pacing", () => {
     }
 
     expect(stub.callTimes).toHaveLength(3);
-    const gaps = stub.callTimes.slice(1).map((time, i) => time - stub.callTimes[i]);
+    const gaps = stub.callTimes.slice(1).map((time, i) => time - (stub.callTimes[i] ?? time));
     // 300ms is the documented floor; anything less bursts into the 30 req/min
     // window and is what the pacer exists to prevent.
     for (const gap of gaps) expect(gap).toBeGreaterThanOrEqual(300);

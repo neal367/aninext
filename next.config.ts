@@ -1,18 +1,43 @@
+import { withPrecompile } from "@ark/aot/turbopack";
+
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   typedRoutes: true,
+  poweredByHeader: false,
   // reactStrictMode is the App Router default since 13.5.1, opt-in only for
   // `pages`; keeping the key here implied a knob that does nothing.
   reactCompiler: {
     compilationMode: "annotation",
   },
   images: {
-    // Covers are served straight from AniList's CDN — nothing is proxied or
-    // resized by this deployment, so no remote host allow-list is needed.
-    unoptimized: true,
+    // AniList artwork is immutable and CDN-cached. Optimizing it through
+    // Next.js cuts the hero banner and cover payloads substantially; streaming
+    // thumbnails and favicons opt out with `unoptimized` because their hosts
+    // are provider-dependent.
+    remotePatterns: [{ protocol: "https", hostname: "s4.anilist.co" }],
+    formats: ["image/avif", "image/webp"],
+    minimumCacheTTL: 2_678_400,
+  },
+  turbopack: {
+    rules: {
+      "*.ts": { loaders: ["@ark/aot/turbopack"] },
+      "*.tsx": { loaders: ["@ark/aot/turbopack"] },
+      "*.{js,mjs}": {
+        condition: { content: /arktype/ },
+        loaders: ["@ark/aot/turbopack"],
+      },
+    },
+    resolveAlias: {
+      arktype: "arktype/runtime",
+      "arktype/codecs": "arktype/runtime",
+      "arktype/config": "arktype/runtime",
+      "arktype/errors": "arktype/runtime",
+      "arktype/mutatesInput": "arktype/runtime",
+      "arktype/schema/runtime": "@ark/aot/turbopack/runtime",
+    },
   },
   cacheLife: {
     // Degraded upstream (30 req/min): serve stale instantly, refresh in
@@ -89,6 +114,14 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          ...(process.env.NODE_ENV === "production"
+            ? [
+                {
+                  key: "Strict-Transport-Security",
+                  value: "max-age=63072000; includeSubDomains; preload",
+                },
+              ]
+            : []),
           // Deliberately not the nonce-based strict policy from the Next docs:
           // a per-request nonce forces dynamic rendering, which would undo every
           // 'use cache' decision in this app. This is the static equivalent, with
@@ -103,7 +136,9 @@ const nextConfig: NextConfig = {
             value: [
               "default-src 'self'",
               // The RSC flight payload is inline, so 'unsafe-inline' is required
-              // for scripts until a nonce is affordable.
+              // for scripts until a nonce is affordable. Next's experimental SRI
+              // hashes external chunks but not that inline payload, so it cannot
+              // replace this without forcing dynamic rendering.
               "script-src 'self' 'unsafe-inline'",
               "style-src 'self' 'unsafe-inline'",
               // Images. Covers and banners come from AniList, trailer posters
@@ -131,4 +166,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default withPrecompile(nextConfig);

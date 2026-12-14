@@ -10,7 +10,7 @@ import { AiringDayStrip, AiringDayStripSkeleton } from "./airing-day-strip";
 import { AiringNow, AiringNowSkeleton } from "./airing-now";
 import { AiringTimeline, AiringTimelineSkeleton } from "./airing-timeline";
 
-export async function AiringDayView(props: { day: string; offsetMinutes?: number }) {
+export async function AiringDayView(props: { day: string; offsetMinutes?: number | undefined }) {
   const { day } = props;
   // The only place the clock is read. `getAiringWeek` is cached, and a cached
   // body cannot read "today" — it would capture the day it first ran and keep

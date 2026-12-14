@@ -143,6 +143,7 @@ describe("pruneBrowseState", () => {
       sessionStorage.setItem(key, JSON.stringify({ n: 2, t: i }));
     }
     const keep = keys[0];
+    if (!keep) throw new Error("expected a browse-state key");
 
     pruneBrowseState(keep);
 

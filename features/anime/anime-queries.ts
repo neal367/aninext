@@ -13,6 +13,13 @@ import {
 import { ANIME_CACHE } from "./anime-cache";
 import { getAiringDayBounds } from "./lib/airing";
 import { compact, compactEdges, compactRecommendations } from "./lib/anime-nodes";
+import {
+  airingDayResponseSchema,
+  animePageBatchResponseSchema,
+  browseResponseSchema,
+  homeFeedResponseSchema,
+  parseAniList,
+} from "./lib/anime-schemas";
 import { getCollectionConfig } from "./lib/collection-config";
 import { buildFilterHash } from "./lib/filter-core";
 
@@ -20,7 +27,7 @@ import type {
   AnimeCollection,
   AnimeFilters,
   Media,
-  PageInfo,
+  MediaSeason,
   CharacterEdge,
   StaffEdge,
   RelationEdge,
@@ -140,7 +147,7 @@ export async function getBrowseCollection(
   filters: AnimeFilters,
   page: number,
   perPage = 25,
-  currentSeason?: { season: string; seasonYear: number },
+  currentSeason?: { season: MediaSeason; seasonYear: number },
 ) {
   "use cache: remote";
   const hash = buildFilterHash(filters);
@@ -160,25 +167,24 @@ export async function getBrowseCollection(
     isAdult: filters.isAdult ?? false,
   };
 
-  if (config.status && !filters.status?.length) variables.status = config.status;
-  if (config.season) variables.season = config.season;
-  if (config.seasonYear) variables.seasonYear = config.seasonYear;
+  if (config.status && !filters.status?.length) variables["status"] = config.status;
+  if (config.season) variables["season"] = config.season;
+  if (config.seasonYear) variables["seasonYear"] = config.seasonYear;
 
-  if (filters.genre?.length) variables.genreIn = filters.genre;
-  if (filters.format?.length) variables.formatIn = filters.format;
-  if (filters.status?.length) variables.statusIn = filters.status;
-  if (filters.season) variables.season = filters.season;
-  if (filters.year) variables.seasonYear = filters.year;
-  if (filters.country) variables.country = filters.country;
-  if (filters.search) variables.search = filters.search;
+  if (filters.genre?.length) variables["genreIn"] = filters.genre;
+  if (filters.format?.length) variables["formatIn"] = filters.format;
+  if (filters.status?.length) variables["statusIn"] = filters.status;
+  if (filters.season) variables["season"] = filters.season;
+  if (filters.year) variables["seasonYear"] = filters.year;
+  if (filters.country) variables["country"] = filters.country;
+  if (filters.search) variables["search"] = filters.search;
 
-  const data = await anilistFetch<{
-    Page: { pageInfo: PageInfo; media: Media[] };
-  }>(BROWSE_QUERY, variables);
+  const data = await anilistFetch<unknown>(BROWSE_QUERY, variables);
+  const parsed = parseAniList(browseResponseSchema, data);
 
   return {
-    items: trimCardList(data.Page.media),
-    pageInfo: data.Page.pageInfo,
+    items: trimCardList(parsed.Page.media),
+    pageInfo: parsed.Page.pageInfo,
   };
 }
 
@@ -254,33 +260,27 @@ export async function getHomeFeed(
   // Resolved by the caller at request time. The season must be an argument,
   // not a clock read in here: a cached body would otherwise keep serving the
   // season that was current when the entry was first filled.
-  currentSeason: { season: string; seasonYear: number },
+  currentSeason: { season: MediaSeason; seasonYear: number },
 ): Promise<HomeFeed> {
   "use cache: remote";
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.homeFeed);
   cacheLife("home");
 
-  const data = await anilistFetch<{
-    trending: { media: Media[] };
-    popular: { media: Media[] };
-    upcoming: { media: Media[] };
-    alltimepopular: { media: Media[] };
-    top100: { media: Media[] };
-    airing: { airingSchedules: AiringScheduleNode[] };
-  }>(HOME_FEED_QUERY, {
+  const data = await anilistFetch<unknown>(HOME_FEED_QUERY, {
     season: currentSeason.season,
     seasonYear: currentSeason.seasonYear,
     airingStart: bucket,
     airingEnd: bucket + 64_800,
   });
+  const parsed = parseAniList(homeFeedResponseSchema, data);
 
   return {
-    trending: trimCardList(data.trending.media),
-    popular: trimCardList(data.popular.media),
-    upcoming: trimCardList(data.upcoming.media),
-    alltimepopular: trimCardList(data.alltimepopular.media),
-    top100: trimCardList(data.top100.media),
-    airingSchedules: compact(data.airing.airingSchedules),
+    trending: trimCardList(parsed.trending.media),
+    popular: trimCardList(parsed.popular.media),
+    upcoming: trimCardList(parsed.upcoming.media),
+    alltimepopular: trimCardList(parsed.alltimepopular.media),
+    top100: trimCardList(parsed.top100.media),
+    airingSchedules: compact(parsed.airing.airingSchedules),
   };
 }
 
@@ -419,31 +419,22 @@ export async function getAnimePageBatch(id: number): Promise<AnimePageBatch> {
   };
 
   try {
-    const data = await anilistFetch<{
-      Media:
-        | (Media & {
-            characters?: { edges?: (CharacterEdge | null)[] | null } | null;
-            staff?: { edges?: (StaffEdge | null)[] | null } | null;
-            relations?: { edges?: (RelationEdge | null)[] | null } | null;
-            recommendations?: { nodes?: (RecommendationNode | null)[] | null } | null;
-            airingSchedule?: { nodes?: (AiringScheduleNode | null)[] | null } | null;
-          })
-        | null;
-    }>(ANIME_PAGE_BATCH_QUERY, { id });
-    const m = data.Media;
+    const data = await anilistFetch<unknown>(ANIME_PAGE_BATCH_QUERY, { id });
+    const parsed = parseAniList(animePageBatchResponseSchema, data);
+    const m = parsed.Media;
     if (!m) return empty;
     const media = withEpisodeLimit(m);
     return {
       media,
-      characters: compactEdges(m.characters?.edges),
-      staff: compactEdges(m.staff?.edges),
-      relations: compactEdges(m.relations?.edges).slice(0, RELATIONS_LIMIT),
-      recommendations: compactRecommendations(m.recommendations?.nodes),
+      characters: compactEdges(m.characters.edges),
+      staff: compactEdges(m.staff.edges),
+      relations: compactEdges(m.relations.edges).slice(0, RELATIONS_LIMIT),
+      recommendations: compactRecommendations(m.recommendations.nodes),
       // This query selects only episode + airingAt (see
       // AIRING_SCHEDULE_SUBFIELDS), so a row cannot be checked against a media
       // entry here — filtering on `node.media` would drop every row. Null rows
       // are still removed.
-      airingSchedule: compact(m.airingSchedule?.nodes),
+      airingSchedule: compact(m.airingSchedule.nodes),
     };
   } catch (error) {
     if (error instanceof AniListError && error.status === 404) return empty;
@@ -483,14 +474,17 @@ const AIRING_PARALLEL_PAGES = 2;
 const MAX_AIRING_DAY_PAGES = 6;
 
 interface AiringPageData {
-  Page: {
-    pageInfo: { hasNextPage: boolean };
-    airingSchedules: (AiringScheduleNode | null)[];
-  };
+  items: AiringScheduleNode[];
+  hasNextPage: boolean;
 }
 
-function fetchAiringPage(start: number, end: number, page: number): Promise<AiringPageData> {
-  return anilistFetch<AiringPageData>(AIRING_DAY_QUERY, { start, end, page });
+async function fetchAiringPage(start: number, end: number, page: number): Promise<AiringPageData> {
+  const data = await anilistFetch<unknown>(AIRING_DAY_QUERY, { start, end, page });
+  const parsed = parseAniList(airingDayResponseSchema, data);
+  return {
+    items: compact(parsed.Page.airingSchedules),
+    hasNextPage: parsed.Page.pageInfo.hasNextPage,
+  };
 }
 
 interface AiringWeekItems {
@@ -510,18 +504,20 @@ export async function getAiringWeekItems(start: number, end: number): Promise<Ai
   // remaining pages in bounded parallel waves. The fetch client already caps
   // concurrency, so Promise.all can't fan out past that limit.
   const first = await fetchAiringPage(start, end, 1);
-  allSchedules.push(...compact(first.Page.airingSchedules));
+  allSchedules.push(...first.items);
 
   let page = 2;
-  let hasNextPage = first.Page.pageInfo.hasNextPage;
+  let hasNextPage = first.hasNextPage;
 
   while (hasNextPage && page <= MAX_AIRING_PAGES) {
     const waveSize = Math.min(AIRING_PARALLEL_PAGES, MAX_AIRING_PAGES - page + 1);
     const pages = Array.from({ length: waveSize }, (_, i) => page + i);
     const results = await Promise.all(pages.map((p) => fetchAiringPage(start, end, p)));
 
-    for (const data of results) allSchedules.push(...compact(data.Page.airingSchedules));
-    hasNextPage = results[results.length - 1].Page.pageInfo.hasNextPage;
+    for (const data of results) allSchedules.push(...data.items);
+    const lastPage = results[results.length - 1];
+    if (!lastPage) break;
+    hasNextPage = lastPage.hasNextPage;
     page += waveSize;
   }
 
@@ -551,8 +547,8 @@ export async function getAiringDayItems(start: number, end: number): Promise<Air
 
   while (hasNextPage && page <= MAX_AIRING_DAY_PAGES) {
     const data = await fetchAiringPage(start, end, page);
-    items.push(...compact(data.Page.airingSchedules));
-    hasNextPage = data.Page.pageInfo.hasNextPage;
+    items.push(...data.items);
+    hasNextPage = data.hasNextPage;
     page += 1;
   }
 
@@ -617,7 +613,7 @@ export async function getAiringWeek(
         ? calendarDayFromEpochLocal(s.airingAt)
         : calendarDayFromEpoch(s.airingAt, safeOffset);
     const idx = days.indexOf(dayStr);
-    if (idx >= 0) counts[idx] += 1;
+    if (idx >= 0) counts[idx] = (counts[idx] ?? 0) + 1;
     (schedules[dayStr] ??= []).push(s);
   }
 
@@ -637,7 +633,7 @@ export async function getAiringWeek(
   for (const d of days) schedules[d] ??= [];
 
   return {
-    days: days.map((d, i) => ({ day: d, count: counts[i] })),
+    days: days.map((d, i) => ({ day: d, count: counts[i] ?? 0 })),
     schedules,
   };
 }

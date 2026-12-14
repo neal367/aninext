@@ -46,8 +46,8 @@ function SiteMobileNavContent() {
             <Link
               key={href}
               href={href}
-              prefetch={prefetch}
-              aria-current={active ? "page" : undefined}
+              {...(prefetch !== undefined ? { prefetch } : {})}
+              {...(active ? { "aria-current": "page" as const } : {})}
               className={cn(
                 "relative flex min-h-11 flex-col items-center justify-center gap-1 font-mono text-[0.75rem] uppercase tracking-[0.12em] transition-colors",
                 active ? "text-foreground" : "text-muted-foreground",

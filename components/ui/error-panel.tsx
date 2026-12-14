@@ -19,10 +19,10 @@ export function ErrorPanel({
 }: {
   title: string;
   message: string;
-  digest?: string;
+  digest?: string | undefined;
   /** The retry affordance: a button, or a rate-limit countdown. */
   action: React.ReactNode;
-  className?: string;
+  className?: string | undefined;
 }) {
   return (
     <div className={cn("flex flex-col items-start gap-3", className)}>
