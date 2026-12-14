@@ -1,0 +1,245 @@
+import { cacheTag, cacheLife } from "next/cache";
+
+import { anilistFetch } from "@/lib/anilist";
+
+import { ANIME_CACHE } from "../anime-cache";
+import { compact } from "../lib/anime-nodes";
+import {
+  globalSearchResponseSchema,
+  parseAniList,
+  advancedMediaSearchResponseSchema,
+  advancedPeopleSearchResponseSchema,
+  advancedStudioSearchResponseSchema,
+  advancedUserSearchResponseSchema,
+} from "../lib/anime-schemas";
+import { MAX_SEARCH_CHARS } from "../lib/filter-limits";
+import { MEDIA_SUMMARY_FIELDS, MEDIA_CARD_FIELDS, trimCardList } from "./shared";
+
+import type { SearchParamsState } from "../lib/advanced-search";
+import type { AdvancedSearchResult, GlobalSearchResults } from "../types/anime";
+
+const SEARCH_USER_FIELDS = `
+  id
+  name
+  avatar { medium large }
+  statistics {
+    anime { count minutesWatched }
+    manga { count chaptersRead }
+  }
+`;
+
+const GLOBAL_SEARCH_QUERY = `  query GlobalSearch($search: String) {
+    anime: Page(page: 1, perPage: 12) {
+      media(type: ANIME, search: $search, isAdult: false) {
+        ${MEDIA_SUMMARY_FIELDS}
+      }
+    }
+    manga: Page(page: 1, perPage: 12) {
+      media(type: MANGA, search: $search, isAdult: false) {
+        ${MEDIA_SUMMARY_FIELDS}
+      }
+    }
+    characters: Page(page: 1, perPage: 12) {
+      characters(search: $search) {
+        id
+        name { full }
+        image { medium }
+      }
+    }
+    staff: Page(page: 1, perPage: 12) {
+      staff(search: $search) {
+        id
+        name { full }
+        image { medium }
+      }
+    }
+    studios: Page(page: 1, perPage: 12) {
+      studios(search: $search) {
+        id
+        name
+        isAnimationStudio
+        favourites
+      }
+    }
+    users: Page(page: 1, perPage: 12) {
+      users(search: $search, sort: [SEARCH_MATCH]) {
+        ${SEARCH_USER_FIELDS}
+      }
+    }
+  }
+`;
+
+/** One cached request fans out to anime, characters, staff, and studios. */
+export async function getGlobalSearch(query: string): Promise<GlobalSearchResults> {
+  "use cache: remote";
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.search);
+  cacheLife("home");
+
+  const search = query.trim().slice(0, MAX_SEARCH_CHARS);
+  if (!search) {
+    return { anime: [], manga: [], characters: [], staff: [], studios: [], users: [] };
+  }
+
+  const data = await anilistFetch<unknown>(GLOBAL_SEARCH_QUERY, { search });
+  const parsed = parseAniList(globalSearchResponseSchema, data);
+
+  return {
+    anime: trimCardList(parsed.anime.media),
+    manga: trimCardList(parsed.manga.media),
+    characters: compact(parsed.characters.characters),
+    staff: compact(parsed.staff.staff),
+    studios: compact(parsed.studios.studios),
+    users: compact(parsed.users.users),
+  };
+}
+
+const ADVANCED_MEDIA_SEARCH_QUERY = `
+  query AdvancedMediaSearch(
+    $type: MediaType, $search: String, $page: Int, $perPage: Int,
+    $genreIn: [String], $year: Int, $scoreGreater: Int,
+    $startDateGreater: FuzzyDateInt, $startDateLesser: FuzzyDateInt
+  ) {
+    Page(page: $page, perPage: $perPage) {
+      pageInfo { total hasNextPage }
+      media(
+        type: $type
+        search: $search
+        sort: [SEARCH_MATCH]
+        genre_in: $genreIn
+        seasonYear: $year
+        averageScore_greater: $scoreGreater
+        startDate_greater: $startDateGreater
+        startDate_lesser: $startDateLesser
+        isAdult: false
+      ) {
+        ${MEDIA_CARD_FIELDS}
+      }
+    }
+  }
+`;
+
+const ADVANCED_CHARACTER_SEARCH_QUERY = `
+  query AdvancedCharacterSearch($search: String, $page: Int, $perPage: Int) {
+    Page(page: $page, perPage: $perPage) {
+      pageInfo { total hasNextPage }
+      characters(search: $search) {
+        id
+        name { full native }
+        image { medium large }
+        favourites
+      }
+    }
+  }
+`;
+
+const ADVANCED_STAFF_SEARCH_QUERY = `
+  query AdvancedStaffSearch($search: String, $page: Int, $perPage: Int) {
+    Page(page: $page, perPage: $perPage) {
+      pageInfo { total hasNextPage }
+      staff(search: $search) {
+        id
+        name { full native }
+        image { medium large }
+        favourites
+      }
+    }
+  }
+`;
+
+const ADVANCED_USER_SEARCH_QUERY = `
+  query AdvancedUserSearch($search: String, $page: Int, $perPage: Int) {
+    Page(page: $page, perPage: $perPage) {
+      pageInfo { total hasNextPage }
+      users(search: $search, sort: [SEARCH_MATCH]) {
+        ${SEARCH_USER_FIELDS}
+      }
+    }
+  }
+`;
+
+const ADVANCED_STUDIO_SEARCH_QUERY = `
+  query AdvancedStudioSearch($search: String, $page: Int, $perPage: Int) {
+    Page(page: $page, perPage: $perPage) {
+      pageInfo { total hasNextPage }
+      studios(search: $search) {
+        id
+        name
+        isAnimationStudio
+        favourites
+      }
+    }
+  }
+`;
+
+export async function getAdvancedSearch(params: SearchParamsState): Promise<AdvancedSearchResult> {
+  "use cache: remote";
+  if (params.type === "all") throw new Error("Advanced search requires a concrete type");
+
+  const hash = [params.type, params.query, params.page, params.year, params.score, params.genre]
+    .map((value) => (value === undefined ? "" : encodeURIComponent(String(value))))
+    .join(":");
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.search, ANIME_CACHE.searchQuery(hash));
+  cacheLife("home");
+
+  if (params.type === "anime" || params.type === "manga") {
+    const isManga = params.type === "manga";
+    const data = await anilistFetch<unknown>(ADVANCED_MEDIA_SEARCH_QUERY, {
+      type: isManga ? "MANGA" : "ANIME",
+      search: params.query,
+      page: params.page,
+      perPage: 25,
+      genreIn: params.genre ? [params.genre] : undefined,
+      year: isManga ? undefined : params.year,
+      scoreGreater: params.score !== undefined ? Math.max(0, params.score - 1) : undefined,
+      startDateGreater:
+        isManga && params.year !== undefined ? (params.year - 1) * 10_000 + 1231 : undefined,
+      startDateLesser:
+        isManga && params.year !== undefined ? (params.year + 1) * 10_000 + 101 : undefined,
+    });
+    const parsed = parseAniList(advancedMediaSearchResponseSchema, data);
+    return {
+      type: params.type,
+      media: trimCardList(parsed.Page.media),
+      pageInfo: parsed.Page.pageInfo,
+    };
+  }
+
+  if (params.type === "characters" || params.type === "staff") {
+    const query =
+      params.type === "characters" ? ADVANCED_CHARACTER_SEARCH_QUERY : ADVANCED_STAFF_SEARCH_QUERY;
+    const data = await anilistFetch<unknown>(query, {
+      search: params.query,
+      page: params.page,
+      perPage: 24,
+    });
+    const parsed = parseAniList(advancedPeopleSearchResponseSchema, data);
+    return {
+      type: params.type,
+      people:
+        params.type === "characters" ? (parsed.Page.characters ?? []) : (parsed.Page.staff ?? []),
+      pageInfo: parsed.Page.pageInfo,
+    };
+  }
+
+  if (params.type === "users") {
+    const data = await anilistFetch<unknown>(ADVANCED_USER_SEARCH_QUERY, {
+      search: params.query,
+      page: params.page,
+      perPage: 24,
+    });
+    const parsed = parseAniList(advancedUserSearchResponseSchema, data);
+    return { type: "users", users: parsed.Page.users, pageInfo: parsed.Page.pageInfo };
+  }
+
+  const data = await anilistFetch<unknown>(ADVANCED_STUDIO_SEARCH_QUERY, {
+    search: params.query,
+    page: params.page,
+    perPage: 24,
+  });
+  const parsed = parseAniList(advancedStudioSearchResponseSchema, data);
+  return {
+    type: "studios",
+    studios: parsed.Page.studios,
+    pageInfo: parsed.Page.pageInfo,
+  };
+}
