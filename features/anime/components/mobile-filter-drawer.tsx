@@ -52,14 +52,14 @@ export function MobileFilterDrawer({
       </SheetTrigger>
       <SheetContent
         side="left"
-        className="w-[min(24rem,calc(100vw-1rem))]! pb-[env(safe-area-inset-bottom)] overflow-y-auto bg-background"
+        className="flex h-dvh w-full! max-w-none! flex-col overflow-hidden overscroll-contain bg-background md:w-[min(24rem,calc(100vw-1rem))]! md:max-w-sm!"
       >
-        <SheetHeader className="border-b border-border-soft pb-4 text-left">
+        <SheetHeader className="shrink-0 border-b border-border-soft pb-4 text-left">
           <SheetTitle className="font-mono text-[0.875rem] uppercase tracking-[0.16em]">
             Filter
           </SheetTitle>
         </SheetHeader>
-        <div className="px-4 py-4">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
           <FilterSidebarContent
             genres={genres}
             mobile
@@ -68,7 +68,7 @@ export function MobileFilterDrawer({
             actions={actions}
           />
         </div>
-        <SheetFooter className="sticky bottom-0 border-t border-border-soft bg-background/95 p-4 backdrop-blur-xl">
+        <SheetFooter className="shrink-0 border-t border-border-soft bg-background/95 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-xl">
           <SheetClose
             render={
               <Button className="w-full rounded-[2px] font-mono text-[0.8125rem] uppercase tracking-[0.14em]" />

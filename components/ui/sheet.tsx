@@ -138,9 +138,9 @@ function SheetContent({
           if (event.target === ref.current) close();
         }}
         className={cn(
-          "m-0 h-dvh w-3/4 max-w-sm overflow-y-auto border-border-soft bg-background p-0 text-foreground shadow-xl backdrop:bg-black/60",
-          "data-[side=left]:right-auto data-[side=left]:left-0 data-[side=left]:border-r",
-          "data-[side=right]:right-0 data-[side=right]:left-auto data-[side=right]:border-l",
+          "m-0 h-dvh max-h-none w-3/4 max-w-sm overflow-y-auto border-border-soft bg-background p-0 text-foreground shadow-xl backdrop:bg-black/60",
+          "data-[side=left]:inset-y-0 data-[side=left]:right-auto data-[side=left]:left-0 data-[side=left]:border-r",
+          "data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:left-auto data-[side=right]:border-l",
           "data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:w-full data-[side=top]:border-b",
           "data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:top-auto data-[side=bottom]:h-auto data-[side=bottom]:w-full data-[side=bottom]:border-t",
           className,
