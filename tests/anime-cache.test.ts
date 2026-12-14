@@ -59,6 +59,11 @@ describe("ANIME_CACHE", () => {
 
   test("genre landing tags are lowercased", () => {
     expect(ANIME_CACHE.genre("Sci-Fi")).toBe("anime:genre:sci-fi");
+    expect(ANIME_CACHE.country("JP")).toBe("anime:country:jp");
+    expect(ANIME_CACHE.formatLanding("TV_SHORT")).toBe("anime:format:tv_short");
+    expect(ANIME_CACHE.sourceLanding("LIGHT_NOVEL")).toBe("anime:source:light_novel");
+    expect(ANIME_CACHE.recommendations(null, 2)).toBe("anime:recommendations:top:2");
+    expect(ANIME_CACHE.recommendations(21, 1)).toBe("anime:recommendations:21:1");
   });
 
   test("popular people tags separate character and staff pages", () => {

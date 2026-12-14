@@ -28,6 +28,15 @@ export const ANIME_CACHE = {
   externalSources: "anime:external-sources",
   /** One genre landing page with anime + manga picks. */
   genre: (genre: string) => `anime:genre:${genre.toLowerCase()}` as const,
+  /** One country landing page with anime + manga picks. */
+  country: (code: string) => `anime:country:${code.toLowerCase()}` as const,
+  /** One format landing page with anime + manga picks. */
+  formatLanding: (format: string) => `anime:format:${format.toLowerCase()}` as const,
+  /** One source-material landing page with anime + manga picks. */
+  sourceLanding: (source: string) => `anime:source:${source.toLowerCase()}` as const,
+  /** One page of community recommendation pairs, optionally anchored to a title. */
+  recommendations: (mediaId: number | null, page: number) =>
+    `anime:recommendations:${mediaId ?? "top"}:${page}` as const,
   /** Every global search entry, invalidated as one unit. */
   search: "anime:search",
   /** One typed/advanced search page. */

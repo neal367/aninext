@@ -1,6 +1,7 @@
 import { getSitemapIds } from "@/features/anime/anime-queries";
 import { COLLECTIONS, MANGA_COLLECTIONS } from "@/features/anime/lib/collection-config";
 import { GENRES } from "@/features/anime/lib/genres";
+import { COUNTRY_LANDINGS, FORMAT_LANDINGS, SOURCE_LANDINGS } from "@/features/anime/lib/landings";
 import { SITE_URL } from "@/lib/site";
 
 import type { MetadataRoute } from "next";
@@ -105,11 +106,30 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // fall back to the routes that need no data.
   }
 
+  const landingRoutes: MetadataRoute.Sitemap = [
+    ...COUNTRY_LANDINGS.map((def) => ({
+      url: `${BASE}/country/${def.param}`,
+      changeFrequency: "weekly" as const,
+      priority: 0.6,
+    })),
+    ...FORMAT_LANDINGS.map((def) => ({
+      url: `${BASE}/format/${def.param}`,
+      changeFrequency: "weekly" as const,
+      priority: 0.6,
+    })),
+    ...SOURCE_LANDINGS.map((def) => ({
+      url: `${BASE}/source/${def.param}`,
+      changeFrequency: "weekly" as const,
+      priority: 0.6,
+    })),
+  ];
+
   return [
     ...staticRoutes,
     ...collectionRoutes,
     ...mangaCollectionRoutes,
     ...genreRoutes,
+    ...landingRoutes,
     ...detailRoutes,
     ...mangaDetailRoutes,
   ];

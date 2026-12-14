@@ -34,6 +34,7 @@ import {
   userProfileResponseSchema,
   userStatsInsightsResponseSchema,
   activityFeedResponseSchema,
+  recommendationsResponseSchema,
   browseByCharacterResponseSchema,
   browseByStudioResponseSchema,
   threadDetailResponseSchema,
@@ -548,6 +549,28 @@ describe("AniList schemas", () => {
 
     const missing = parseAniList(browseByStudioResponseSchema, { Studio: null });
     expect(missing.Studio).toBeNull();
+  });
+
+  test("parses recommendation pairs", () => {
+    const parsed = parseAniList(recommendationsResponseSchema, {
+      Page: {
+        pageInfo: { total: 1, hasNextPage: false },
+        recommendations: [
+          {
+            id: 5,
+            rating: 6219,
+            user: { id: 7, name: "Kaizo" },
+            media: { ...media, type: "ANIME" },
+            mediaRecommendation: { ...media, id: 32281, title: { romaji: "Kimi no Na wa." } },
+          },
+          null,
+        ],
+      },
+    });
+    expect(parsed.Page.recommendations).toHaveLength(1);
+    expect(parsed.Page.recommendations[0]?.rating).toBe(6219);
+    expect(parsed.Page.recommendations[0]?.user?.name).toBe("Kaizo");
+    expect(parsed.Page.recommendations[0]?.mediaRecommendation.title.romaji).toBe("Kimi no Na wa.");
   });
 
   test("parses activity feeds and forum threads with nested comments", () => {

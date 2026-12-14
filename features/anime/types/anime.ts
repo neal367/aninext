@@ -598,6 +598,15 @@ export interface ThreadCommentItem {
   replies: ThreadCommentReply[];
 }
 
+/** One community recommendation pair: fans of `media` also like the recommendation. */
+export interface RecommendationPair {
+  id: number;
+  rating: number;
+  user?: ActivityUser | undefined;
+  media: UserListMedia;
+  mediaRecommendation: UserListMedia;
+}
+
 /** Sort modes for a per-title review listing; URL params stay lowercase. */
 export type MediaReviewSort = "rating" | "newest" | "score";
 

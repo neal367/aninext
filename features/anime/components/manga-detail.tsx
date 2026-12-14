@@ -9,7 +9,12 @@ import { getMangaPageBatch } from "@/features/anime/anime-queries";
 import { mangaJsonLd } from "@/features/anime/lib/json-ld";
 import { getPrimaryAuthors } from "@/features/anime/lib/manga";
 import { safeRead } from "@/features/anime/lib/safe-read";
-import { mediaCastHref, mediaFranchiseHref, mediaReviewsHref } from "@/lib/routes";
+import {
+  mediaCastHref,
+  mediaFranchiseHref,
+  mediaReviewsHref,
+  recommendationsHref,
+} from "@/lib/routes";
 
 import { AnimeCharacters, AnimeCharactersSkeleton } from "./anime-characters";
 import { AnimeRecommendations, AnimeRecommendationsSkeleton } from "./anime-recommendations";
@@ -90,7 +95,17 @@ export function MangaDetail({ batch }: { batch: MangaPageBatch }) {
           </section>
 
           <section aria-label="More like this" className="rule pt-12">
-            <SectionHeader title="More like this" />
+            <SectionHeader
+              title="More like this"
+              action={
+                <Link
+                  href={recommendationsHref(media.id)}
+                  className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+                >
+                  All recommendations
+                </Link>
+              }
+            />
             <ErrorBoundary title="Recommendations failed to load">
               <Suspense fallback={<AnimeRecommendationsSkeleton />}>
                 <AnimeRecommendations nodes={recommendations} />

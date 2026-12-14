@@ -164,6 +164,15 @@ export function threadHref(id: number, page = 1): Route<string> {
     : (`/thread/${id}` as Route<string>);
 }
 
+/** Community recommendation pairs, optionally anchored to one title. */
+export function recommendationsHref(mediaId: number | null, page = 1): Route<string> {
+  const params = new URLSearchParams();
+  if (mediaId !== null) params.set("media", String(mediaId));
+  if (page > 1) params.set("page", String(page));
+  const query = params.toString();
+  return `/recommendations${query ? `?${query}` : ""}` as Route<string>;
+}
+
 /** The franchise route that matches a media entry's type. */
 export function mediaFranchiseHref(
   media: {

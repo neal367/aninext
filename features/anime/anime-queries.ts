@@ -27,7 +27,9 @@ import {
   browseByStudioResponseSchema,
   browseResponseSchema,
   characterProfileResponseSchema,
+  countryLandingResponseSchema,
   externalLinkSourcesResponseSchema,
+  formatLandingResponseSchema,
   franchiseResponseSchema,
   genreLandingResponseSchema,
   activityFeedResponseSchema,
@@ -42,6 +44,8 @@ import {
   popularCharactersResponseSchema,
   popularStaffResponseSchema,
   popularStudiosResponseSchema,
+  recommendationsResponseSchema,
+  sourceLandingResponseSchema,
   reviewResponseSchema,
   reviewsIndexResponseSchema,
   seasonRankingsResponseSchema,
@@ -79,12 +83,16 @@ import type {
   ExternalLinkSourceOption,
   GlobalSearchResults,
   Media,
+  MediaCountry,
+  MediaFormat,
   MediaListSort,
   MediaListStatus,
   MediaReviewSort,
   MediaSeason,
+  MediaSource,
   MediaType,
   RecommendationNode,
+  RecommendationPair,
   RelationEdge,
   Review,
   SearchPerson,
@@ -560,6 +568,134 @@ export async function getGenreLanding(genre: string): Promise<GenreLanding> {
     anime: trimCardList(parsed.anime.media),
     manga: trimCardList(parsed.manga.media),
   };
+}
+
+const LANDING_MEDIA_FIELDS = MEDIA_CARD_FIELDS;
+
+export interface FacetLanding {
+  anime: Media[];
+  manga: Media[];
+}
+
+const COUNTRY_LANDING_QUERY = `
+  query CountryLanding($country: CountryCode) {
+    anime: Page(page: 1, perPage: 12) {
+      media(type: ANIME, countryOfOrigin: $country, sort: [SCORE_DESC], isAdult: false) {
+        ${LANDING_MEDIA_FIELDS}
+      }
+    }
+    manga: Page(page: 1, perPage: 12) {
+      media(type: MANGA, countryOfOrigin: $country, sort: [SCORE_DESC], isAdult: false) {
+        ${LANDING_MEDIA_FIELDS}
+      }
+    }
+  }
+`;
+
+export async function getCountryLanding(country: MediaCountry): Promise<FacetLanding> {
+  "use cache: remote";
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.country(country));
+  cacheLife("home");
+
+  const data = await anilistFetch<unknown>(COUNTRY_LANDING_QUERY, { country });
+  const parsed = parseAniList(countryLandingResponseSchema, data);
+  return { anime: trimCardList(parsed.anime.media), manga: trimCardList(parsed.manga.media) };
+}
+
+const FORMAT_LANDING_QUERY = `
+  query FormatLanding($format: MediaFormat) {
+    anime: Page(page: 1, perPage: 12) {
+      media(type: ANIME, format_in: [$format], sort: [SCORE_DESC], isAdult: false) {
+        ${LANDING_MEDIA_FIELDS}
+      }
+    }
+    manga: Page(page: 1, perPage: 12) {
+      media(type: MANGA, format_in: [$format], sort: [SCORE_DESC], isAdult: false) {
+        ${LANDING_MEDIA_FIELDS}
+      }
+    }
+  }
+`;
+
+export async function getFormatLanding(format: MediaFormat): Promise<FacetLanding> {
+  "use cache: remote";
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.formatLanding(format));
+  cacheLife("home");
+
+  const data = await anilistFetch<unknown>(FORMAT_LANDING_QUERY, { format });
+  const parsed = parseAniList(formatLandingResponseSchema, data);
+  return { anime: trimCardList(parsed.anime.media), manga: trimCardList(parsed.manga.media) };
+}
+
+const SOURCE_LANDING_QUERY = `
+  query SourceLanding($source: MediaSource) {
+    anime: Page(page: 1, perPage: 12) {
+      media(type: ANIME, source_in: [$source], sort: [SCORE_DESC], isAdult: false) {
+        ${LANDING_MEDIA_FIELDS}
+      }
+    }
+    manga: Page(page: 1, perPage: 12) {
+      media(type: MANGA, source_in: [$source], sort: [SCORE_DESC], isAdult: false) {
+        ${LANDING_MEDIA_FIELDS}
+      }
+    }
+  }
+`;
+
+export async function getSourceLanding(source: MediaSource): Promise<FacetLanding> {
+  "use cache: remote";
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.sourceLanding(source));
+  cacheLife("home");
+
+  const data = await anilistFetch<unknown>(SOURCE_LANDING_QUERY, { source });
+  const parsed = parseAniList(sourceLandingResponseSchema, data);
+  return { anime: trimCardList(parsed.anime.media), manga: trimCardList(parsed.manga.media) };
+}
+
+const RECOMMENDATIONS_QUERY = `
+  query Recommendations($page: Int, $mediaId: Int) {
+    Page(page: $page, perPage: 24) {
+      pageInfo { total hasNextPage }
+      recommendations(mediaId: $mediaId, sort: [RATING_DESC]) {
+        id
+        rating
+        user { id name avatar { medium } }
+        media {
+          id type title { romaji english userPreferred } coverImage { large medium color }
+          format status episodes chapters volumes averageScore
+        }
+        mediaRecommendation {
+          id type title { romaji english userPreferred } coverImage { large medium color }
+          format status episodes chapters volumes averageScore
+        }
+      }
+    }
+  }
+`;
+
+/**
+ * Community recommendation pairs by rating. With `mediaId`, only pairs
+ * sourced from that title ("fans of X also like…"); without, the global top.
+ */
+export async function getRecommendations(
+  mediaId: number | null,
+  page = 1,
+): Promise<{ items: RecommendationPair[]; pageInfo: { total: number; hasNextPage: boolean } }> {
+  "use cache: remote";
+  const currentPage = Number.isSafeInteger(page) && page > 0 ? page : 1;
+  cacheTag(
+    ANIME_CACHE.all,
+    ANIME_CACHE.recommendations(mediaId, currentPage),
+    ...(mediaId !== null ? [ANIME_CACHE.detail(mediaId)] : []),
+  );
+  cacheLife("home");
+
+  const variables: Record<string, unknown> = { page: currentPage };
+  if (mediaId !== null) variables["mediaId"] = mediaId;
+  const data = await anilistFetch<unknown>(RECOMMENDATIONS_QUERY, variables);
+  const parsed = parseAniList(recommendationsResponseSchema, data);
+
+  return { items: parsed.Page.recommendations, pageInfo: parsed.Page.pageInfo };
 }
 
 const SEARCH_USER_FIELDS = `

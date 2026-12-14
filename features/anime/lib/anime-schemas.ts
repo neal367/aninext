@@ -30,6 +30,7 @@ import type {
   MediaTrend,
   MediaType,
   RecommendationNode,
+  RecommendationPair,
   RelationEdge,
   Review,
   SearchUser,
@@ -1339,6 +1340,29 @@ export const seasonRankingsResponseSchema = type({
   popular: pageMedia,
   upcoming: pageMedia,
 });
+
+const recommendationPair = type({
+  id: "number.integer",
+  rating: "number",
+  "user?": activityUser,
+  media: userListMedia,
+  mediaRecommendation: userListMedia,
+});
+
+export const recommendationsResponseSchema = type({
+  Page: type({
+    pageInfo,
+    recommendations: recommendationPair
+      .or("null")
+      .array()
+      .or("null")
+      .pipe((value): RecommendationPair[] => compact(value)),
+  }),
+});
+
+export const countryLandingResponseSchema = type({ anime: pageMedia, manga: pageMedia });
+export const formatLandingResponseSchema = type({ anime: pageMedia, manga: pageMedia });
+export const sourceLandingResponseSchema = type({ anime: pageMedia, manga: pageMedia });
 
 export const genreLandingResponseSchema = type({
   anime: pageMedia,
