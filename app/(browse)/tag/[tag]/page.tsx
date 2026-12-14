@@ -38,10 +38,10 @@ export default function TagPage({ params }: PageProps<"/tag/[tag]">) {
 
 function TagView({ name }: { name: string }) {
   return (
-    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-10 sm:px-7 sm:pt-14 lg:px-10">
+    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <header>
         <p className="font-mono text-[0.8125rem] uppercase tracking-[0.16em] text-signal">Tag</p>
-        <h1 className="display mt-2 text-[clamp(2.8rem,8vw,6rem)]">Tagged: {name}</h1>
+        <h1 className="display mt-2 text-[clamp(2.4rem,6vw,4rem)]">Tagged: {name}</h1>
         <p className="mt-4 max-w-xl text-[0.95rem] leading-7 text-muted-foreground">
           Anime carrying the “{name}” tag, ranked by what is trending now.
         </p>
@@ -77,7 +77,7 @@ function TagView({ name }: { name: string }) {
 
 function TagPageSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-10 sm:px-7 sm:pt-14 lg:px-10">
+    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <div className="shimmer h-4 w-16 rounded-[2px]" />
       <div className="shimmer mt-4 h-14 w-3/4 rounded-[2px]" />
       <div className="shimmer mt-4 h-4 w-1/2 rounded-[2px]" />

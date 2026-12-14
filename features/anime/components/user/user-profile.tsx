@@ -68,7 +68,7 @@ export function UserProfile({
   const banner = user.bannerImage;
 
   return (
-    <div className="mx-auto w-full max-w-[1200px] px-4 pb-16 pt-10 sm:px-7 lg:px-10">
+    <div className="mx-auto w-full max-w-[1200px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <JsonLd data={userJsonLd(user)} />
 
       <section aria-label="Profile">
@@ -110,7 +110,7 @@ export function UserProfile({
             <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-signal">
               AniList profile
             </p>
-            <h1 className="display mt-1 text-[clamp(2.4rem,5vw,4.6rem)]">{user.name}</h1>
+            <h1 className="display mt-1 text-[clamp(2.4rem,6vw,4rem)]">{user.name}</h1>
 
             <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground">
               {joined && (
@@ -349,7 +349,7 @@ function FavouriteStudios({ items }: { items: SearchStudio[] }) {
 
 export function UserProfileSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-[1200px] px-4 pb-16 pt-10 sm:px-7 lg:px-10">
+    <div className="mx-auto w-full max-w-[1200px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <div className="shimmer h-40 rounded-[2px] sm:h-56" />
       <div className="relative -mt-14 flex items-end gap-6 px-1 sm:-mt-16">
         <div className="shimmer size-28 shrink-0 rounded-full border-4 border-background sm:size-32" />

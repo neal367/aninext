@@ -47,7 +47,7 @@ export function SeasonRankingsContent({
         <p className="font-mono text-[0.8125rem] uppercase tracking-[0.16em] text-signal">
           Rankings
         </p>
-        <h1 className="display mt-2 text-[clamp(2.8rem,7vw,5.4rem)]">
+        <h1 className="display mt-2 text-[clamp(2.4rem,6vw,4rem)]">
           {formatSeasonLabel(rankings.season)} {rankings.seasonYear}
         </h1>
         <p className="mt-4 max-w-xl text-[0.95rem] leading-7 text-muted-foreground">

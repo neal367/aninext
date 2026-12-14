@@ -60,7 +60,7 @@ export function EntityHero({
 
       <div className="min-w-0 self-end">
         <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-signal">{kind}</p>
-        <h1 className="display-tight mt-2 text-[clamp(2.4rem,5vw,4.6rem)]">{name}</h1>
+        <h1 className="display-tight mt-2 text-[clamp(2.4rem,6vw,4rem)]">{name}</h1>
         {nativeName && (
           <p className="mt-1 font-mono text-[0.875rem] text-muted-foreground">{nativeName}</p>
         )}
@@ -163,7 +163,7 @@ export function EntityWorks<T extends { node: EntityMedia }>({
 
 export function EntityProfileSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-[1200px] px-4 pb-16 pt-10 sm:px-7 lg:px-10">
+    <div className="mx-auto w-full max-w-[1200px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <div className="grid grid-cols-1 gap-8 border-b border-border-soft pb-10 sm:grid-cols-[180px_minmax(0,1fr)] lg:grid-cols-[220px_minmax(0,1fr)]">
         <div className="shimmer mx-auto aspect-[3/4] w-40 rounded-[3px] sm:mx-0 sm:w-full" />
         <div className="self-end space-y-4">

@@ -40,7 +40,7 @@ export async function MediaCastSection({
     "font-mono text-[0.75rem] uppercase tracking-[0.12em] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring text-muted-foreground";
 
   return (
-    <div className="mx-auto w-full max-w-[1100px] px-4 pb-16 pt-10 sm:px-7 lg:px-10">
+    <div className="mx-auto w-full max-w-[1100px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <Link
         href={mediaHref(media)}
         transitionTypes={["nav-back"]}
@@ -101,7 +101,7 @@ export async function MediaCastSection({
 
 export function MediaCastSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-[1100px] px-4 pb-16 pt-10 sm:px-7 lg:px-10">
+    <div className="mx-auto w-full max-w-[1100px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <div className="space-y-4">
         <div className="shimmer h-4 w-24 rounded-[2px]" />
         <div className="shimmer h-12 w-2/3 rounded-[2px]" />

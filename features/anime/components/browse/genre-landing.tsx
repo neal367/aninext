@@ -28,10 +28,10 @@ function GenreLandingPage({ data }: { data: GenreLanding }) {
   const mangaHref = `/manga/trending?genre=${encodeURIComponent(data.genre)}` as Route<string>;
 
   return (
-    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-10 sm:px-7 lg:px-10">
+    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <header className="border-b border-border-soft pb-6">
         <p className="font-mono text-[0.8125rem] uppercase tracking-[0.16em] text-signal">Genre</p>
-        <h1 className="display mt-2 text-[clamp(2.8rem,7vw,5.4rem)]">{data.genre}</h1>
+        <h1 className="display mt-2 text-[clamp(2.4rem,6vw,4rem)]">{data.genre}</h1>
         <p className="mt-4 max-w-xl text-[0.95rem] leading-7 text-muted-foreground">
           The highest-rated {data.genre.toLowerCase()} anime and manga on AniList.
         </p>

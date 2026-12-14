@@ -31,7 +31,7 @@ export async function ThreadDetailSection({ id, page }: { id: number | null; pag
     "font-mono text-[0.75rem] uppercase tracking-[0.12em] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring text-muted-foreground";
 
   return (
-    <div className="mx-auto w-full max-w-[900px] px-4 pb-16 pt-10 sm:px-7 lg:px-10">
+    <div className="mx-auto w-full max-w-[900px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <Link href={threadsHref()} transitionTypes={["nav-back"]} className={linkClass}>
         ← All threads
       </Link>
@@ -252,7 +252,7 @@ function CommentBlock({ comment }: { comment: ThreadCommentItem }) {
 
 export function ThreadDetailSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-[900px] px-4 pb-16 pt-10 sm:px-7 lg:px-10">
+    <div className="mx-auto w-full max-w-[900px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <div className="shimmer h-4 w-28 rounded-[2px]" />
       <div className="shimmer mt-6 h-14 w-3/4 rounded-[2px]" />
       <div className="mt-4 space-y-2">

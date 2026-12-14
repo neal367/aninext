@@ -48,7 +48,7 @@ export function StudioProfile({
   ];
 
   return (
-    <div className="mx-auto w-full max-w-[1200px] px-4 pb-16 pt-10 sm:px-7 lg:px-10">
+    <div className="mx-auto w-full max-w-[1200px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <JsonLd data={studioJsonLd(studio)} />
       <EntityHero kind="Studio" name={studio.name} facts={facts} siteUrl={studio.siteUrl} />
 

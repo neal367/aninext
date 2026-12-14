@@ -56,7 +56,7 @@ export async function generateMetadata({
 
 export default function RankingsPage({ searchParams }: PageProps<"/rankings">) {
   return (
-    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-10 sm:px-7 sm:pt-14 lg:px-10">
+    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <Suspense fallback={<SeasonRankingsSkeleton />}>
         {searchParams.then((sp) => (
           <RankingsResolver sp={sp} />

@@ -67,12 +67,12 @@ function PopularPeoplePage({
   const offset = (page - 1) * 50;
 
   return (
-    <div className="mx-auto w-full max-w-[1200px] px-4 pb-16 pt-10 sm:px-7 lg:px-10">
+    <div className="mx-auto w-full max-w-[1200px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <header className="border-b border-border-soft pb-6">
         <p className="font-mono text-[0.8125rem] uppercase tracking-[0.16em] text-signal">
           {meta.eyebrow}
         </p>
-        <h1 className="display mt-2 text-[clamp(2.8rem,7vw,5.4rem)]">{meta.title}</h1>
+        <h1 className="display mt-2 text-[clamp(2.4rem,6vw,4rem)]">{meta.title}</h1>
         <p className="mt-4 max-w-xl text-[0.95rem] leading-7 text-muted-foreground">
           {meta.description}
         </p>
@@ -143,7 +143,7 @@ function PopularPeoplePage({
 
 export function PopularPeopleSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-[1200px] px-4 pb-16 pt-10 sm:px-7 lg:px-10">
+    <div className="mx-auto w-full max-w-[1200px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <div className="shimmer h-3 w-24 rounded-[2px]" />
       <div className="shimmer mt-3 h-14 w-2/3 rounded-[2px]" />
       <div className="shimmer mt-4 h-4 w-full max-w-xl rounded-[2px]" />

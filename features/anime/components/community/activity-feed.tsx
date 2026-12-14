@@ -61,12 +61,12 @@ export async function ActivityFeedSection({
     "font-mono text-[0.75rem] uppercase tracking-[0.12em] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring text-muted-foreground";
 
   return (
-    <div className="mx-auto w-full max-w-[900px] px-4 pb-16 pt-10 sm:px-7 lg:px-10">
+    <div className="mx-auto w-full max-w-[900px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <header>
         <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-signal">
           {eyebrow}
         </p>
-        <h1 className="display mt-2 text-[clamp(2.4rem,6vw,4.4rem)]">{title}</h1>
+        <h1 className="display mt-2 text-[clamp(2.4rem,6vw,4rem)]">{title}</h1>
         {description && (
           <p className="mt-3 max-w-xl text-[0.95rem] leading-7 text-muted-foreground">
             {description}
@@ -279,7 +279,7 @@ function ActivityAvatar({ user }: { user: ActivityUser }) {
 
 export function ActivityFeedSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-[900px] px-4 pb-16 pt-10 sm:px-7 lg:px-10">
+    <div className="mx-auto w-full max-w-[900px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <div className="shimmer h-4 w-28 rounded-[2px]" />
       <div className="shimmer mt-3 h-14 w-2/3 rounded-[2px]" />
       <div className="mt-10 space-y-5">

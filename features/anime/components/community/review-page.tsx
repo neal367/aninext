@@ -47,7 +47,7 @@ function ReviewPage({ review }: { review: Review }) {
   const score = review.score !== undefined && review.score > 0 ? review.score : undefined;
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pb-16 pt-10 sm:px-7 lg:px-10">
+    <div className="mx-auto w-full max-w-3xl px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <JsonLd data={reviewJsonLd(review)} />
 
       <Link
@@ -163,7 +163,7 @@ function ReviewPage({ review }: { review: Review }) {
 
 export function ReviewPageSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pb-16 pt-10 sm:px-7 lg:px-10">
+    <div className="mx-auto w-full max-w-3xl px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <div className="shimmer h-3 w-24 rounded-[2px]" />
       <div className="mt-6 flex items-center gap-4">
         <div className="shimmer h-24 w-16 rounded-[2px]" />

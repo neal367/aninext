@@ -46,7 +46,7 @@ function UserFavouritesPage({
     "font-mono text-[0.75rem] uppercase tracking-[0.12em] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring text-muted-foreground";
 
   return (
-    <div className="mx-auto w-full max-w-[1200px] px-4 pb-16 pt-10 sm:px-7 lg:px-10">
+    <div className="mx-auto w-full max-w-[1200px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <Link
         href={userHref(name)}
         transitionTypes={["nav-back"]}
@@ -54,7 +54,7 @@ function UserFavouritesPage({
       >
         ← {name}
       </Link>
-      <h1 className="display mt-3 text-[clamp(2.4rem,6vw,4.4rem)]">Favourites</h1>
+      <h1 className="display mt-3 text-[clamp(2.4rem,6vw,4rem)]">Favourites</h1>
 
       {!hasAny ? (
         <div className="mt-10">
@@ -212,7 +212,7 @@ function FavouriteStudios({ items }: { items: SearchStudio[] }) {
 
 export function UserFavouritesSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-[1200px] px-4 pb-16 pt-10 sm:px-7 lg:px-10">
+    <div className="mx-auto w-full max-w-[1200px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <div className="shimmer h-4 w-24 rounded-[2px]" />
       <div className="shimmer mt-4 h-14 w-64 rounded-[2px]" />
       <div className="mt-10 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">

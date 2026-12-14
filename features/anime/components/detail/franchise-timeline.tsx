@@ -59,7 +59,7 @@ export function FranchisePage({
   const kind = mediaType === "MANGA" ? "manga" : "anime";
 
   return (
-    <div className="mx-auto w-full max-w-[1000px] px-4 pb-16 pt-10 sm:px-7 lg:px-10">
+    <div className="mx-auto w-full max-w-[1000px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <Link
         href={mediaHref(media)}
         transitionTypes={["nav-back"]}
@@ -72,7 +72,7 @@ export function FranchisePage({
         <p className="font-mono text-[0.8125rem] uppercase tracking-[0.16em] text-signal">
           Franchise
         </p>
-        <h1 className="display mt-2 text-[clamp(2.4rem,6vw,4.6rem)]">{title}</h1>
+        <h1 className="display mt-2 text-[clamp(2.4rem,6vw,4rem)]">{title}</h1>
         <p className="mt-4 max-w-xl text-[0.95rem] leading-7 text-muted-foreground">
           Chronological release order across the whole {includeAll ? "anime and manga" : kind}{" "}
           franchise graph. Each label shows how a title connects to its neighbour in the chain.
@@ -204,7 +204,7 @@ function FranchiseTimeline({
 
 export function FranchiseSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-[1000px] px-4 pb-16 pt-10 sm:px-7 lg:px-10">
+    <div className="mx-auto w-full max-w-[1000px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <div className="shimmer h-3 w-28 rounded-[2px]" />
       <div className="mt-6 border-b border-border-soft pb-6">
         <div className="shimmer h-3 w-16 rounded-[2px]" />

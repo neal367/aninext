@@ -138,12 +138,12 @@ function FacetLandingPage({
     "font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring";
 
   return (
-    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-10 sm:px-7 lg:px-10">
+    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <header className="border-b border-border-soft pb-6">
         <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-signal">
           {eyebrow}
         </p>
-        <h1 className="display mt-2 text-[clamp(2.8rem,7vw,5.4rem)]">{title}</h1>
+        <h1 className="display mt-2 text-[clamp(2.4rem,6vw,4rem)]">{title}</h1>
         <p className="mt-4 max-w-xl text-[0.95rem] leading-7 text-muted-foreground">
           {description}
         </p>
@@ -199,7 +199,7 @@ function LandingGrid({ label, items }: { label: string; items: Media[] }) {
 
 export function MediaLandingSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-10 sm:px-7 lg:px-10">
+    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <div className="shimmer h-3 w-24 rounded-[2px]" />
       <div className="shimmer mt-3 h-14 w-1/2 rounded-[2px]" />
       <div className="shimmer mt-4 h-4 w-full max-w-xl rounded-[2px]" />
