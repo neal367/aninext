@@ -52,14 +52,14 @@ export function MobileFilterDrawer({
       </SheetTrigger>
       <SheetContent
         side="left"
-        className="flex h-dvh w-full! max-w-none! flex-col overflow-hidden overscroll-contain bg-background md:w-[min(24rem,calc(100vw-1rem))]! md:max-w-sm!"
+        className="open:flex h-dvh w-full! max-w-none! flex-col overflow-hidden overscroll-contain bg-background md:w-[min(24rem,calc(100vw-1rem))]! md:max-w-sm!"
       >
         <SheetHeader className="shrink-0 border-b border-border-soft pb-4 text-left">
           <SheetTitle className="font-mono text-[0.875rem] uppercase tracking-[0.16em]">
             Filter
           </SheetTitle>
         </SheetHeader>
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-signal/60">
           <FilterSidebarContent
             genres={genres}
             mobile
