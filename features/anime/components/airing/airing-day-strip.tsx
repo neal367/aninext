@@ -1,56 +1,32 @@
-"use client";
-
 import Link from "next/link";
-import { useMemo, useSyncExternalStore } from "react";
 
-import { type AiringContext } from "@/features/anime/lib/airing";
-import { calendarDayNow, calendarDayToUtc, getLocalOffsetMinutes, hourInOffset } from "@/lib/date";
+import { calendarDayToUtc } from "@/lib/date";
 import { cn } from "@/lib/utils";
 
-import type { AiringScheduleNode } from "@/features/anime/types/anime";
 import type { Route } from "next";
 
+/**
+ * Server-rendered week rail: day links, today marker, and hour-band jump
+ * chips. All values are resolved at request time from the validated visitor
+ * offset, so the schedules payload never serializes into this component.
+ * On a first visit (no tz cookie yet) bands use the server offset and
+ * correct themselves on the next navigation once the cookie lands.
+ */
 export function AiringDayStrip({
   currentDay,
   week,
   today,
-  schedules,
-  context,
+  bandHours,
+  nowHour,
+  isTodayDay,
 }: {
   currentDay: string;
   week: { day: string; count: number }[];
   today: string;
-  schedules: AiringScheduleNode[];
-  context: AiringContext;
+  bandHours: number[];
+  nowHour: number;
+  isTodayDay: boolean;
 }) {
-  "use memo";
-  // Visitor timezone, hydration-safe without an effect: unknown (undefined)
-  // during SSR/prerender, local offset after hydration. Never changes within
-  // a session, so the subscription is a noop.
-  const browserOffset = useSyncExternalStore<number | undefined>(
-    () => () => {},
-    () => getLocalOffsetMinutes(),
-    () => undefined,
-  );
-
-  // Display timezone: known visitor offset, if any, else the browser's after
-  // hydration (SSR-safe: unknown during prerender). Day links are always
-  // clean (`/airing/2026-09-13`) — timezone resolves from the tz_offset
-  // cookie server-side, never from the URL.
-  const displayOffset = context.offsetMinutes ?? browserOffset;
-  const offset = displayOffset ?? 0;
-  const nowHour = useMemo(() => hourInOffset(Date.now() / 1000, offset), [offset]);
-  const isTodayDay = useMemo(() => currentDay === calendarDayNow(offset), [currentDay, offset]);
-
-  const bandHours = useMemo(() => {
-    const hours = new Set<number>();
-    for (const schedule of schedules) {
-      if (!schedule.media) continue;
-      hours.add(hourInOffset(schedule.airingAt, offset));
-    }
-    return [...hours].sort((a, b) => a - b);
-  }, [schedules, offset]);
-
   return (
     <div className="sticky top-14 z-40 -mx-4 border-b border-border-soft bg-background/85 backdrop-blur-2xl sm:-mx-7 lg:-mx-10">
       <div className="mx-auto w-full max-w-[1760px] px-4 sm:px-7 lg:px-10">
@@ -121,12 +97,6 @@ export function AiringDayStrip({
                 <a
                   key={hour}
                   href={`#band-${hour}`}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    document
-                      .getElementById(`band-${hour}`)
-                      ?.scrollIntoView({ behavior: "smooth", block: "start" });
-                  }}
                   className={cn(
                     "relative flex shrink-0 items-center gap-1 rounded-[2px] px-1.5 py-0.5 font-mono text-[0.75rem] tabular-nums transition-colors before:absolute before:-inset-x-1 before:-inset-y-1.5 before:content-['']",
                     isNow

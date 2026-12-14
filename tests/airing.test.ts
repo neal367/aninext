@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import {
   createAiringContext,
   getAiringDayBounds,
+  parseAiringFormat,
   parseAiringOffset,
   parseAiringParams,
   parseDayParam,
@@ -43,6 +44,16 @@ describe("getAiringDayBounds", () => {
   test("accepts the documented offset limits", () => {
     expect(getAiringDayBounds("2026-09-13", -720)).not.toBeNull();
     expect(getAiringDayBounds("2026-09-13", 840)).not.toBeNull();
+  });
+});
+
+describe("parseAiringFormat", () => {
+  test("canonicalises known formats and defaults unknown to ALL", () => {
+    expect(parseAiringFormat("tv")).toBe("TV");
+    expect(parseAiringFormat("TV_SHORT")).toBe("TV_SHORT");
+    expect(parseAiringFormat(["movie"])).toBe("MOVIE");
+    expect(parseAiringFormat("banana")).toBe("ALL");
+    expect(parseAiringFormat(undefined)).toBe("ALL");
   });
 });
 

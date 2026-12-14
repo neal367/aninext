@@ -1,111 +1,82 @@
-"use client";
-
 import { CalendarIcon, CalendarPlusIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 
 import { LocalTime } from "@/components/ui/local-time";
 import { Skeleton } from "@/components/ui/skeleton";
-import { type AiringContext } from "@/features/anime/lib/airing";
+import {
+  AIRING_FORMAT_FILTERS,
+  type AiringContext,
+  type AiringFormatFilter,
+} from "@/features/anime/lib/airing";
 import { formatFormat, getTimezoneLabel } from "@/features/anime/lib/media-helpers";
-import { calendarDayNow, calendarDayToUtc, getLocalOffsetMinutes, hourInOffset } from "@/lib/date";
+import { calendarDayNow, calendarDayToUtc, hourInOffset } from "@/lib/date";
 import { cn } from "@/lib/utils";
 
-import { useNow } from "../../hooks/use-now";
 import { EmptyState } from "../shared/empty-state";
+import { AiringAutoScroll } from "./airing-autoscroll";
 import { ScheduleRow, getPhase, isAdultContent } from "./airing-schedule-row";
 
 import type { AiringScheduleNode } from "@/features/anime/types/anime";
+import type { Route } from "next";
 
-const FORMAT_FILTERS = ["ALL", "TV", "TV_SHORT", "MOVIE", "OVA", "ONA", "SPECIAL"] as const;
-
-function formatDayLabel(day: string): string {
-  // Parsed and formatted in UTC: staging this in the runtime's zone shifted the
-  // weekday for anyone whose offset crosses the parse boundary.
-  const date = calendarDayToUtc(day);
-  if (!date) return day;
-  return date.toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    timeZone: "UTC",
-  });
-}
-
-function formatFilterLabel(filter: (typeof FORMAT_FILTERS)[number]): string {
-  if (filter === "ALL") return "All";
-  return formatFormat(filter);
-}
-
-interface Band {
-  hour: number;
-  items: AiringScheduleNode[];
-}
-
+/**
+ * Server-rendered day lineup. Bands and phases are computed at request time
+ * from the resolved visitor offset; the format filter is URL state
+ * (`?format=`) so switching re-renders from the cached week slice instead
+ * of shipping the schedule to a client filter. First-visit band labels use
+ * the server offset until the tz cookie lands, then self-correct.
+ */
 export function AiringTimeline({
   day,
   schedules,
   context,
+  formatFilter,
+  nowSeconds,
 }: {
   day: string;
   schedules: AiringScheduleNode[];
   context: AiringContext;
+  formatFilter: AiringFormatFilter;
+  nowSeconds: number;
 }) {
-  "use memo";
-  const now = useNow();
-  const [browserOffset, setBrowserOffset] = useState(0);
+  const offset = context.offset;
+  const isToday = day === calendarDayNow(offset, new Date(nowSeconds * 1000));
+  const timezone = getTimezoneLabel(offset);
 
-  useEffect(() => {
-    if (context.offsetMinutes === undefined) setBrowserOffset(getLocalOffsetMinutes());
-  }, [context.offsetMinutes]);
+  const visible = schedules.filter((schedule) => schedule.media && !isAdultContent(schedule.media));
+  const filtered =
+    formatFilter === "ALL"
+      ? visible
+      : visible.filter((schedule) => schedule.media?.format === formatFilter);
+  const sorted = [...filtered].sort((a, b) => a.airingAt - b.airingAt);
 
-  const offset = context.offsetMinutes ?? browserOffset;
-  const isToday = useMemo(() => day === calendarDayNow(offset), [day, offset]);
-  const timezone = useMemo(() => getTimezoneLabel(offset), [offset]);
-  const [formatFilter, setFormatFilter] = useState<(typeof FORMAT_FILTERS)[number]>("ALL");
-  const didAutoScroll = useRef(false);
+  const bandMap = new Map<number, AiringScheduleNode[]>();
+  for (const schedule of sorted) {
+    const hour = hourInOffset(schedule.airingAt, offset);
+    const list = bandMap.get(hour) ?? [];
+    list.push(schedule);
+    bandMap.set(hour, list);
+  }
+  const bands = [...bandMap.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([hour, items]) => ({ hour, items }));
 
-  const visible = useMemo(
-    () => schedules.filter((schedule) => schedule.media && !isAdultContent(schedule.media)),
-    [schedules],
+  const liveCount = sorted.filter(
+    (schedule) => getPhase(schedule.airingAt, nowSeconds) === "live",
+  ).length;
+  const firstUpcoming = bands.find((band) =>
+    band.items.some((schedule) => getPhase(schedule.airingAt, nowSeconds) === "upcoming"),
   );
-  const filtered = useMemo(
-    () =>
-      formatFilter === "ALL"
-        ? visible
-        : visible.filter((schedule) => schedule.media?.format === formatFilter),
-    [visible, formatFilter],
-  );
-  const sorted = useMemo(() => [...filtered].sort((a, b) => a.airingAt - b.airingAt), [filtered]);
+  const autoScrollTarget = isToday
+    ? firstUpcoming
+      ? `band-${firstUpcoming.hour}`
+      : "now-indicator"
+    : null;
 
-  const bands = useMemo<Band[]>(() => {
-    const map = new Map<number, AiringScheduleNode[]>();
-    for (const schedule of sorted) {
-      const hour = hourInOffset(schedule.airingAt, offset);
-      const list = map.get(hour) ?? [];
-      list.push(schedule);
-      map.set(hour, list);
-    }
-    return [...map.entries()].sort((a, b) => a[0] - b[0]).map(([hour, items]) => ({ hour, items }));
-  }, [sorted, offset]);
-
-  const liveCount = useMemo(
-    () => sorted.filter((schedule) => getPhase(schedule.airingAt, now) === "live").length,
-    [sorted, now],
-  );
-
-  useEffect(() => {
-    if (!isToday || didAutoScroll.current || bands.length === 0) return;
-    const firstUpcomingBand = bands.find((band) =>
-      band.items.some((schedule) => getPhase(schedule.airingAt, now) === "upcoming"),
-    );
-    const element = firstUpcomingBand
-      ? document.getElementById(`band-${firstUpcomingBand.hour}`)
-      : document.getElementById("now-indicator");
-    if (element && element.getBoundingClientRect().top > window.innerHeight * 0.82) {
-      didAutoScroll.current = true;
-      element.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  }, [isToday, bands, now]);
+  const formatHref = (filter: AiringFormatFilter) =>
+    (filter === "ALL"
+      ? `/airing/${day}`
+      : `/airing/${day}?format=${filter.toLowerCase()}`) as Route;
 
   if (visible.length === 0) {
     return <EmptyState icon={CalendarIcon} title="Nothing airing this day" />;
@@ -113,6 +84,7 @@ export function AiringTimeline({
 
   return (
     <section className="space-y-6" aria-label="Day lineup">
+      {autoScrollTarget && <AiringAutoScroll targetId={autoScrollTarget} />}
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border-soft pb-4">
         <div>
           <h2 className="display text-3xl sm:text-4xl">
@@ -140,12 +112,11 @@ export function AiringTimeline({
             role="group"
             aria-label="Filter by format"
           >
-            {FORMAT_FILTERS.map((filter) => (
-              <button
+            {AIRING_FORMAT_FILTERS.map((filter) => (
+              <Link
                 key={filter}
-                type="button"
-                onClick={() => setFormatFilter(filter)}
-                aria-pressed={formatFilter === filter}
+                href={formatHref(filter)}
+                {...(formatFilter === filter ? { "aria-current": "true" as const } : {})}
                 className={cn(
                   "relative shrink-0 rounded-t-[2px] border-b px-1.5 pb-1 font-mono text-[0.8125rem] uppercase tracking-[0.14em] transition-colors before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-['']",
                   formatFilter === filter
@@ -154,7 +125,7 @@ export function AiringTimeline({
                 )}
               >
                 {formatFilterLabel(filter)}
-              </button>
+              </Link>
             ))}
           </div>
         </div>
@@ -168,7 +139,7 @@ export function AiringTimeline({
         />
       ) : (
         bands.map((band, index) => {
-          const phases = band.items.map((schedule) => getPhase(schedule.airingAt, now));
+          const phases = band.items.map((schedule) => getPhase(schedule.airingAt, nowSeconds));
           const hasUpcoming = phases.includes("upcoming");
           const hasLive = phases.includes("live");
           const isNext =
@@ -176,7 +147,9 @@ export function AiringTimeline({
             !bands
               .slice(0, index)
               .some((previous) =>
-                previous.items.some((schedule) => getPhase(schedule.airingAt, now) === "upcoming"),
+                previous.items.some(
+                  (schedule) => getPhase(schedule.airingAt, nowSeconds) === "upcoming",
+                ),
               );
 
           return (
@@ -193,7 +166,7 @@ export function AiringTimeline({
                     <span className="relative inline-flex size-1 rounded-full bg-signal" />
                   </span>
                   <LocalTime
-                    timestamp={now}
+                    timestamp={nowSeconds}
                     offsetMinutes={offset}
                     className="font-mono text-[0.8125rem] font-semibold tabular-nums text-signal"
                   />
@@ -224,7 +197,7 @@ export function AiringTimeline({
                   <ScheduleRow
                     key={`${item.media!.id}-${item.episode}`}
                     item={item}
-                    now={now}
+                    now={nowSeconds}
                     offsetMinutes={offset}
                   />
                 ))}
@@ -235,6 +208,24 @@ export function AiringTimeline({
       )}
     </section>
   );
+}
+
+function formatDayLabel(day: string): string {
+  // Parsed and formatted in UTC: staging this in the runtime's zone shifted the
+  // weekday for anyone whose offset crosses the parse boundary.
+  const date = calendarDayToUtc(day);
+  if (!date) return day;
+  return date.toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+function formatFilterLabel(filter: AiringFormatFilter): string {
+  if (filter === "ALL") return "All";
+  return formatFormat(filter);
 }
 
 /** Representative hour-band count for the pre-data shell (see the note inside). */
@@ -248,7 +239,7 @@ export function AiringTimelineSkeleton() {
         <Skeleton className="mt-2 h-3 w-56" />
       </div>
       <div className="flex flex-wrap items-center gap-4">
-        {Array.from({ length: FORMAT_FILTERS.length }).map((_, index) => (
+        {Array.from({ length: AIRING_FORMAT_FILTERS.length }).map((_, index) => (
           <Skeleton key={index} className="h-4 w-10" />
         ))}
       </div>

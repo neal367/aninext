@@ -7,7 +7,7 @@ import {
   AiringDayView,
   AiringDayViewSkeleton,
 } from "@/features/anime/components/airing/airing-day-view";
-import { parseAiringOffset, parseDayParam } from "@/features/anime/lib/airing";
+import { parseAiringFormat, parseAiringOffset, parseDayParam } from "@/features/anime/lib/airing";
 import { formatLocalDay } from "@/lib/date";
 
 import type { Metadata, Route } from "next";
@@ -44,10 +44,18 @@ export default function AiringDayPage({
             // resolves from the `tz_offset` cookie, never the URL.
             const day = parseDayParam(rawDay);
             if (!day) redirect(`/airing/${formatLocalDay()}` as Route);
-            if (typeof sp["offset"] === "string") redirect(`/airing/${day}` as Route);
+            const formatFilter = parseAiringFormat(sp["format"]);
+            if (typeof sp["offset"] === "string") {
+              const legacy = new URLSearchParams();
+              if (formatFilter !== "ALL") legacy.set("format", formatFilter.toLowerCase());
+              const query = legacy.toString();
+              redirect(`/airing/${day}${query ? `?${query}` : ""}` as Route);
+            }
             const cookieOffset = cookieStore.get("tz_offset")?.value;
             const resolvedOffset = cookieOffset ? parseAiringOffset(cookieOffset) : undefined;
-            return <AiringDayView day={day} offsetMinutes={resolvedOffset} />;
+            return (
+              <AiringDayView day={day} offsetMinutes={resolvedOffset} formatFilter={formatFilter} />
+            );
           },
         )}
       </Suspense>

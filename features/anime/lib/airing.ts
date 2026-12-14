@@ -92,6 +92,26 @@ export function parseAiringParams(sp: { [key: string]: string | string[] | undef
   return { day, offsetMinutes };
 }
 
+export const AIRING_FORMAT_FILTERS = [
+  "ALL",
+  "TV",
+  "TV_SHORT",
+  "MOVIE",
+  "OVA",
+  "ONA",
+  "SPECIAL",
+] as const;
+
+export type AiringFormatFilter = (typeof AIRING_FORMAT_FILTERS)[number];
+
+/** `?format=` on the day page; unknown values fall back to ALL (no reload loop). */
+export function parseAiringFormat(value: string | string[] | undefined): AiringFormatFilter {
+  const raw = (Array.isArray(value) ? value[0] : value)?.trim().toUpperCase();
+  return (AIRING_FORMAT_FILTERS as readonly string[]).includes(raw ?? "")
+    ? (raw as AiringFormatFilter)
+    : "ALL";
+}
+
 /** Validate the `[day]` path segment of `/airing/[day]`. */
 export function parseDayParam(value: string | undefined): string | undefined {
   return typeof value === "string" && isValidCalendarDay(value) ? value : undefined;

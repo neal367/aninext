@@ -3,14 +3,19 @@ import { connection } from "next/server";
 import { Crossfade } from "@/components/ui/crossfade";
 import { SourceErrorPanel } from "@/components/ui/source-error";
 import { getAiringWeek } from "@/features/anime/anime-queries";
-import { createAiringContext } from "@/features/anime/lib/airing";
+import { createAiringContext, type AiringFormatFilter } from "@/features/anime/lib/airing";
 import { safeRead } from "@/features/anime/lib/safe-read";
+import { calendarDayNow, hourInOffset } from "@/lib/date";
 
 import { AiringDayStrip, AiringDayStripSkeleton } from "./airing-day-strip";
 import { AiringNow, AiringNowSkeleton } from "./airing-now";
 import { AiringTimeline, AiringTimelineSkeleton } from "./airing-timeline";
 
-export async function AiringDayView(props: { day: string; offsetMinutes?: number | undefined }) {
+export async function AiringDayView(props: {
+  day: string;
+  offsetMinutes?: number | undefined;
+  formatFilter?: AiringFormatFilter | undefined;
+}) {
   const { day } = props;
   // The only place the clock is read. `getAiringWeek` is cached, and a cached
   // body cannot read "today" — it would capture the day it first ran and keep
@@ -30,6 +35,15 @@ export async function AiringDayView(props: { day: string; offsetMinutes?: number
 
   const week = result.data;
   const schedules = week.schedules[day] ?? [];
+  const nowSeconds = Date.now() / 1000;
+  const bandHours = [
+    ...new Set(
+      schedules
+        .filter((schedule) => schedule.media)
+        .map((schedule) => hourInOffset(schedule.airingAt, context.offset)),
+    ),
+  ].sort((a, b) => a - b);
+  const isTodayDay = day === calendarDayNow(context.offset, new Date(nowSeconds * 1000));
 
   return (
     <div className="space-y-10">
@@ -39,15 +53,22 @@ export async function AiringDayView(props: { day: string; offsetMinutes?: number
         currentDay={day}
         week={week.days}
         today={context.today}
-        schedules={schedules}
-        context={context}
+        bandHours={bandHours}
+        nowHour={hourInOffset(nowSeconds, context.offset)}
+        isTodayDay={isTodayDay}
       />
 
       {/* Keyed by day: only the day-dependent content remounts and crossfades. */}
       <Crossfade key={day}>
         <div className="space-y-10">
           <AiringNow schedules={schedules} offsetMinutes={context.offsetMinutes} />
-          <AiringTimeline day={day} schedules={schedules} context={context} />
+          <AiringTimeline
+            day={day}
+            schedules={schedules}
+            context={context}
+            formatFilter={props.formatFilter ?? "ALL"}
+            nowSeconds={nowSeconds}
+          />
         </div>
       </Crossfade>
     </div>
