@@ -15,6 +15,7 @@ const navItems: Array<{ href: Route; label: string; prefetch?: boolean }> = [
   { href: "/anime/top100", label: "Top 100" },
   { href: "/manga/trending", label: "Manga" },
   { href: "/studio/top", label: "Studios" },
+  { href: "/activity", label: "Community" },
   { href: "/reviews", label: "Reviews" },
   { href: "/rankings", label: "Rankings" },
   { href: "/airing", label: "Airing", prefetch: false },
@@ -47,6 +48,12 @@ function SiteHeaderContent() {
     if (href === "/airing") return pathname.startsWith("/airing");
     if (href === "/manga/trending") return pathname.startsWith("/manga");
     if (href === "/studio/top") return pathname.startsWith("/studio/");
+    if (href === "/activity")
+      return (
+        pathname.startsWith("/activity") ||
+        pathname.startsWith("/threads") ||
+        pathname.startsWith("/thread/")
+      );
     if (href === "/reviews") {
       return pathname.startsWith("/reviews") || pathname.startsWith("/review/");
     }

@@ -33,6 +33,9 @@ import {
   userListResponseSchema,
   userProfileResponseSchema,
   userStatsInsightsResponseSchema,
+  activityFeedResponseSchema,
+  threadDetailResponseSchema,
+  threadsResponseSchema,
 } from "@/features/anime/lib/anime-schemas";
 import { AniListError } from "@/lib/anilist-errors";
 
@@ -515,6 +518,110 @@ describe("AniList schemas", () => {
     expect(favourites.User?.favourites.anime.nodes).toHaveLength(1);
     expect(favourites.User?.favourites.anime.pageInfo.hasNextPage).toBe(true);
     expect(favourites.User?.favourites.characters.nodes[0]?.name.full).toBe("Luffy");
+  });
+
+  test("parses activity feeds and forum threads with nested comments", () => {
+    const feed = parseAniList(activityFeedResponseSchema, {
+      Page: {
+        pageInfo: { total: 2, hasNextPage: false },
+        activities: [
+          {
+            id: 1,
+            text: "hello world",
+            createdAt: 1_700_000_000,
+            likeCount: 3,
+            replyCount: 1,
+            user: { id: 7, name: "Kaizo", avatar: { medium: "a.jpg" } },
+          },
+          {
+            id: 2,
+            status: "watched episode",
+            progress: "1 - 2",
+            createdAt: 1_700_000_100,
+            likeCount: 0,
+            replyCount: 0,
+            user: { id: 8, name: "Rei" },
+            media: {
+              id: 21,
+              type: "ANIME",
+              title: { romaji: "ONE PIECE" },
+              coverImage: { large: "c.jpg" },
+              episodes: 1000,
+            },
+          },
+          null,
+        ],
+      },
+    });
+    expect(feed.Page.activities).toHaveLength(2);
+    expect(feed.Page.activities[0]).toMatchObject({ kind: "text", text: "hello world" });
+    expect(feed.Page.activities[1]).toMatchObject({
+      kind: "list",
+      status: "watched episode",
+      progress: "1 - 2",
+    });
+
+    const threads = parseAniList(threadsResponseSchema, {
+      Page: {
+        pageInfo: { total: 1, hasNextPage: false },
+        threads: [
+          {
+            id: 9,
+            title: "News",
+            replyCount: 4,
+            viewCount: 100,
+            likeCount: 2,
+            isSticky: true,
+            isLocked: false,
+            user: { id: 7, name: "Kaizo" },
+            categories: [{ id: 8, name: "News" }],
+            mediaCategories: [],
+          },
+        ],
+      },
+    });
+    expect(threads.Page.threads[0]?.isSticky).toBe(true);
+    expect(threads.Page.threads[0]?.categories[0]?.name).toBe("News");
+
+    const detail = parseAniList(threadDetailResponseSchema, {
+      Thread: {
+        id: 9,
+        title: "News",
+        body: "hello",
+        replyCount: 1,
+        viewCount: 100,
+        likeCount: 2,
+        isSticky: false,
+        isLocked: false,
+        user: { id: 7, name: "Kaizo" },
+        categories: [],
+        mediaCategories: [],
+      },
+      comments: {
+        pageInfo: { total: 1, hasNextPage: false },
+        threadComments: [
+          {
+            id: 50,
+            comment: "first",
+            likeCount: 1,
+            createdAt: 1_700_000_000,
+            user: { id: 7, name: "Kaizo" },
+            childComments: [
+              {
+                id: 51,
+                comment: "reply",
+                createdAt: 1_700_000_100,
+                user: { id: 8, name: "Rei" },
+                childComments: null,
+              },
+            ],
+          },
+        ],
+      },
+    });
+    expect(detail.Thread?.body).toBe("hello");
+    expect(detail.comments.threadComments[0]?.replies[0]?.comment).toBe("reply");
+    expect(detail.comments.threadComments[0]?.replies[0]?.user.name).toBe("Rei");
   });
 
   test("parses public user profiles and list pages", () => {

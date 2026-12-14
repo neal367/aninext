@@ -1,4 +1,4 @@
-import { CalendarIcon, ExternalLinkIcon } from "lucide-react";
+import { ActivityIcon, CalendarIcon, ExternalLinkIcon } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -14,7 +14,13 @@ import { isSafeExternalUrl, stripHtml } from "@/features/anime/lib/media-helpers
 import { formatReviewDate } from "@/features/anime/lib/review-format";
 import { safeRead } from "@/features/anime/lib/safe-read";
 import { type UserListParams } from "@/features/anime/lib/user-profile";
-import { characterHref, staffHref, studioHref, userFavouritesHref } from "@/lib/routes";
+import {
+  characterHref,
+  staffHref,
+  studioHref,
+  userActivityHref,
+  userFavouritesHref,
+} from "@/lib/routes";
 
 import { MediaCard } from "./media-card";
 import { SectionHeader } from "./section-header";
@@ -124,6 +130,13 @@ export function UserProfile({
                   Open on AniList
                 </a>
               )}
+              <Link
+                href={userActivityHref(user.name)}
+                className="inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-signal focus-ring"
+              >
+                <ActivityIcon aria-hidden="true" className="size-3" />
+                Recent activity
+              </Link>
             </div>
           </div>
         </div>

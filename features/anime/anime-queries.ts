@@ -28,6 +28,7 @@ import {
   externalLinkSourcesResponseSchema,
   franchiseResponseSchema,
   genreLandingResponseSchema,
+  activityFeedResponseSchema,
   homeFeedResponseSchema,
   globalSearchResponseSchema,
   mangaPageBatchResponseSchema,
@@ -43,6 +44,8 @@ import {
   reviewsIndexResponseSchema,
   seasonRankingsResponseSchema,
   sitemapIdsResponseSchema,
+  threadDetailResponseSchema,
+  threadsResponseSchema,
   staffProfileResponseSchema,
   studioProfileResponseSchema,
   tagCollectionResponseSchema,
@@ -62,6 +65,8 @@ import { studioSortToApi } from "./lib/studio";
 import type { SearchParamsState } from "./lib/advanced-search";
 import type { StudioParams } from "./lib/studio";
 import type {
+  ActivityItem,
+  ActivityTypeParam,
   AiringScheduleNode,
   AdvancedSearchResult,
   AnimeFilters,
@@ -84,6 +89,9 @@ import type {
   SearchStudio,
   SearchUser,
   StaffEdge,
+  ThreadCommentItem,
+  ThreadDetail,
+  ThreadSummary,
   UserListGroup,
   StaffProfile,
   StudioProfile,
@@ -1163,6 +1171,191 @@ const CAST_CHARACTERS_SUBFIELDS = `
     node { id name { full } image { medium } }
   }
 `;
+
+const ACTIVITY_FEED_QUERY = `
+  query ActivityFeed($page: Int, $perPage: Int, $userId: Int, $typeIn: [ActivityType]) {
+    Page(page: $page, perPage: $perPage) {
+      pageInfo { total hasNextPage }
+      activities(userId: $userId, type_in: $typeIn, sort: [ID_DESC]) {
+        ... on TextActivity {
+          id
+          text
+          createdAt
+          likeCount
+          replyCount
+          siteUrl
+          user { id name avatar { medium } }
+        }
+        ... on ListActivity {
+          id
+          status
+          progress
+          createdAt
+          likeCount
+          replyCount
+          siteUrl
+          user { id name avatar { medium } }
+          media {
+            id
+            type
+            title { romaji english userPreferred }
+            coverImage { large medium color }
+            format
+            status
+            episodes
+            chapters
+            volumes
+            averageScore
+          }
+        }
+      }
+    }
+  }
+`;
+
+const ACTIVITY_TYPE_IN = {
+  all: ["TEXT", "ANIME_LIST", "MANGA_LIST", "MEDIA_LIST"],
+  text: ["TEXT"],
+  list: ["ANIME_LIST", "MANGA_LIST", "MEDIA_LIST"],
+} as const satisfies Record<ActivityTypeParam, readonly string[]>;
+
+/** Latest public activity (text posts + list updates), optionally per user. */
+export async function getActivityFeed(options: {
+  userId?: number | undefined;
+  type?: ActivityTypeParam | undefined;
+  page?: number | undefined;
+}): Promise<{ items: ActivityItem[]; pageInfo: { total: number; hasNextPage: boolean } }> {
+  "use cache: remote";
+  const type = options.type ?? "all";
+  const page =
+    Number.isSafeInteger(options.page) && (options.page ?? 0) > 0 ? (options.page as number) : 1;
+  const scope = options.userId === undefined ? "global" : `user-${options.userId}`;
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.activityFeed(scope, type, page));
+  cacheLife("trending");
+
+  const variables: Record<string, unknown> = {
+    page,
+    perPage: 25,
+    typeIn: ACTIVITY_TYPE_IN[type],
+  };
+  if (options.userId !== undefined) variables["userId"] = options.userId;
+
+  const data = await anilistFetch<unknown>(ACTIVITY_FEED_QUERY, variables);
+  const parsed = parseAniList(activityFeedResponseSchema, data);
+
+  return { items: parsed.Page.activities, pageInfo: parsed.Page.pageInfo };
+}
+
+const THREAD_SUMMARY_FIELDS = `
+  id
+  title
+  replyCount
+  viewCount
+  likeCount
+  isSticky
+  isLocked
+  repliedAt
+  createdAt
+  updatedAt
+  siteUrl
+  user { id name avatar { medium } }
+  categories { id name }
+  mediaCategories {
+    id
+    type
+    title { romaji english userPreferred }
+    coverImage { large medium color }
+    format
+    status
+    episodes
+    chapters
+    volumes
+    averageScore
+  }
+`;
+
+const THREADS_QUERY = `
+  query Threads($page: Int, $sort: ThreadSort) {
+    Page(page: $page, perPage: 24) {
+      pageInfo { total hasNextPage }
+      threads(sort: [$sort]) {
+        ${THREAD_SUMMARY_FIELDS}
+      }
+    }
+  }
+`;
+
+export type ThreadSortParam = "replied" | "viewed";
+
+const THREAD_SORTS = {
+  replied: "REPLIED_AT_DESC",
+  viewed: "VIEW_COUNT_DESC",
+} as const satisfies Record<ThreadSortParam, string>;
+
+/** Forum thread index under one sort. */
+export async function getThreads(
+  sort: ThreadSortParam = "replied",
+  page = 1,
+): Promise<{ items: ThreadSummary[]; pageInfo: { total: number; hasNextPage: boolean } }> {
+  "use cache: remote";
+  const currentPage = Number.isSafeInteger(page) && page > 0 ? page : 1;
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.threads(sort, currentPage));
+  cacheLife("home");
+
+  const data = await anilistFetch<unknown>(THREADS_QUERY, {
+    page: currentPage,
+    sort: THREAD_SORTS[sort],
+  });
+  const parsed = parseAniList(threadsResponseSchema, data);
+
+  return { items: parsed.Page.threads, pageInfo: parsed.Page.pageInfo };
+}
+
+const THREAD_DETAIL_QUERY = `
+  query ThreadDetail($id: Int, $page: Int) {
+    Thread(id: $id) {
+      ${THREAD_SUMMARY_FIELDS}
+      body
+    }
+    comments: Page(page: $page, perPage: 25) {
+      pageInfo { total hasNextPage }
+      threadComments(threadId: $id, sort: [ID]) {
+        id
+        comment
+        likeCount
+        createdAt
+        siteUrl
+        user { id name avatar { medium } }
+        childComments
+      }
+    }
+  }
+`;
+
+/** One thread body plus one page of its comments (nested replies included). */
+export async function getThread(
+  id: number,
+  page = 1,
+): Promise<{
+  thread: ThreadDetail;
+  comments: ThreadCommentItem[];
+  pageInfo: { total: number; hasNextPage: boolean };
+} | null> {
+  "use cache: remote";
+  const currentPage = Number.isSafeInteger(page) && page > 0 ? page : 1;
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.thread(id), ANIME_CACHE.threadComments(id, currentPage));
+  cacheLife("home");
+
+  const data = await anilistFetch<unknown>(THREAD_DETAIL_QUERY, { id, page: currentPage });
+  const parsed = parseAniList(threadDetailResponseSchema, data);
+  if (!parsed.Thread) return null;
+
+  return {
+    thread: parsed.Thread,
+    comments: parsed.comments.threadComments,
+    pageInfo: parsed.comments.pageInfo,
+  };
+}
 
 const MEDIA_CAST_QUERY = `
   query MediaCast($id: Int, $page: Int, $type: MediaType) {

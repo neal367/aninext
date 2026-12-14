@@ -63,6 +63,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE}/character/top`, changeFrequency: "daily", priority: 0.7 },
     { url: `${BASE}/staff/top`, changeFrequency: "daily", priority: 0.7 },
     { url: `${BASE}/studio/top`, changeFrequency: "daily", priority: 0.7 },
+    { url: `${BASE}/activity`, changeFrequency: "hourly", priority: 0.6 },
+    { url: `${BASE}/threads`, changeFrequency: "daily", priority: 0.6 },
   ];
 
   const collectionRoutes: MetadataRoute.Sitemap = Object.keys(COLLECTIONS).map((collection) => ({

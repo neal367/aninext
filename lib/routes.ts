@@ -122,6 +122,48 @@ export function episodesHref(id: number): Route<string> {
   return `/anime/${id}/episodes` as Route<string>;
 }
 
+/** Global activity feed; defaults keep the clean URL. */
+export function activityHref(
+  options: { type?: "all" | "text" | "list" | undefined; page?: number | undefined } = {},
+): Route<string> {
+  const params = new URLSearchParams();
+  if (options.type && options.type !== "all") params.set("type", options.type);
+  if (options.page && options.page > 1) params.set("page", String(options.page));
+  const query = params.toString();
+  return `/activity${query ? `?${query}` : ""}` as Route<string>;
+}
+
+/** One user's public activity feed. */
+export function userActivityHref(
+  name: string,
+  options: { type?: "all" | "text" | "list" | undefined; page?: number | undefined } = {},
+): Route<string> {
+  const params = new URLSearchParams();
+  if (options.type && options.type !== "all") params.set("type", options.type);
+  if (options.page && options.page > 1) params.set("page", String(options.page));
+  const query = params.toString();
+  const base = `/user/${encodeURIComponent(name)}/activity`;
+  return `${base}${query ? `?${query}` : ""}` as Route<string>;
+}
+
+/** Forum thread index under one sort. */
+export function threadsHref(
+  options: { sort?: "replied" | "viewed" | undefined; page?: number | undefined } = {},
+): Route<string> {
+  const params = new URLSearchParams();
+  if (options.sort && options.sort !== "replied") params.set("sort", options.sort);
+  if (options.page && options.page > 1) params.set("page", String(options.page));
+  const query = params.toString();
+  return `/threads${query ? `?${query}` : ""}` as Route<string>;
+}
+
+/** One forum thread; page one keeps the clean URL. */
+export function threadHref(id: number, page = 1): Route<string> {
+  return page > 1
+    ? (`/thread/${id}?page=${page}` as Route<string>)
+    : (`/thread/${id}` as Route<string>);
+}
+
 /** The franchise route that matches a media entry's type. */
 export function mediaFranchiseHref(
   media: {

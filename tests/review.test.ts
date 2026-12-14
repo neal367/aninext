@@ -4,6 +4,7 @@ import {
   cleanReviewMarkdown,
   formatReviewDate,
   helpfulPercent,
+  prepareThreadMarkdown,
 } from "@/features/anime/lib/review-format";
 
 import type { Review } from "@/features/anime/types/anime";
@@ -27,6 +28,15 @@ describe("helpfulPercent", () => {
     expect(helpfulPercent(review)).toBe(50);
     expect(helpfulPercent({ ...review, ratingAmount: 0 })).toBeUndefined();
     expect(helpfulPercent({ ...review, rating: undefined })).toBeUndefined();
+  });
+});
+
+describe("prepareThreadMarkdown", () => {
+  test("converts AniList img() embeds and strips raw HTML", () => {
+    expect(prepareThreadMarkdown("img(https://example.com/a.png)\n<center>Hi</center>")).toBe(
+      "![](https://example.com/a.png)\nHi",
+    );
+    expect(prepareThreadMarkdown("no embeds")).toBe("no embeds");
   });
 });
 

@@ -8,6 +8,7 @@ import { FILTER_FORMATS, FILTER_STATUSES } from "./filter-core";
 import { SEASONS } from "./season";
 
 import type {
+  ActivityUser,
   AiringProgressionPoint,
   AiringScheduleNode,
   CharacterEdge,
@@ -15,6 +16,7 @@ import type {
   FuzzyDate,
   HeightInfo,
   HeightValue,
+  ActivityItem,
   Media,
   MediaCountry,
   MediaExternalLink,
@@ -37,8 +39,14 @@ import type {
   StreamingEpisode,
   Studio,
   StudioMediaEdge,
+  ThreadCategory,
+  ThreadCommentItem,
+  ThreadCommentReply,
+  ThreadDetail,
+  ThreadSummary,
   Trailer,
   UserListEntry,
+  UserListMedia,
   UserListGroup,
   UserStatsInsights,
   VoiceActorCredit,
@@ -895,6 +903,149 @@ const reviewConnection = review
   .array()
   .or("null")
   .pipe((value): Review[] => compact(value));
+
+const activityUser = type({
+  "id?": optionalNumber,
+  name: "string",
+  "avatar?": type({ "medium?": optionalString })
+    .or("null")
+    .pipe((value): ActivityUser["avatar"] => value ?? undefined),
+})
+  .or("null")
+  .pipe((value): ActivityUser => value ?? { name: "Unknown" });
+
+// Inline fragments return disjoint field sets: text posts carry `text`,
+// list updates carry `status`/`progress`/`media`. One object + pipe
+// discriminates on presence (a union of two morphs won't precompile).
+const activityItem = type({
+  id: "number.integer",
+  "text?": type("string | null").pipe((value) => value ?? undefined),
+  "status?": optionalString,
+  "progress?": optionalString,
+  createdAt: "number.integer",
+  likeCount: "number.integer >= 0",
+  replyCount: "number.integer >= 0",
+  "siteUrl?": optionalString,
+  user: activityUser,
+  "media?": userListMedia.or("null").pipe((value): UserListMedia | undefined => value ?? undefined),
+}).pipe((value): ActivityItem => {
+  const base = {
+    id: value.id,
+    createdAt: value.createdAt,
+    likeCount: value.likeCount,
+    replyCount: value.replyCount,
+    siteUrl: value.siteUrl,
+    user: value.user,
+  };
+  return value.text !== undefined
+    ? { kind: "text", ...base, text: value.text }
+    : {
+        kind: "list",
+        ...base,
+        status: value.status ?? "",
+        progress: value.progress ?? "",
+        media: value.media,
+      };
+});
+
+export const activityFeedResponseSchema = type({
+  Page: type({
+    pageInfo,
+    activities: activityItem
+      .or("null")
+      .array()
+      .or("null")
+      .pipe((value) => compact(value)),
+  }),
+});
+
+const threadCategory = type({ id: "number.integer", name: "string" });
+
+const threadBase = {
+  id: "number.integer",
+  title: "string",
+  replyCount: "number.integer >= 0",
+  viewCount: "number.integer >= 0",
+  likeCount: "number.integer >= 0",
+  isSticky: "boolean",
+  isLocked: "boolean",
+  "repliedAt?": optionalNumber,
+  "createdAt?": optionalNumber,
+  "updatedAt?": optionalNumber,
+  "siteUrl?": optionalString,
+  user: activityUser,
+  categories: threadCategory
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value): ThreadCategory[] => compact(value)),
+  mediaCategories: userListMedia
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value): UserListMedia[] => compact(value)),
+} as const;
+
+const threadSummary = type(threadBase);
+
+const threadDetail = type({
+  ...threadBase,
+  body: type("string | null").pipe((value) => value ?? ""),
+});
+
+export const threadsResponseSchema = type({
+  Page: type({
+    pageInfo,
+    threads: threadSummary
+      .or("null")
+      .array()
+      .or("null")
+      .pipe((value): ThreadSummary[] => compact(value)),
+  }),
+});
+
+// Child comments arrive as a raw Json blob with the same shape nested inside;
+// only two levels are modelled — deeper nesting is intentionally dropped.
+const threadCommentChild = type({
+  id: "number.integer",
+  comment: type("string | null").pipe((value) => value ?? ""),
+  "createdAt?": optionalNumber,
+  user: activityUser,
+});
+
+const threadComment = type({
+  id: "number.integer",
+  comment: type("string | null").pipe((value) => value ?? ""),
+  "likeCount?": optionalNumber,
+  "createdAt?": optionalNumber,
+  "siteUrl?": optionalString,
+  user: activityUser,
+  "childComments?": threadCommentChild
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value): ThreadCommentReply[] => compact(value)),
+}).pipe((value): ThreadCommentItem => ({
+  id: value.id,
+  comment: value.comment,
+  likeCount: value.likeCount,
+  createdAt: value.createdAt,
+  siteUrl: value.siteUrl,
+  user: value.user,
+  replies: value.childComments ?? [],
+}));
+
+export const threadDetailResponseSchema = type({
+  Thread: threadDetail.or("null").pipe((value): ThreadDetail | null => value ?? null),
+  comments: type({
+    pageInfo,
+    threadComments: threadComment
+      .or("null")
+      .array()
+      .or("null")
+      .pipe((value): ThreadCommentItem[] => compact(value)),
+  }),
+});
 
 export const reviewsIndexResponseSchema = type({
   Page: type({

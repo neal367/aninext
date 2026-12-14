@@ -34,6 +34,15 @@ export const ANIME_CACHE = {
   searchQuery: (hash: string) => `anime:search:${hash}` as const,
   /** One page of the global review index. */
   reviewsIndex: (page: number) => `anime:reviews:index:${page}` as const,
+  /** One page of the activity feed for a scope + type. */
+  activityFeed: (scope: string, type: string, page: number) =>
+    `anime:activity:${scope}:${type}:${page}` as const,
+  /** One page of the forum thread index under one sort. */
+  threads: (sort: string, page: number) => `anime:threads:${sort}:${page}` as const,
+  /** One forum thread body. */
+  thread: (id: number) => `anime:thread:${id}` as const,
+  /** One page of comments on one forum thread. */
+  threadComments: (id: number, page: number) => `anime:thread:${id}:comments:${page}` as const,
   /** One full review body. */
   review: (id: number) => `anime:review:${id}` as const,
   /** One page of reviews for a single title under one sort. */
