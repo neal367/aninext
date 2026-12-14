@@ -8,8 +8,10 @@ import { SourceErrorPanel } from "@/components/ui/source-error";
 import { getMangaPageBatch } from "@/features/anime/anime-queries";
 import { mangaJsonLd } from "@/features/anime/lib/json-ld";
 import { getPrimaryAuthors } from "@/features/anime/lib/manga";
+import { getMediaCover, getMediaTitle } from "@/features/anime/lib/media-helpers";
 import { safeRead } from "@/features/anime/lib/safe-read";
 import {
+  mangaHref,
   mediaCastHref,
   mediaFranchiseHref,
   mediaReviewsHref,
@@ -25,7 +27,7 @@ import { AnimeReviews, AnimeReviewsSkeleton } from "./anime-reviews";
 import { AnimeStaff, AnimeStaffSkeleton } from "./anime-staff";
 import { AnimeStats, AnimeStatsSkeleton } from "./anime-stats";
 import { AnimeTags, AnimeTagsSkeleton } from "./anime-tags";
-import { DetailAnchorNav } from "./detail-anchor-nav";
+import { DetailStickyBar } from "./detail-sticky-bar";
 import { MangaAbout } from "./manga-about";
 import { MediaLinks } from "./media-links";
 
@@ -72,7 +74,13 @@ function MangaDetail({ batch }: { batch: MangaPageBatch }) {
   return (
     <div className="mx-auto w-full max-w-[1760px] px-4 sm:px-7 lg:px-10">
       <JsonLd data={mangaJsonLd(media, authors)} />
-      <DetailAnchorNav items={anchorItems} />
+      <DetailStickyBar
+        title={getMediaTitle(media)}
+        href={mangaHref(media.id)}
+        coverUrl={getMediaCover(media, "medium")}
+        score={media.averageScore}
+        items={anchorItems}
+      />
 
       <section aria-labelledby="about" className="rule scroll-mt-36 py-10 sm:py-12">
         <SectionHeader id="about" title="About" />

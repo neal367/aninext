@@ -7,10 +7,16 @@ import { JsonLd } from "@/components/ui/json-ld";
 import { SourceErrorPanel } from "@/components/ui/source-error";
 import { getAnimePageBatch } from "@/features/anime/anime-queries";
 import { animeJsonLd } from "@/features/anime/lib/json-ld";
-import { getMediaTitle } from "@/features/anime/lib/media-helpers";
+import { getMediaCover, getMediaTitle } from "@/features/anime/lib/media-helpers";
 import { getStreamingLinks } from "@/features/anime/lib/media-helpers";
 import { safeRead } from "@/features/anime/lib/safe-read";
-import { franchiseHref, mediaCastHref, mediaReviewsHref, recommendationsHref } from "@/lib/routes";
+import {
+  animeHref,
+  franchiseHref,
+  mediaCastHref,
+  mediaReviewsHref,
+  recommendationsHref,
+} from "@/lib/routes";
 
 import { GenreList } from "../shared/genre-pills";
 import { SectionHeader } from "../shared/section-header";
@@ -24,7 +30,7 @@ import { AnimeStats, AnimeStatsSkeleton } from "./anime-stats";
 import { AnimeStreamingEpisodes, AnimeStreamingEpisodesSkeleton } from "./anime-streaming-episodes";
 import { AnimeTags, AnimeTagsSkeleton } from "./anime-tags";
 import { AnimeTrailer, AnimeTrailerSkeleton } from "./anime-trailer";
-import { DetailAnchorNav } from "./detail-anchor-nav";
+import { DetailStickyBar } from "./detail-sticky-bar";
 import { MediaLinks } from "./media-links";
 
 /**
@@ -78,7 +84,13 @@ function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAnimePageB
   return (
     <div className="mx-auto w-full max-w-[1760px] px-4 sm:px-7 lg:px-10">
       <JsonLd data={animeJsonLd(media)} />
-      <DetailAnchorNav items={anchorItems} />
+      <DetailStickyBar
+        title={getMediaTitle(media)}
+        href={animeHref(media.id)}
+        coverUrl={getMediaCover(media, "medium")}
+        score={media.averageScore}
+        items={anchorItems}
+      />
       <section aria-labelledby="watch" className="rule scroll-mt-36 py-10 sm:py-12">
         <SectionHeader id="watch" title="Watch" />
         <div
