@@ -11,14 +11,9 @@ import { getCurrentSeason } from "@/features/anime/lib/season";
 
 import { AiringHomeSection } from "./airing-home-section";
 import { HeroCarousel } from "./hero-carousel";
-import {
-  GenreIndex,
-  HomeReviews,
-  RankingList,
-  SeasonMosaic,
-  TrendingIndex,
-  UpcomingStrip,
-} from "./home-sections";
+import { GenreIndex, RankingList, UpcomingStrip } from "./home-lists";
+import { HomeReviews } from "./home-reviews";
+import { SeasonMosaic, TrendingIndex } from "./home-sections";
 
 export function HomeFeaturedShell({
   hero,

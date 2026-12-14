@@ -21,7 +21,7 @@ import {
   HomeTrending,
   HomeUpcoming,
 } from "@/features/anime/components/home/home-featured";
-import { HomeSectionSkeleton } from "@/features/anime/components/home/home-sections";
+import { HomeSectionSkeleton } from "@/features/anime/components/home/home-lists";
 import { websiteJsonLd } from "@/features/anime/lib/json-ld";
 
 import type { Metadata } from "next";

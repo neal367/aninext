@@ -5,7 +5,8 @@ import { getMangaPageBatch } from "@/features/anime/anime-queries";
 import { getPrimaryAuthors } from "@/features/anime/lib/manga";
 import { safeRead } from "@/features/anime/lib/safe-read";
 
-import { AnimeHeroSkeleton, MediaHero } from "./anime-hero";
+import { AnimeHeroSkeleton } from "./anime-hero";
+import { MediaHero } from "./media-hero";
 
 export async function MangaHeroSection({ id }: { id: number | null }) {
   if (id === null) notFound();

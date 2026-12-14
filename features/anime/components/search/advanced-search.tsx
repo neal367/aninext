@@ -11,22 +11,21 @@ import {
 } from "@/features/anime/lib/advanced-search";
 import { GENRES } from "@/features/anime/lib/genres";
 import { safeRead } from "@/features/anime/lib/safe-read";
-import { characterHref, staffHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 import { EmptyState } from "../shared/empty-state";
-import { MediaCard } from "../shared/media-card";
 import { MediaGridSkeleton } from "../shared/media-grid";
 import { SectionHeader } from "../shared/section-header";
-import { SearchPersonRow, SearchStudioRow, SearchUserRow } from "./global-search";
+import {
+  Results,
+  resultCount,
+  StudioResults,
+  PeopleResults,
+  MediaResults,
+  UserResults,
+} from "./advanced-results";
 
-import type {
-  AdvancedMediaSearch,
-  AdvancedPeopleSearch,
-  AdvancedSearchResult,
-  AdvancedStudioSearch,
-  AdvancedUserSearch,
-} from "@/features/anime/types/anime";
+import type { AdvancedSearchResult } from "@/features/anime/types/anime";
 
 const SCORE_OPTIONS = [60, 70, 80, 90] as const;
 
@@ -182,79 +181,6 @@ function AdvancedSearchView({
       )}
 
       <SearchPagination params={params} hasNextPage={result.pageInfo.hasNextPage} />
-    </div>
-  );
-}
-
-function Results({ result }: { result: AdvancedSearchResult }) {
-  switch (result.type) {
-    case "users":
-      return <UserResults result={result} />;
-    case "studios":
-      return <StudioResults result={result} />;
-    case "characters":
-    case "staff":
-      return <PeopleResults result={result} />;
-    case "anime":
-    case "manga":
-      return <MediaResults result={result} />;
-  }
-}
-
-function resultCount(result: AdvancedSearchResult): number {
-  switch (result.type) {
-    case "users":
-      return result.users.length;
-    case "studios":
-      return result.studios.length;
-    case "characters":
-    case "staff":
-      return result.people.length;
-    default:
-      return result.media.length;
-  }
-}
-
-function UserResults({ result }: { result: AdvancedUserSearch }) {
-  return (
-    <div className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
-      {result.users.map((user) => (
-        <SearchUserRow key={user.id} user={user} />
-      ))}
-    </div>
-  );
-}
-
-function StudioResults({ result }: { result: AdvancedStudioSearch }) {
-  return (
-    <div className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
-      {result.studios.map((studio) => (
-        <SearchStudioRow key={studio.id} studio={studio} />
-      ))}
-    </div>
-  );
-}
-
-function PeopleResults({ result }: { result: AdvancedPeopleSearch }) {
-  return (
-    <div className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
-      {result.people.map((person) => (
-        <SearchPersonRow
-          key={person.id}
-          person={person}
-          href={result.type === "characters" ? characterHref(person.id) : staffHref(person.id)}
-        />
-      ))}
-    </div>
-  );
-}
-
-function MediaResults({ result }: { result: AdvancedMediaSearch }) {
-  return (
-    <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-      {result.media.map((media) => (
-        <MediaCard key={media.id} media={media} />
-      ))}
     </div>
   );
 }
