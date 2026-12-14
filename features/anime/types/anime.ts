@@ -676,6 +676,10 @@ export interface AnimeFilters {
   tagRank?: number | undefined;
   /** External-link source id to require as licensor/streamer. */
   provider?: number | undefined;
+  /** Studio catalog mode: browse one studio's media via `Studio.media`. */
+  studioId?: number | undefined;
+  /** Character catalog mode: browse one character's appearances. */
+  characterId?: number | undefined;
   /** Decade start year, e.g. 2020 for the 2020s. */
   decade?: number | undefined;
 }

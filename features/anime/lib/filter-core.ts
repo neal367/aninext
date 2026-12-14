@@ -294,6 +294,18 @@ export function readFilters(source: SearchParamSource): AnimeFilters {
     if (value > 0) filters.provider = value;
   }
 
+  const studio = source.get("studio") ?? "";
+  if (/^\d{1,9}$/.test(studio)) {
+    const value = Number(studio);
+    if (value > 0) filters.studioId = value;
+  }
+
+  const character = source.get("character") ?? "";
+  if (/^\d{1,9}$/.test(character)) {
+    const value = Number(character);
+    if (value > 0) filters.characterId = value;
+  }
+
   const length = (source.get("length") ?? "").trim().toLowerCase();
   const lengthValue = FILTER_LENGTHS.find(({ value }) => value === length)?.value;
   if (lengthValue) filters.length = lengthValue;
@@ -348,9 +360,17 @@ export function normalizeFilters(value: unknown): AnimeFilters {
   if (!isRecord(value)) return {};
 
   return readFilters({
-    get: (name) => scalarString(value[name]),
-    // Domain filters carry `sources` (array); the URL param is `source`.
-    // Accept either spelling so a faithful round-trip loses nothing.
+    // Domain filters carry `studioId`/`characterId` and `sources[]`; the URL
+    // params are `studio`/`character`/`source`. Accept either spelling so a
+    // faithful round-trip loses nothing.
+    get: (name) =>
+      scalarString(
+        name === "studio"
+          ? (value["studioId"] ?? value["studio"])
+          : name === "character"
+            ? (value["characterId"] ?? value["character"])
+            : value[name],
+      ),
     getAll: (name) =>
       stringValues(name === "source" ? (value["sources"] ?? value["source"]) : value[name]),
   });
@@ -431,6 +451,8 @@ export function buildFilterHash(filters: AnimeFilters): string {
   addList("source", filters.sources);
   if (filters.tagRank !== undefined) parts.push(`tagRank=${filters.tagRank}`);
   if (filters.provider !== undefined) parts.push(`provider=${filters.provider}`);
+  if (filters.studioId !== undefined) parts.push(`studio=${filters.studioId}`);
+  if (filters.characterId !== undefined) parts.push(`character=${filters.characterId}`);
   if (filters.decade !== undefined) parts.push(`decade=${filters.decade}`);
 
   return parts.sort().join(";");

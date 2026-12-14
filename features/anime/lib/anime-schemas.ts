@@ -1365,6 +1365,40 @@ export const animeCalendarResponseSchema = type({
   Media: animeCalendarMedia.or("null").pipe((value) => value ?? null),
 });
 
+export const browseByStudioResponseSchema = type({
+  Studio: type({
+    id: "number.integer",
+    name: "string",
+    media: type({
+      pageInfo,
+      nodes: mediaSchema
+        .or("null")
+        .array()
+        .or("null")
+        .pipe((value) => compact(value)),
+    }),
+  })
+    .or("null")
+    .pipe((value) => value ?? null),
+});
+
+export const browseByCharacterResponseSchema = type({
+  Character: type({
+    id: "number.integer",
+    name: type({ full: "string" }),
+    media: type({
+      pageInfo,
+      nodes: mediaSchema
+        .or("null")
+        .array()
+        .or("null")
+        .pipe((value) => compact(value)),
+    }),
+  })
+    .or("null")
+    .pipe((value) => value ?? null),
+});
+
 export const browseResponseSchema = type({
   Page: type({
     pageInfo,

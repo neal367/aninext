@@ -22,6 +22,8 @@ export function SearchBar({ mediaType = "ANIME" }: { mediaType?: MediaType }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [value, setValue] = useState(searchParams.get("search") ?? "");
+  // Entity catalogs (studio/character) can't combine with text search.
+  const entityActive = searchParams.has("studio") || searchParams.has("character");
 
   const updateSearch = useCallback(
     (nextValue: string) => {
@@ -71,9 +73,10 @@ export function SearchBar({ mediaType = "ANIME" }: { mediaType?: MediaType }) {
           type="search"
           name="search"
           autoComplete="off"
+          disabled={entityActive}
           maxLength={MAX_SEARCH_CHARS}
           value={value}
-          placeholder={`Search ${label}`}
+          placeholder={entityActive ? "Search unavailable in catalog mode" : `Search ${label}`}
           className="h-full w-full min-w-0 bg-transparent px-2.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
           onChange={(event) => {
             const nextValue = event.target.value;

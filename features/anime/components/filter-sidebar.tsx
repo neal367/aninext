@@ -32,6 +32,7 @@ import {
 } from "../lib/filter-constants";
 import { MAX_GENRE_FILTERS } from "../lib/filter-limits";
 import { AdultContentFilter } from "./adult-content-filter";
+import { EntityPicker } from "./entity-picker";
 import { FilterOptionGrid } from "./filter-button";
 import { FiltersHeader } from "./filters-header";
 import { TagFilter } from "./tag-filter";
@@ -131,7 +132,10 @@ export function FilterSidebarContent({
 }) {
   "use memo";
   const { state: filterState, facetCount } = state;
-  const { updateFilter, clearAll, isPending } = actions;
+  const { updateFilter, removeFilter, clearAll, isPending } = actions;
+  // Studio/character catalogs browse through the entity connection, which
+  // cannot combine with the other filters — sort still applies.
+  const entityActive = Boolean(filterState.studio || filterState.character);
   const [adultOpen, setAdultOpen] = useState(false);
   const setAdultContent = useCallback(
     (enabled: boolean) => updateFilter("isAdult", enabled ? "true" : undefined),
@@ -323,11 +327,44 @@ export function FilterSidebarContent({
             defaultOpen={section.defaultOpen}
             scroll={section.scroll}
             multiple={isMultiFilter(section.key)}
-            disabled={isPending}
+            disabled={isPending || (entityActive && section.key !== "sort")}
             selectionLimit={section.selectionLimit}
             updateFilter={updateFilter}
           />
         ))}
+        <FilterSection
+          id="studio"
+          label="Studio"
+          count={filterState.studio ? 1 : 0}
+          defaultOpen={Boolean(filterState.studio)}
+        >
+          <EntityPicker
+            kind="studio"
+            label="Studio"
+            selectedId={filterState.studio}
+            disabled={isPending}
+            onClear={() => removeFilter("studio")}
+          />
+        </FilterSection>
+        <FilterSection
+          id="character"
+          label="Character"
+          count={filterState.character ? 1 : 0}
+          defaultOpen={Boolean(filterState.character)}
+        >
+          <EntityPicker
+            kind="character"
+            label="Character"
+            selectedId={filterState.character}
+            disabled={isPending}
+            onClear={() => removeFilter("character")}
+          />
+        </FilterSection>
+        {entityActive && (
+          <p className="px-1 pt-2 font-mono text-[0.6875rem] leading-5 text-muted-foreground">
+            Showing one catalog — other filters pause, sort still applies.
+          </p>
+        )}
         {tags.length > 0 && (
           <FilterSection
             id="tag"
@@ -337,7 +374,7 @@ export function FilterSidebarContent({
             <TagFilter
               tags={tags}
               selected={filterState.tag}
-              disabled={isPending}
+              disabled={isPending || entityActive}
               onChange={(next) => updateFilter("tag", next.length ? next : undefined)}
             />
             <p className="mb-1.5 mt-4 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground">
@@ -346,7 +383,7 @@ export function FilterSidebarContent({
             <TagFilter
               tags={tags}
               selected={filterState.tagExclude}
-              disabled={isPending}
+              disabled={isPending || entityActive}
               onChange={(next) => updateFilter("tagExclude", next.length ? next : undefined)}
             />
             {filterState.tag.length > 0 && (
@@ -357,7 +394,7 @@ export function FilterSidebarContent({
                 <FilterOptionGrid
                   options={TAG_RANK_OPTIONS}
                   selected={[filterState.tagRank]}
-                  disabled={isPending}
+                  disabled={isPending || entityActive}
                   onToggle={(value) => updateFilter("tagRank", value ? value : undefined)}
                 />
               </div>
@@ -367,7 +404,7 @@ export function FilterSidebarContent({
         <AdultContentFilter
           enabled={filterState.isAdult}
           open={adultOpen}
-          disabled={isPending}
+          disabled={isPending || entityActive}
           onOpenChange={setAdultOpen}
           onChange={setAdultContent}
         />

@@ -70,6 +70,8 @@ export type FilterKey =
   | "source"
   | "tagRank"
   | "provider"
+  | "studio"
+  | "character"
   | "decade"
   | "isAdult";
 
@@ -93,6 +95,8 @@ export type FilterState = {
   source: string[];
   tagRank: string;
   provider: string;
+  studio: string;
+  character: string;
   decade: string;
   search: string;
   isAdult: boolean;
@@ -127,6 +131,8 @@ export const FILTER_TYPE_LABELS: Record<FilterKey, string> = {
   source: "Source",
   tagRank: "Tag relevance",
   provider: "Licensed by",
+  studio: "Studio",
+  character: "Character",
   decade: "Decade",
   isAdult: "Content",
 };
@@ -151,6 +157,8 @@ export const FILTER_ORDER: FilterKey[] = [
   "source",
   "tagRank",
   "provider",
+  "studio",
+  "character",
   "decade",
   "isAdult",
 ];
@@ -250,6 +258,8 @@ export function filterStateFromFilters(filters: AnimeFilters): FilterState {
     source: filters.sources ?? [],
     tagRank: filters.tagRank === undefined ? "" : String(filters.tagRank),
     provider: filters.provider === undefined ? "" : String(filters.provider),
+    studio: filters.studioId === undefined ? "" : String(filters.studioId),
+    character: filters.characterId === undefined ? "" : String(filters.characterId),
     decade: filters.decade === undefined ? "" : String(filters.decade),
     search: filters.search ?? "",
     isAdult: filters.isAdult === true,
@@ -262,10 +272,16 @@ export interface ActiveFilter {
   value?: string;
 }
 
-/** Human-readable chips for a filter set. Provider names resolve server-side. */
+/** Human-readable chips for a filter set. Provider/entity names resolve server-side. */
 export function getActiveFilters(
   state: FilterState,
-  options?: { providerLabel?: string | undefined },
+  options?:
+    | {
+        providerLabel?: string | undefined;
+        studioLabel?: string | undefined;
+        characterLabel?: string | undefined;
+      }
+    | undefined,
 ): ActiveFilter[] {
   const filters: ActiveFilter[] = [];
   if (state.search) filters.push({ key: "search", label: state.search });
@@ -335,6 +351,20 @@ export function getActiveFilters(
       value: state.provider,
     });
   }
+  if (state.studio) {
+    filters.push({
+      key: "studio",
+      label: options?.studioLabel ?? `Studio #${state.studio}`,
+      value: state.studio,
+    });
+  }
+  if (state.character) {
+    filters.push({
+      key: "character",
+      label: options?.characterLabel ?? `Character #${state.character}`,
+      value: state.character,
+    });
+  }
   if (state.decade) {
     filters.push({ key: "decade", label: `${state.decade}s`, value: state.decade });
   }
@@ -361,6 +391,8 @@ export function getFacetFilterCount(state: FilterState): number {
     state.source.length +
     Number(Boolean(state.tagRank)) +
     Number(Boolean(state.provider)) +
+    Number(Boolean(state.studio)) +
+    Number(Boolean(state.character)) +
     Number(Boolean(state.decade)) +
     Number(state.isAdult)
   );

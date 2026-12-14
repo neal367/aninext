@@ -23,6 +23,8 @@ import {
   animeCalendarResponseSchema,
   animePageBatchResponseSchema,
   birthdaysResponseSchema,
+  browseByCharacterResponseSchema,
+  browseByStudioResponseSchema,
   browseResponseSchema,
   characterProfileResponseSchema,
   externalLinkSourcesResponseSchema,
@@ -198,6 +200,32 @@ const AIRING_MEDIA_FIELDS = `
   genres
 `;
 
+const BROWSE_BY_STUDIO_QUERY = `
+  query BrowseByStudio($id: Int, $page: Int, $perPage: Int, $sort: [MediaSort]) {
+    Studio(id: $id) {
+      id
+      name
+      media(sort: $sort, page: $page, perPage: $perPage) {
+        pageInfo { hasNextPage total }
+        nodes { ${MEDIA_CARD_FIELDS} }
+      }
+    }
+  }
+`;
+
+const BROWSE_BY_CHARACTER_QUERY = `
+  query BrowseByCharacter($id: Int, $type: MediaType, $page: Int, $perPage: Int, $sort: [MediaSort]) {
+    Character(id: $id) {
+      id
+      name { full }
+      media(type: $type, sort: $sort, page: $page, perPage: $perPage) {
+        pageInfo { hasNextPage total }
+        nodes { ${MEDIA_CARD_FIELDS} }
+      }
+    }
+  }
+`;
+
 const BROWSE_QUERY = `
   query BrowseCollection(
     $type: MediaType, $page: Int, $perPage: Int, $sort: [MediaSort], $season: MediaSeason, $seasonYear: Int,
@@ -264,6 +292,61 @@ export async function getBrowseCollection(
 
   const config = getCollectionConfig(collection, currentSeason, mediaType);
   cacheLife(config.cacheLife as Parameters<typeof cacheLife>[0]);
+
+  // Entity catalog mode (ARCH §3.22): `Media` has no studio/character filter
+  // arg, so these browse through the entity's media connection instead. The
+  // connection cannot combine with genre/format/search/etc — only sort
+  // carries over — so the sidebar disables the other sections in this mode.
+  // Character wins when both ids are present: its connection filters by type
+  // server-side, while Studio.media mixes anime and manga.
+  const entitySort = filters.sort ? [filters.sort] : config.sort;
+  if (filters.characterId !== undefined) {
+    try {
+      const data = await anilistFetch<unknown>(BROWSE_BY_CHARACTER_QUERY, {
+        id: filters.characterId,
+        type: mediaType,
+        page,
+        perPage,
+        sort: entitySort,
+      });
+      const parsed = parseAniList(browseByCharacterResponseSchema, data);
+      return {
+        items: parsed.Character ? trimCardList(parsed.Character.media.nodes) : [],
+        pageInfo: parsed.Character?.media.pageInfo ?? { total: 0, hasNextPage: false },
+      };
+    } catch (error) {
+      // Unknown ids 404 at the root field; render the empty state, not a crash.
+      if (error instanceof AniListError && error.status === 404) {
+        return { items: [], pageInfo: { total: 0, hasNextPage: false } };
+      }
+      throw error;
+    }
+  }
+  if (filters.studioId !== undefined) {
+    try {
+      const data = await anilistFetch<unknown>(BROWSE_BY_STUDIO_QUERY, {
+        id: filters.studioId,
+        page,
+        perPage,
+        sort: entitySort,
+      });
+      const parsed = parseAniList(browseByStudioResponseSchema, data);
+      const studio = parsed.Studio;
+      return {
+        // Studio.media has no type arg; drop the other media type here (the
+        // same post-filter the studio profile applies to its credits).
+        items: studio
+          ? trimCardList(studio.media.nodes).filter((media) => media.type === mediaType)
+          : [],
+        pageInfo: studio?.media.pageInfo ?? { total: 0, hasNextPage: false },
+      };
+    } catch (error) {
+      if (error instanceof AniListError && error.status === 404) {
+        return { items: [], pageInfo: { total: 0, hasNextPage: false } };
+      }
+      throw error;
+    }
+  }
 
   const variables: Record<string, unknown> = {
     type: mediaType,

@@ -34,6 +34,8 @@ import {
   userProfileResponseSchema,
   userStatsInsightsResponseSchema,
   activityFeedResponseSchema,
+  browseByCharacterResponseSchema,
+  browseByStudioResponseSchema,
   threadDetailResponseSchema,
   threadsResponseSchema,
 } from "@/features/anime/lib/anime-schemas";
@@ -518,6 +520,34 @@ describe("AniList schemas", () => {
     expect(favourites.User?.favourites.anime.nodes).toHaveLength(1);
     expect(favourites.User?.favourites.anime.pageInfo.hasNextPage).toBe(true);
     expect(favourites.User?.favourites.characters.nodes[0]?.name.full).toBe("Luffy");
+  });
+
+  test("parses studio and character catalog browse responses", () => {
+    const byStudio = parseAniList(browseByStudioResponseSchema, {
+      Studio: {
+        id: 858,
+        name: "WIT STUDIO",
+        media: {
+          pageInfo: { total: 1, hasNextPage: false },
+          nodes: [media, null],
+        },
+      },
+    });
+    expect(byStudio.Studio?.media.nodes).toHaveLength(1);
+    expect(byStudio.Studio?.media.nodes[0]?.id).toBe(21);
+
+    const byCharacter = parseAniList(browseByCharacterResponseSchema, {
+      Character: {
+        id: 40,
+        name: { full: "Luffy Monkey" },
+        media: { pageInfo: { total: 0, hasNextPage: false }, nodes: [] },
+      },
+    });
+    expect(byCharacter.Character?.name.full).toBe("Luffy Monkey");
+    expect(byCharacter.Character?.media.nodes).toEqual([]);
+
+    const missing = parseAniList(browseByStudioResponseSchema, { Studio: null });
+    expect(missing.Studio).toBeNull();
   });
 
   test("parses activity feeds and forum threads with nested comments", () => {

@@ -65,6 +65,8 @@ function expectAgreement(query: Query) {
     source: server.sources ?? [],
     tagRank: server.tagRank === undefined ? "" : String(server.tagRank),
     provider: server.provider === undefined ? "" : String(server.provider),
+    studio: server.studioId === undefined ? "" : String(server.studioId),
+    character: server.characterId === undefined ? "" : String(server.characterId),
     decade: server.decade === undefined ? "" : String(server.decade),
     search: server.search ?? "",
     isAdult: server.isAdult === true,
@@ -219,6 +221,14 @@ describe("parseFilters and getFilterState agree", () => {
     // Exclusions survive a normalize round-trip (Server Action boundary).
     expect(normalizeFilters(filters).genreExclude).toEqual(["Comedy", "Drama"]);
     expect(normalizeFilters(filters).tagExclude).toEqual(["Isekai"]);
+  });
+
+  test("on studio and character catalog filters", () => {
+    expect(expectAgreement({ studio: "858" })).toEqual({ studioId: 858 });
+    expect(expectAgreement({ character: "40" })).toEqual({ characterId: 40 });
+    expect(expectAgreement({ studio: "0", character: "abc" })).toEqual({});
+    expect(buildFilterHash({ studioId: 858 })).toBe("studio=858");
+    expect(normalizeFilters({ studioId: 858 }).studioId).toBe(858);
   });
 
   test("drops invalid range, provider, and tag-rank filters", () => {

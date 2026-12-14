@@ -73,6 +73,8 @@ function getEmptyComponent(collection: BrowseCollection, filters: AnimeFilters) 
     filters.sources?.length ||
     filters.tagRank !== undefined ||
     filters.provider !== undefined ||
+    filters.studioId !== undefined ||
+    filters.characterId !== undefined ||
     filters.decade !== undefined
   ) {
     return <EmptyFilters />;
