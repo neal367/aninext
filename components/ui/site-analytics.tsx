@@ -21,10 +21,13 @@ export function SiteAnalytics() {
 
 function DeferredAnalytics() {
   use(browser("Analytics runs in the browser."));
+  // Dev requests are not useful Hobby data points; keep the scripts out of
+  // development entirely and sample Speed Insights in production.
+  if (process.env.NODE_ENV !== "production") return null;
   return (
     <>
       <Analytics />
-      <SpeedInsights />
+      <SpeedInsights sampleRate={0.1} />
     </>
   );
 }

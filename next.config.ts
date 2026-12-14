@@ -15,13 +15,10 @@ const nextConfig: NextConfig = {
     compilationMode: "annotation",
   },
   images: {
-    // AniList artwork is immutable and CDN-cached. Optimizing it through
-    // Next.js cuts the hero banner and cover payloads substantially; streaming
-    // thumbnails and favicons opt out with `unoptimized` because their hosts
-    // are provider-dependent.
-    remotePatterns: [{ protocol: "https", hostname: "s4.anilist.co" }],
-    formats: ["image/avif", "image/webp"],
-    minimumCacheTTL: 2_678_400,
+    // Artwork is served directly by AniList's CDN. Keeping Next.js image
+    // optimization off avoids Vercel image transformations/optimizer usage on
+    // Hobby; the app picks the right AniList size tier at the call site instead.
+    unoptimized: true,
   },
   turbopack: {
     rules: {
@@ -103,11 +100,92 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        source: "/manga/:collection(trending|popular|top100|upcoming|newest)",
+        headers: [
+          {
+            key: "Vercel-CDN-Cache-Control",
+            value: "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
+          },
+        ],
+      },
+      {
         source: "/anime/:id(\\d+)",
         headers: [
           {
             key: "Vercel-CDN-Cache-Control",
             value: "public, max-age=0, s-maxage=21600, stale-while-revalidate=604800",
+          },
+        ],
+      },
+      {
+        source: "/manga/:id(\\d+)",
+        headers: [
+          {
+            key: "Vercel-CDN-Cache-Control",
+            value: "public, max-age=0, s-maxage=21600, stale-while-revalidate=604800",
+          },
+        ],
+      },
+      {
+        source: "/anime/:id(\\d+)/:section(cast|episodes|franchise|reviews)",
+        headers: [
+          {
+            key: "Vercel-CDN-Cache-Control",
+            value: "public, max-age=0, s-maxage=21600, stale-while-revalidate=604800",
+          },
+        ],
+      },
+      {
+        source: "/manga/:id(\\d+)/:section(cast|franchise|reviews)",
+        headers: [
+          {
+            key: "Vercel-CDN-Cache-Control",
+            value: "public, max-age=0, s-maxage=21600, stale-while-revalidate=604800",
+          },
+        ],
+      },
+      {
+        source: "/(reviews|threads|activity|recommendations|rankings)",
+        headers: [
+          {
+            key: "Vercel-CDN-Cache-Control",
+            value: "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
+          },
+        ],
+      },
+      {
+        source: "/thread/:id(\\d+)",
+        headers: [
+          {
+            key: "Vercel-CDN-Cache-Control",
+            value: "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
+          },
+        ],
+      },
+      {
+        source: "/(genre|year|decade|format|source|country|tag)/:slug",
+        headers: [
+          {
+            key: "Vercel-CDN-Cache-Control",
+            value: "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
+          },
+        ],
+      },
+      {
+        source: "/(character|staff|studio)/:id(\\d+)",
+        headers: [
+          {
+            key: "Vercel-CDN-Cache-Control",
+            value: "public, max-age=0, s-maxage=21600, stale-while-revalidate=604800",
+          },
+        ],
+      },
+      {
+        source: "/(character|staff|studio)/top",
+        headers: [
+          {
+            key: "Vercel-CDN-Cache-Control",
+            value: "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
           },
         ],
       },

@@ -23,7 +23,7 @@ export async function MediaEpisodesSection({ id }: { id: number | null }) {
 
   const media = result.data;
   const title = getTitle(media.title);
-  const cover = getCover(media.coverImage, "large");
+  const cover = getCover(media.coverImage, "medium");
   const episodes = (media.streamingEpisodes ?? []).filter((episode) =>
     isSafeExternalUrl(episode.url),
   );

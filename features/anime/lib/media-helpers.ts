@@ -40,8 +40,23 @@ export function getTitle(title: MediaTitle): string {
 
 export type CoverTier = "extraLarge" | "large" | "medium";
 
+/**
+ * Pick the requested AniList size tier, falling back to the nearest smaller
+ * variant before ever reaching for a larger one. With image optimization off,
+ * the URL is what the browser downloads — a missing medium must not silently
+ * turn a 44px thumb into an extra-large cover.
+ */
 export function getCover(image: MediaCoverImage, tier: CoverTier = "large"): string | undefined {
-  return image[tier] ?? image.extraLarge ?? image.large ?? image.medium;
+  const fallbacks: Record<CoverTier, readonly CoverTier[]> = {
+    medium: ["medium", "large", "extraLarge"],
+    large: ["large", "medium", "extraLarge"],
+    extraLarge: ["extraLarge", "large", "medium"],
+  };
+  for (const candidate of fallbacks[tier]) {
+    const value = image[candidate];
+    if (value) return value;
+  }
+  return undefined;
 }
 
 export function getMediaTitle(media: Media): string {

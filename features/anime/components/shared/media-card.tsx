@@ -12,7 +12,6 @@ import { mediaHref } from "@/lib/routes";
 
 import { MediaScore } from "./media-score";
 
-import type { CoverTier } from "@/features/anime/lib/media-helpers";
 import type { Media } from "@/features/anime/types/anime";
 
 export function MediaCard({
@@ -20,17 +19,17 @@ export function MediaCard({
   rank,
   viewTransition = false,
   priority = false,
-  coverTier,
 }: {
   media: Media;
   rank?: number | undefined;
   viewTransition?: boolean | undefined;
   priority?: boolean | undefined;
-  coverTier?: CoverTier | undefined;
 }) {
   "use memo";
   const title = getMediaTitle(media);
-  const cover = getMediaCover(media, coverTier);
+  // Cards peak around 300px wide. `large` is the right direct-CDN payload;
+  // extraLarge belongs to heroes.
+  const cover = getMediaCover(media, "large");
   const color = media.coverImage.color;
   const score = media.averageScore;
   const isReleasing = media.status === "RELEASING";

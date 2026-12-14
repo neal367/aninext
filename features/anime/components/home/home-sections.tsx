@@ -138,7 +138,7 @@ export function SeasonMosaic({
         />
 
         {rest.slice(0, 4).map((item) => (
-          <MediaCard key={item.id} media={item} coverTier="extraLarge" />
+          <MediaCard key={item.id} media={item} />
         ))}
       </div>
     </section>

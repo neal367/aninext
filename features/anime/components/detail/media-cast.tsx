@@ -34,7 +34,7 @@ export async function MediaCastSection({
   const media = batchResult.data.media;
   const { edges, pageInfo } = castResult.data;
   const title = getMediaTitle(media);
-  const cover = getMediaCover(media, "large");
+  const cover = getMediaCover(media, "medium");
   const totalPages = Math.max(1, Math.ceil(pageInfo.total / 50));
   const linkClass =
     "inline-flex min-h-9 items-center rounded-[2px] font-mono text-[0.75rem] uppercase tracking-[0.12em] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring text-muted-foreground";
