@@ -57,18 +57,19 @@ export function TrendingIndex({ items }: { items: Media[] }) {
               <li key={item.id}>
                 <Link
                   href={mediaHref(item)}
+                  transitionTypes={["nav-forward"]}
                   className="group flex items-center gap-4 py-4 focus-ring"
                 >
                   <span className="w-6 shrink-0 font-mono text-[0.8125rem] tabular-nums text-muted-foreground">
                     {String(index + 2).padStart(2, "0")}
                   </span>
-                  <span className="relative aspect-[2/3] w-9 shrink-0 overflow-hidden rounded-[2px] bg-surface-2">
+                  <span className="relative aspect-[2/3] w-11 shrink-0 overflow-hidden rounded-[2px] bg-surface-2">
                     {cover && (
                       <MediaImage
                         src={cover}
                         alt=""
                         fill
-                        sizes="36px"
+                        sizes="44px"
                         loading="lazy"
                         className="object-cover"
                       />

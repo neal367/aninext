@@ -159,7 +159,7 @@ export function HeroCarousel({ items }: { items: Media[] }) {
             <button
               type="button"
               onClick={() => setIsPlaying((value) => !value)}
-              className="flex size-8 items-center justify-center rounded-full border border-white/20 text-white/80 transition-colors hover:border-white/50 hover:text-white focus-ring"
+              className="flex size-10 items-center justify-center rounded-full border border-white/20 text-white/80 transition-colors hover:border-white/50 hover:text-white focus-ring"
               aria-label={isPlaying ? "Pause slideshow" : "Play slideshow"}
               aria-pressed={isPlaying}
             >
@@ -184,7 +184,7 @@ export function HeroCarousel({ items }: { items: Media[] }) {
                   onClick={() => goTo(index)}
                   aria-label={`Go to slide ${index + 1}`}
                   aria-current={isActive ? "true" : undefined}
-                  className="group relative h-4 flex-1 max-w-24 cursor-pointer"
+                  className="group relative h-11 flex-1 max-w-24 cursor-pointer"
                 >
                   <span className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-white/25 transition-colors group-hover:bg-white/60" />
                   {isActive && (

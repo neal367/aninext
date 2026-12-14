@@ -40,6 +40,7 @@ export function RankingList({
             <li key={item.id} className="border-b border-border-soft">
               <Link
                 href={mediaHref(item)}
+                transitionTypes={["nav-forward"]}
                 className="group flex items-baseline gap-4 py-3.5 focus-ring"
               >
                 <span className="w-7 shrink-0 font-serif text-lg italic tabular-nums text-muted-foreground">
