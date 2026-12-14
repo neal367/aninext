@@ -1,9 +1,32 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  animePageBatchResponseSchema,
+  advancedMediaSearchResponseSchema,
+  advancedPeopleSearchResponseSchema,
+  advancedStudioSearchResponseSchema,
+  animeCalendarResponseSchema,
+  birthdaysResponseSchema,
   browseResponseSchema,
+  characterProfileResponseSchema,
+  franchiseResponseSchema,
+  genreLandingResponseSchema,
+  globalSearchResponseSchema,
+  mangaPageBatchResponseSchema,
   mediaSchema,
   parseAniList,
+  popularCharactersResponseSchema,
+  popularStaffResponseSchema,
+  reviewResponseSchema,
+  reviewsIndexResponseSchema,
+  seasonRankingsResponseSchema,
+  sitemapIdsResponseSchema,
+  staffProfileResponseSchema,
+  studioProfileResponseSchema,
+  tagCollectionResponseSchema,
+  userInsightsResponseSchema,
+  userListResponseSchema,
+  userProfileResponseSchema,
 } from "@/features/anime/lib/anime-schemas";
 import { AniListError } from "@/lib/anilist-errors";
 
@@ -55,5 +78,483 @@ describe("AniList schemas", () => {
 
   test("rejects a malformed boundary payload as a typed source error", () => {
     expect(() => parseAniList(browseResponseSchema, {})).toThrow(AniListError);
+  });
+
+  test("parses staff, character and studio profiles", () => {
+    const entityMedia = {
+      id: 16498,
+      type: "ANIME",
+      title: { romaji: "Shingeki no Kyojin", english: "Attack on Titan" },
+      coverImage: { medium: "https://example.com/cover.jpg" },
+      format: "TV",
+      seasonYear: 2013,
+      averageScore: 85,
+    };
+
+    const staff = parseAniList(staffProfileResponseSchema, {
+      Staff: {
+        id: 95672,
+        name: { full: "Yuuki Kaji", native: "梶裕貴" },
+        image: { large: "https://example.com/staff.jpg" },
+        languageV2: "Japanese",
+        primaryOccupations: ["Voice Actor"],
+        dateOfBirth: { year: 1985, month: 9, day: 3 },
+        yearsActive: [2004],
+        favourites: 1000,
+        staffMedia: {
+          edges: [{ staffRole: "Theme Song Performance", node: entityMedia }],
+        },
+        characterMedia: {
+          edges: [
+            {
+              characters: [{ id: 40882, name: { full: "Eren Yeager" } }],
+              node: entityMedia,
+            },
+          ],
+        },
+      },
+    });
+
+    expect(staff.Staff?.name.full).toBe("Yuuki Kaji");
+    expect(staff.Staff?.staffMedia.edges[0]?.staffRole).toBe("Theme Song Performance");
+    expect(staff.Staff?.characterMedia.edges[0]?.characters[0]?.name.full).toBe("Eren Yeager");
+
+    const character = parseAniList(characterProfileResponseSchema, {
+      Character: {
+        id: 40882,
+        name: {
+          full: "Eren Yeager",
+          native: "エレン",
+          alternative: ["Eren Jaeger"],
+        },
+        image: { large: "https://example.com/character.jpg" },
+        gender: "Male",
+        dateOfBirth: { year: 835, month: 3, day: 30 },
+        age: "19",
+        bloodType: "A",
+        favourites: 1000,
+        media: {
+          edges: [
+            {
+              characterRole: "MAIN",
+              voiceActors: [{ id: 95672, name: { full: "Yuuki Kaji" } }],
+              node: entityMedia,
+            },
+          ],
+        },
+      },
+    });
+
+    expect(character.Character?.age).toBe("19");
+    expect(character.Character?.media.edges[0]?.voiceActors[0]?.name.full).toBe("Yuuki Kaji");
+
+    const studio = parseAniList(studioProfileResponseSchema, {
+      Studio: {
+        id: 858,
+        name: "WIT STUDIO",
+        isAnimationStudio: true,
+        favourites: 100,
+        media: {
+          pageInfo: { total: 1, hasNextPage: false },
+          edges: [{ isMainStudio: true, node: entityMedia }],
+        },
+      },
+    });
+
+    expect(studio.Studio?.media.edges[0]?.isMainStudio).toBe(true);
+  });
+
+  test("parses the tag vocabulary and global search groups", () => {
+    const tags = parseAniList(tagCollectionResponseSchema, {
+      MediaTagCollection: [{ name: "Isekai", category: "Theme-Fantasy", isAdult: false }, null],
+    });
+    expect(tags.MediaTagCollection).toHaveLength(1);
+    expect(tags.MediaTagCollection[0]?.name).toBe("Isekai");
+
+    const search = parseAniList(globalSearchResponseSchema, {
+      anime: { media: [media] },
+      manga: { media: [{ ...media, id: 30013, type: "MANGA", format: "MANGA" }] },
+      characters: {
+        characters: [
+          { id: 1, name: { full: "Eren Yeager" }, image: { medium: "https://example.com/a.jpg" } },
+        ],
+      },
+      staff: {
+        staff: [{ id: 2, name: { full: "Yuuki Kaji" }, image: null }],
+      },
+      studios: {
+        studios: [{ id: 3, name: "WIT STUDIO", isAnimationStudio: true, favourites: 10 }],
+      },
+    });
+
+    expect(search.anime.media).toHaveLength(1);
+    expect(search.manga.media[0]?.type).toBe("MANGA");
+    expect(search.characters.characters[0]?.name.full).toBe("Eren Yeager");
+    expect(search.staff.staff[0]?.image).toEqual({});
+    expect(search.studios.studios[0]?.name).toBe("WIT STUDIO");
+  });
+
+  test("parses synonyms, trends, and birthdays", () => {
+    const parsed = parseAniList(mediaSchema, {
+      ...media,
+      synonyms: ["AoT"],
+      trends: { nodes: [{ date: 1_700_000_000, trending: 10, averageScore: 85, popularity: 100 }] },
+    });
+    expect(parsed.synonyms).toEqual(["AoT"]);
+    expect(parsed.trends?.[0]?.trending).toBe(10);
+
+    const birthdays = parseAniList(birthdaysResponseSchema, {
+      characters: {
+        characters: [
+          { id: 1, name: { full: "Eren Yeager" }, image: { medium: "https://example.com/a.jpg" } },
+        ],
+      },
+      staff: {
+        staff: [{ id: 2, name: { full: "Yuuki Kaji" }, image: null }],
+      },
+    });
+    expect(birthdays.characters.characters).toHaveLength(1);
+    expect(birthdays.staff.staff[0]?.image).toEqual({});
+  });
+
+  test("parses review index, full review, and season rankings", () => {
+    const reviewPayload = {
+      id: 4159,
+      summary: "Great",
+      body: "# Full review",
+      rating: 10,
+      ratingAmount: 20,
+      score: 92,
+      createdAt: 1_700_000_000,
+      siteUrl: "https://anilist.co/review/4159",
+      user: { name: "Reviewer", avatar: null },
+      media: {
+        id: 16498,
+        title: { romaji: "Shingeki no Kyojin", english: "Attack on Titan" },
+        coverImage: { medium: "https://example.com/cover.jpg" },
+      },
+    };
+
+    const index = parseAniList(reviewsIndexResponseSchema, {
+      Page: {
+        pageInfo: { total: 1, hasNextPage: false },
+        reviews: [reviewPayload],
+      },
+    });
+    expect(index.Page.reviews[0]?.media?.id).toBe(16498);
+
+    const full = parseAniList(reviewResponseSchema, {
+      Page: { reviews: [reviewPayload] },
+    });
+    expect(full.Page.reviews[0]?.body).toBe("# Full review");
+
+    const rankings = parseAniList(seasonRankingsResponseSchema, {
+      rated: { media: [media] },
+      popular: { media: [media] },
+      upcoming: { media: [media] },
+    });
+    expect(rankings.rated.media[0]?.id).toBe(21);
+    expect(rankings.upcoming.media).toHaveLength(1);
+  });
+
+  test("parses popular people pages", () => {
+    const person = {
+      id: 1,
+      name: { full: "Luffy Monkey", native: "モンキー・D・ルフィ" },
+      image: { large: "l.jpg", medium: "l-s.jpg" },
+      favourites: 1234,
+    };
+    const characters = parseAniList(popularCharactersResponseSchema, {
+      Page: { pageInfo: { total: 1, hasNextPage: false }, characters: [person, null] },
+    });
+    const staff = parseAniList(popularStaffResponseSchema, {
+      Page: { pageInfo: { total: 1, hasNextPage: false }, staff: [{ ...person, id: 2 }] },
+    });
+
+    expect(characters.Page.characters[0]?.favourites).toBe(1234);
+    expect(characters.Page.characters[0]?.name.native).toBe("モンキー・D・ルフィ");
+    expect(staff.Page.staff[0]?.id).toBe(2);
+  });
+
+  test("parses advanced media, people, and studio searches", () => {
+    const pageInfo = { total: 1, hasNextPage: false };
+    const mediaSearch = parseAniList(advancedMediaSearchResponseSchema, {
+      Page: { pageInfo, media: [media] },
+    });
+    const people = parseAniList(advancedPeopleSearchResponseSchema, {
+      Page: {
+        pageInfo,
+        characters: [{ id: 1, name: { full: "Luffy" }, image: { medium: "l.jpg" } }],
+      },
+    });
+    const studios = parseAniList(advancedStudioSearchResponseSchema, {
+      Page: {
+        pageInfo,
+        studios: [{ id: 3, name: "WIT STUDIO", isAnimationStudio: true, favourites: 10 }],
+      },
+    });
+
+    expect(mediaSearch.Page.media[0]?.id).toBe(21);
+    expect(people.Page.characters?.[0]?.name.full).toBe("Luffy");
+    expect(studios.Page.studios[0]?.name).toBe("WIT STUDIO");
+  });
+
+  test("parses an anime calendar payload", () => {
+    const calendar = parseAniList(animeCalendarResponseSchema, {
+      Media: {
+        id: 21,
+        title: { english: "ONE PIECE" },
+        coverImage: {},
+        genres: [],
+        airingSchedule: { nodes: [{ episode: 1123, airingAt: 1_700_000_000 }] },
+      },
+    });
+
+    expect(calendar.Media?.airingSchedule.nodes?.[0]?.episode).toBe(1123);
+  });
+
+  test("parses a genre landing page", () => {
+    const parsed = parseAniList(genreLandingResponseSchema, {
+      anime: { media: [media] },
+      manga: { media: [{ ...media, id: 30013, type: "MANGA", format: "MANGA" }] },
+    });
+    expect(parsed.anime.media[0]?.id).toBe(21);
+    expect(parsed.manga.media[0]?.type).toBe("MANGA");
+  });
+
+  test("parses manga batches with chapters, volumes, authors, and typed reviews", () => {
+    const person = { id: 1, name: { full: "Eiichiro Oda" }, image: { medium: "x.jpg" } };
+    const parsed = parseAniList(mangaPageBatchResponseSchema, {
+      Media: {
+        ...media,
+        type: "MANGA",
+        format: "MANGA",
+        chapters: 1100,
+        volumes: 105,
+        countryOfOrigin: "JP",
+        endDate: { year: 2022, month: 7, day: 4 },
+        characters: {
+          edges: [{ role: "MAIN", voiceActors: [], voiceActorsEnglish: [], node: person }],
+        },
+        staff: { edges: [{ role: "Story & Art", node: person }] },
+        relations: { edges: [] },
+        recommendations: { nodes: [] },
+        reviews: {
+          nodes: [
+            {
+              id: 1,
+              user: { name: "Reviewer" },
+              media: { id: 21, type: "MANGA", title: { english: "One Piece" }, coverImage: {} },
+            },
+          ],
+        },
+      },
+    });
+
+    expect(parsed.Media?.type).toBe("MANGA");
+    expect(parsed.Media?.format).toBe("MANGA");
+    expect(parsed.Media?.chapters).toBe(1100);
+    expect(parsed.Media?.volumes).toBe(105);
+    expect(parsed.Media?.countryOfOrigin).toBe("JP");
+    expect(parsed.Media?.staff.edges?.[0]?.role).toBe("Story & Art");
+    expect(parsed.Media?.reviews.nodes[0]?.media?.type).toBe("MANGA");
+  });
+
+  test("parses public user profiles and list pages", () => {
+    const user = parseAniList(userProfileResponseSchema, {
+      User: {
+        id: 1,
+        name: "KaizokuOtaku",
+        about: "<p>Hi</p>",
+        avatar: { medium: "a.jpg" },
+        bannerImage: "b.jpg",
+        createdAt: 1_700_000_000,
+        siteUrl: "https://anilist.co/user/1",
+        statistics: {
+          anime: { count: 10, meanScore: 80, minutesWatched: 1440, episodesWatched: 24 },
+          manga: { count: 2, meanScore: 0, chaptersRead: 50, volumesRead: 5 },
+        },
+        favourites: {
+          anime: { nodes: [media] },
+          manga: { nodes: [] },
+          characters: {
+            nodes: [{ id: 1, name: { full: "Luffy" }, image: { medium: "l.jpg" } }],
+          },
+          staff: { nodes: [] },
+          studios: {
+            nodes: [{ id: 3, name: "WIT STUDIO", isAnimationStudio: true, favourites: 1 }],
+          },
+        },
+      },
+    });
+    expect(user.User?.statistics.anime.minutesWatched).toBe(1440);
+    expect(user.User?.statistics.manga.meanScore).toBe(0);
+    expect(user.User?.favourites.anime.nodes?.[0]?.id).toBe(21);
+    expect(user.User?.favourites.characters.nodes?.[0]?.name.full).toBe("Luffy");
+
+    const list = parseAniList(userListResponseSchema, {
+      Page: {
+        pageInfo: { total: 1, hasNextPage: false },
+        mediaList: [
+          {
+            id: 1,
+            status: "CURRENT",
+            progress: 4,
+            progressVolumes: null,
+            score: 7.5,
+            updatedAt: 1_700_000_000,
+            media: {
+              id: 21,
+              type: "ANIME",
+              title: { english: "ONE PIECE" },
+              coverImage: {},
+              format: "TV",
+              status: "RELEASING",
+              episodes: 12,
+              chapters: null,
+              volumes: null,
+              averageScore: 80,
+            },
+          },
+          null,
+        ],
+      },
+    });
+    expect(list.Page.mediaList).toHaveLength(1);
+    expect(list.Page.mediaList[0]?.score).toBe(7.5);
+    expect(list.Page.mediaList[0]?.media?.type).toBe("ANIME");
+  });
+
+  test("parses profile insights", () => {
+    const parsed = parseAniList(userInsightsResponseSchema, {
+      User: {
+        statistics: {
+          anime: {
+            statuses: [{ status: "COMPLETED", count: 5 }],
+            releaseYears: [{ releaseYear: 2020, count: 3 }],
+          },
+          manga: {
+            statuses: [{ status: "CURRENT", count: 2 }],
+            releaseYears: [],
+          },
+        },
+      },
+    });
+
+    expect(parsed.User?.statistics.anime.statuses?.[0]?.count).toBe(5);
+    expect(parsed.User?.statistics.anime.releaseYears?.[0]?.releaseYear).toBe(2020);
+    expect(parsed.User?.statistics.manga.releaseYears).toEqual([]);
+  });
+
+  test("parses the sitemap id page and drops removed entries", () => {
+    const parsed = parseAniList(sitemapIdsResponseSchema, {
+      Page: { media: [{ id: 21 }, null, { id: 22 }] },
+    });
+    expect(parsed.Page.media.map((media) => media.id)).toEqual([21, 22]);
+  });
+
+  test("parses the franchise relation graph", () => {
+    const parsed = parseAniList(franchiseResponseSchema, {
+      Media: {
+        id: 21,
+        title: { english: "One Piece" },
+        coverImage: {},
+        genres: [],
+        relations: {
+          edges: [
+            {
+              relationType: "SEQUEL",
+              node: {
+                id: 22,
+                type: "ANIME",
+                title: { english: "One Piece Film: Red" },
+                coverImage: {},
+                format: "MOVIE",
+                startDate: { year: 2022, month: 8, day: 6 },
+              },
+            },
+            { relationType: "SOURCE", node: null },
+          ],
+        },
+      },
+    });
+
+    expect(parsed.Media?.relations.edges).toHaveLength(2);
+    expect(parsed.Media?.relations.edges[0]?.node?.id).toBe(22);
+  });
+
+  test("parses detail extras: tags, stats, rankings, and reviews", () => {
+    const parsed = parseAniList(animePageBatchResponseSchema, {
+      Media: {
+        ...media,
+        tags: [
+          {
+            id: 1,
+            name: "Isekai",
+            category: "Theme-Fantasy",
+            rank: 92,
+            isGeneralSpoiler: false,
+            isMediaSpoiler: false,
+            isAdult: false,
+          },
+        ],
+        stats: {
+          scoreDistribution: [{ score: 90, amount: 120 }],
+          statusDistribution: [{ status: "CURRENT", amount: 40 }],
+        },
+        rankings: [
+          {
+            rank: 1,
+            type: "RATED",
+            format: "TV",
+            year: 2026,
+            season: "FALL",
+            allTime: false,
+            context: "highest rated",
+          },
+        ],
+        characters: { edges: [] },
+        staff: { edges: [] },
+        relations: {
+          edges: [
+            {
+              relationType: "SOURCE",
+              node: {
+                id: 2,
+                type: "MANGA",
+                siteUrl: "https://anilist.co/manga/2",
+                title: { romaji: "Source" },
+                coverImage: {},
+              },
+            },
+          ],
+        },
+        recommendations: { nodes: [] },
+        airingSchedule: { nodes: [] },
+        reviews: {
+          nodes: [
+            {
+              id: 3,
+              summary: "Great",
+              rating: 10,
+              ratingAmount: 12,
+              score: 92,
+              createdAt: 1_700_000_000,
+              siteUrl: "https://anilist.co/review/3",
+              user: {
+                name: "Reviewer",
+                avatar: { medium: "https://example.com/avatar.png" },
+              },
+            },
+          ],
+        },
+      },
+    });
+
+    expect(parsed.Media?.tags?.[0]?.name).toBe("Isekai");
+    expect(parsed.Media?.stats?.scoreDistribution[0]?.amount).toBe(120);
+    expect(parsed.Media?.rankings?.[0]?.rank).toBe(1);
+    expect(parsed.Media?.reviews.nodes).toHaveLength(1);
+    expect(parsed.Media?.relations.edges?.[0]?.node?.type).toBe("MANGA");
   });
 });

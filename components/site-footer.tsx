@@ -22,7 +22,7 @@ export function SiteFooter() {
             <span aria-hidden="true" className="size-1 rounded-full bg-signal" />
           </Link>
           <p className="mt-3 max-w-xs text-xs leading-6 text-muted-foreground">
-            A quiet index of anime. Data by AniList.
+            A quiet index of anime and manga. Data by AniList.
           </p>
         </div>
 

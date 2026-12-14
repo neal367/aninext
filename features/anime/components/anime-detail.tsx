@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
@@ -8,15 +9,20 @@ import { getAnimePageBatch } from "@/features/anime/anime-queries";
 import { animeJsonLd } from "@/features/anime/lib/json-ld";
 import { getMediaTitle } from "@/features/anime/lib/media-helpers";
 import { safeRead } from "@/features/anime/lib/safe-read";
+import { franchiseHref } from "@/lib/routes";
 
 import { AnimeAiringSchedule, AnimeAiringScheduleSkeleton } from "./anime-airing-schedule";
 import { AnimeCharacters, AnimeCharactersSkeleton } from "./anime-characters";
 import { AnimeRecommendations, AnimeRecommendationsSkeleton } from "./anime-recommendations";
 import { AnimeRelations, AnimeRelationsSkeleton } from "./anime-relations";
+import { AnimeReviews, AnimeReviewsSkeleton } from "./anime-reviews";
 import { AnimeStaff, AnimeStaffSkeleton } from "./anime-staff";
+import { AnimeStats, AnimeStatsSkeleton } from "./anime-stats";
 import { AnimeStreamingEpisodes, AnimeStreamingEpisodesSkeleton } from "./anime-streaming-episodes";
+import { AnimeTags, AnimeTagsSkeleton } from "./anime-tags";
 import { AnimeTrailer, AnimeTrailerSkeleton } from "./anime-trailer";
 import { GenreList } from "./genre-pills";
+import { MediaLinks } from "./media-links";
 import { SectionHeader } from "./section-header";
 
 /**
@@ -34,8 +40,19 @@ export async function AnimeDetailBot({ id }: { id: number | null }) {
 }
 
 export function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAnimePageBatch>> }) {
-  const { media, characters, recommendations, airingSchedule, relations, staff } = batch;
+  const { media, characters, recommendations, airingSchedule, relations, staff, reviews } = batch;
   if (!media) notFound();
+
+  const hasStats = Boolean(
+    media.stats?.scoreDistribution.length ||
+    media.stats?.statusDistribution.length ||
+    media.rankings?.length ||
+    media.trends?.length ||
+    media.popularity !== undefined ||
+    media.favourites !== undefined,
+  );
+  const hasTags = (media.tags ?? []).some((tag) => !tag.isAdult);
+  const hasLinks = (media.externalLinks ?? []).length > 0;
 
   return (
     <div className="mx-auto w-full max-w-[1760px] px-4 sm:px-7 lg:px-10">
@@ -67,6 +84,25 @@ export function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAni
             </ErrorBoundary>
           </section>
 
+          <section aria-label="Reviews" className="rule pt-12">
+            <SectionHeader
+              title="Reviews"
+              action={
+                <Link
+                  href="/reviews"
+                  className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+                >
+                  All reviews
+                </Link>
+              }
+            />
+            <ErrorBoundary title="Reviews failed to load">
+              <Suspense fallback={<AnimeReviewsSkeleton />}>
+                <AnimeReviews reviews={reviews} />
+              </Suspense>
+            </ErrorBoundary>
+          </section>
+
           <section aria-label="More like this" className="rule pt-12">
             <SectionHeader title="More like this" />
             <ErrorBoundary title="Recommendations failed to load">
@@ -81,13 +117,30 @@ export function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAni
           <section aria-label="Airing schedule">
             <ErrorBoundary title="Schedule failed to load">
               <Suspense fallback={<AnimeAiringScheduleSkeleton />}>
-                <AnimeAiringSchedule nodes={airingSchedule} />
+                <AnimeAiringSchedule nodes={airingSchedule} mediaId={media.id} />
               </Suspense>
             </ErrorBoundary>
           </section>
 
+          {hasStats && (
+            <section aria-label="Stats">
+              <SectionHeader title="Stats" />
+              <AnimeStats media={media} />
+            </section>
+          )}
+
           <section aria-label="Related anime">
-            <SectionHeader title="Related" />
+            <SectionHeader
+              title="Related"
+              action={
+                <Link
+                  href={franchiseHref(media.id)}
+                  className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+                >
+                  Watch order
+                </Link>
+              }
+            />
             <ErrorBoundary title="Related anime failed to load">
               <Suspense fallback={<AnimeRelationsSkeleton />}>
                 <AnimeRelations edges={relations} />
@@ -104,10 +157,24 @@ export function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAni
             </ErrorBoundary>
           </section>
 
+          {hasTags && (
+            <section aria-label="Tags">
+              <SectionHeader title="Tags" />
+              <AnimeTags tags={media.tags ?? []} />
+            </section>
+          )}
+
           <section aria-label="Genres">
             <SectionHeader title="Genres" />
             <GenreList genres={media.genres} />
           </section>
+
+          {hasLinks && (
+            <section aria-label="Links">
+              <SectionHeader title="Links" />
+              <MediaLinks links={media.externalLinks} />
+            </section>
+          )}
         </aside>
       </div>
     </div>
@@ -139,6 +206,13 @@ export function AnimeDetailSkeleton() {
             <AnimeCharactersSkeleton />
           </section>
 
+          <section aria-label="Reviews" className="rule pt-12">
+            <div className="mb-6 border-b border-border-soft pb-4">
+              <div className="shimmer h-8 w-32 rounded-[2px]" />
+            </div>
+            <AnimeReviewsSkeleton />
+          </section>
+
           <section aria-label="More like this" className="rule pt-12">
             <div className="mb-6 border-b border-border-soft pb-4">
               <div className="shimmer h-8 w-48 rounded-[2px]" />
@@ -151,6 +225,12 @@ export function AnimeDetailSkeleton() {
           <section aria-label="Airing schedule">
             <AnimeAiringScheduleSkeleton />
           </section>
+          <section aria-label="Stats">
+            <div className="mb-5 border-b border-border-soft pb-4">
+              <div className="shimmer h-7 w-20 rounded-[2px]" />
+            </div>
+            <AnimeStatsSkeleton />
+          </section>
           <section aria-label="Related anime">
             <div className="mb-5 border-b border-border-soft pb-4">
               <div className="shimmer h-7 w-24 rounded-[2px]" />
@@ -162,6 +242,12 @@ export function AnimeDetailSkeleton() {
               <div className="shimmer h-7 w-20 rounded-[2px]" />
             </div>
             <AnimeStaffSkeleton />
+          </section>
+          <section aria-label="Tags">
+            <div className="mb-5 border-b border-border-soft pb-4">
+              <div className="shimmer h-7 w-16 rounded-[2px]" />
+            </div>
+            <AnimeTagsSkeleton />
           </section>
         </aside>
       </div>

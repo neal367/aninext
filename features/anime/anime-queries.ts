@@ -15,28 +15,71 @@ import { getAiringDayBounds } from "./lib/airing";
 import { compact, compactEdges, compactRecommendations } from "./lib/anime-nodes";
 import {
   airingDayResponseSchema,
+  advancedMediaSearchResponseSchema,
+  advancedPeopleSearchResponseSchema,
+  advancedStudioSearchResponseSchema,
+  animeCalendarResponseSchema,
   animePageBatchResponseSchema,
+  birthdaysResponseSchema,
   browseResponseSchema,
+  characterProfileResponseSchema,
+  franchiseResponseSchema,
+  genreLandingResponseSchema,
   homeFeedResponseSchema,
+  globalSearchResponseSchema,
+  mangaPageBatchResponseSchema,
   parseAniList,
+  popularCharactersResponseSchema,
+  popularStaffResponseSchema,
+  reviewResponseSchema,
+  reviewsIndexResponseSchema,
+  seasonRankingsResponseSchema,
+  sitemapIdsResponseSchema,
+  staffProfileResponseSchema,
+  studioProfileResponseSchema,
+  tagCollectionResponseSchema,
+  userInsightsResponseSchema,
+  userListResponseSchema,
+  userProfileResponseSchema,
 } from "./lib/anime-schemas";
 import { getCollectionConfig } from "./lib/collection-config";
-import { buildFilterHash } from "./lib/filter-core";
+import { buildFilterHash, formatsForMediaType } from "./lib/filter-core";
+import { MAX_SEARCH_CHARS } from "./lib/filter-limits";
+import { stripHtml } from "./lib/media-helpers";
+import { shiftSeason } from "./lib/season";
+import { studioSortToApi } from "./lib/studio";
 
+import type { SearchParamsState } from "./lib/advanced-search";
+import type { StudioParams } from "./lib/studio";
 import type {
-  AnimeCollection,
-  AnimeFilters,
-  Media,
-  MediaSeason,
-  CharacterEdge,
-  StaffEdge,
-  RelationEdge,
-  RecommendationNode,
   AiringScheduleNode,
+  AdvancedSearchResult,
+  AnimeFilters,
+  BrowseCollection,
+  CharacterEdge,
+  CharacterProfile,
+  EntityMedia,
+  GlobalSearchResults,
+  Media,
+  MediaListStatus,
+  MediaSeason,
+  MediaType,
+  RecommendationNode,
+  RelationEdge,
+  Review,
+  SearchPerson,
+  StaffEdge,
+  StaffProfile,
+  StudioProfile,
+  TagOption,
+  UserInsights,
+  UserListPage,
+  UserProfile,
 } from "./types/anime";
 
 const MEDIA_SUMMARY_FIELDS = `
   id
+  type
   title { romaji english userPreferred }
   coverImage { extraLarge large medium color }
   bannerImage
@@ -44,15 +87,18 @@ const MEDIA_SUMMARY_FIELDS = `
   popularity
   format
   episodes
+  chapters
+  volumes
   status
   season
   seasonYear
+  startDate { year month day }
   genres
 `;
 
 const MEDIA_CARD_FIELDS = `
   ${MEDIA_SUMMARY_FIELDS}
-  description(asHtml: false)
+  description(asHtml: true)
   studios(isMain: true) { nodes { id name } }
 `;
 
@@ -61,7 +107,7 @@ const MEDIA_CARD_FIELDS = `
 const CARD_SYNOPSIS_CHARS = 220;
 
 function trimCardMedia(media: Media): Media {
-  const description = media.description;
+  const description = stripHtml(media.description);
   if (!description || description.length <= CARD_SYNOPSIS_CHARS) return media;
   return { ...media, description: `${description.slice(0, CARD_SYNOPSIS_CHARS).trimEnd()}…` };
 }
@@ -77,8 +123,9 @@ function trimCardList(items: ReadonlyArray<Media | null | undefined> | null | un
 const HERO_SYNOPSIS_CHARS = 600;
 
 function trimHeroDescription(description: string | undefined): string | undefined {
-  if (!description || description.length <= HERO_SYNOPSIS_CHARS) return description;
-  return `${description.slice(0, HERO_SYNOPSIS_CHARS).trimEnd()}…`;
+  const plain = stripHtml(description);
+  if (!plain || plain.length <= HERO_SYNOPSIS_CHARS) return plain;
+  return `${plain.slice(0, HERO_SYNOPSIS_CHARS).trimEnd()}…`;
 }
 
 function withEpisodeLimit(media: Media): Media {
@@ -117,14 +164,16 @@ const AIRING_MEDIA_FIELDS = `
 
 const BROWSE_QUERY = `
   query BrowseCollection(
-    $page: Int, $perPage: Int, $sort: [MediaSort], $season: MediaSeason, $seasonYear: Int,
+    $type: MediaType, $page: Int, $perPage: Int, $sort: [MediaSort], $season: MediaSeason, $seasonYear: Int,
     $status: MediaStatus, $statusIn: [MediaStatus], $formatIn: [MediaFormat],
-    $genreIn: [String], $country: CountryCode, $search: String, $isAdult: Boolean
+    $genreIn: [String], $tagIn: [String], $country: CountryCode, $search: String, $isAdult: Boolean,
+    $averageScoreGreater: Int, $popularityGreater: Int, $episodesGreater: Int, $episodesLesser: Int,
+    $source: MediaSource, $startDateGreater: FuzzyDateInt, $startDateLesser: FuzzyDateInt
   ) {
     Page(page: $page, perPage: $perPage) {
       pageInfo { hasNextPage total }
       media(
-        type: ANIME
+        type: $type
         sort: $sort
         season: $season
         seasonYear: $seasonYear
@@ -132,9 +181,17 @@ const BROWSE_QUERY = `
         status_in: $statusIn
         format_in: $formatIn
         genre_in: $genreIn
+        tag_in: $tagIn
         countryOfOrigin: $country
         search: $search
         isAdult: $isAdult
+        averageScore_greater: $averageScoreGreater
+        popularity_greater: $popularityGreater
+        episodes_greater: $episodesGreater
+        episodes_lesser: $episodesLesser
+        source: $source
+        startDate_greater: $startDateGreater
+        startDate_lesser: $startDateLesser
       ) {
         ${MEDIA_CARD_FIELDS}
       }
@@ -143,41 +200,77 @@ const BROWSE_QUERY = `
 `;
 
 export async function getBrowseCollection(
-  collection: AnimeCollection,
+  collection: BrowseCollection,
   filters: AnimeFilters,
   page: number,
   perPage = 25,
   currentSeason?: { season: MediaSeason; seasonYear: number },
+  mediaType: MediaType = "ANIME",
 ) {
   "use cache: remote";
   const hash = buildFilterHash(filters);
   cacheTag(
     ANIME_CACHE.all,
-    ANIME_CACHE.browse(collection),
-    ANIME_CACHE.browseCollection(collection, hash),
+    ANIME_CACHE.browse(collection, mediaType),
+    ANIME_CACHE.browseCollection(collection, hash, mediaType),
   );
 
-  const config = getCollectionConfig(collection, currentSeason);
+  const config = getCollectionConfig(collection, currentSeason, mediaType);
   cacheLife(config.cacheLife as Parameters<typeof cacheLife>[0]);
 
   const variables: Record<string, unknown> = {
+    type: mediaType,
     page,
     perPage,
-    sort: config.sort,
+    sort: filters.sort ? [filters.sort] : config.sort,
     isAdult: filters.isAdult ?? false,
   };
 
   if (config.status && !filters.status?.length) variables["status"] = config.status;
-  if (config.season) variables["season"] = config.season;
-  if (config.seasonYear) variables["seasonYear"] = config.seasonYear;
+
+  if (mediaType === "ANIME") {
+    if (config.season) variables["season"] = config.season;
+    if (config.seasonYear) variables["seasonYear"] = config.seasonYear;
+    if (filters.season) variables["season"] = filters.season;
+    if (filters.year) variables["seasonYear"] = filters.year;
+  }
 
   if (filters.genre?.length) variables["genreIn"] = filters.genre;
-  if (filters.format?.length) variables["formatIn"] = filters.format;
+  if (filters.tag?.length) variables["tagIn"] = filters.tag;
+  if (filters.format?.length) {
+    const allowed = new Set(formatsForMediaType(mediaType));
+    const formats = filters.format.filter((format) => allowed.has(format));
+    if (formats.length) variables["formatIn"] = formats;
+  }
   if (filters.status?.length) variables["statusIn"] = filters.status;
-  if (filters.season) variables["season"] = filters.season;
-  if (filters.year) variables["seasonYear"] = filters.year;
   if (filters.country) variables["country"] = filters.country;
   if (filters.search) variables["search"] = filters.search;
+  if (filters.score !== undefined)
+    variables["averageScoreGreater"] = Math.max(0, filters.score - 1);
+  if (filters.popularity !== undefined) {
+    variables["popularityGreater"] = Math.max(0, filters.popularity - 1);
+  }
+  if (mediaType === "ANIME") {
+    if (filters.length === "short") variables["episodesLesser"] = 13;
+    else if (filters.length === "medium") {
+      variables["episodesGreater"] = 12;
+      variables["episodesLesser"] = 25;
+    } else if (filters.length === "long") {
+      variables["episodesGreater"] = 24;
+      variables["episodesLesser"] = 50;
+    } else if (filters.length === "very-long") {
+      variables["episodesGreater"] = 49;
+    }
+  }
+  if (filters.source) variables["source"] = filters.source;
+  if (filters.decade !== undefined) {
+    variables["startDateGreater"] = (filters.decade - 1) * 10_000 + 1231;
+    variables["startDateLesser"] = (filters.decade + 10) * 10_000 + 101;
+  }
+  if (mediaType === "MANGA" && filters.year) {
+    variables["startDateGreater"] = (filters.year - 1) * 10_000 + 1231;
+    variables["startDateLesser"] = (filters.year + 1) * 10_000 + 101;
+  }
 
   const data = await anilistFetch<unknown>(BROWSE_QUERY, variables);
   const parsed = parseAniList(browseResponseSchema, data);
@@ -185,6 +278,460 @@ export async function getBrowseCollection(
   return {
     items: trimCardList(parsed.Page.media),
     pageInfo: parsed.Page.pageInfo,
+  };
+}
+
+// The sitemap only needs ids. Reusing the card query here fetched 50 full
+// descriptions + studio lists per collection, which AniList regularly failed
+// to answer inside the build's request budget.
+const SITEMAP_IDS_QUERY = `
+  query SitemapIds($type: MediaType, $page: Int, $perPage: Int, $sort: [MediaSort], $status: MediaStatus) {
+    Page(page: $page, perPage: $perPage) {
+      media(type: $type, sort: $sort, status: $status, isAdult: false) {
+        id
+      }
+    }
+  }
+`;
+
+export async function getSitemapIds(
+  collection: BrowseCollection,
+  page: number,
+  perPage = 50,
+  mediaType: MediaType = "ANIME",
+): Promise<number[]> {
+  "use cache: remote";
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.browse(collection, mediaType));
+  const config = getCollectionConfig(collection, undefined, mediaType);
+  cacheLife(config.cacheLife as Parameters<typeof cacheLife>[0]);
+
+  const data = await anilistFetch<unknown>(SITEMAP_IDS_QUERY, {
+    type: mediaType,
+    page,
+    perPage,
+    sort: config.sort,
+    status: config.status,
+  });
+  const parsed = parseAniList(sitemapIdsResponseSchema, data);
+
+  return parsed.Page.media.map((media) => media.id);
+}
+
+const TAG_COLLECTION_QUERY = `
+  query TagCollection {
+    MediaTagCollection {
+      name
+      category
+      isAdult
+    }
+  }
+`;
+
+/**
+ * The tag vocabulary is shared by every browse page, so it is cached as one
+ * entry and filtered in the client picker. Adult tags stay out of the picker;
+ * the dedicated content filter still covers adult media.
+ */
+export async function getTagCollection(): Promise<TagOption[]> {
+  "use cache: remote";
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.tags);
+  cacheLife("static");
+
+  const data = await anilistFetch<unknown>(TAG_COLLECTION_QUERY, {});
+  const parsed = parseAniList(tagCollectionResponseSchema, data);
+
+  return parsed.MediaTagCollection.filter((tag) => !tag.isAdult)
+    .map((tag) => ({ name: tag.name, category: tag.category }))
+    .sort((a, b) => a.name.localeCompare(b.name, "en"));
+}
+
+const GENRE_LANDING_QUERY = `
+  query GenreLanding($genre: String) {
+    anime: Page(page: 1, perPage: 12) {
+      media(type: ANIME, genre_in: [$genre], sort: [SCORE_DESC], isAdult: false) {
+        ${MEDIA_CARD_FIELDS}
+      }
+    }
+    manga: Page(page: 1, perPage: 12) {
+      media(type: MANGA, genre_in: [$genre], sort: [SCORE_DESC], isAdult: false) {
+        ${MEDIA_CARD_FIELDS}
+      }
+    }
+  }
+`;
+
+export interface GenreLanding {
+  genre: string;
+  anime: Media[];
+  manga: Media[];
+}
+
+export async function getGenreLanding(genre: string): Promise<GenreLanding> {
+  "use cache: remote";
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.genre(genre));
+  cacheLife("home");
+
+  const data = await anilistFetch<unknown>(GENRE_LANDING_QUERY, { genre });
+  const parsed = parseAniList(genreLandingResponseSchema, data);
+
+  return {
+    genre,
+    anime: trimCardList(parsed.anime.media),
+    manga: trimCardList(parsed.manga.media),
+  };
+}
+
+const GLOBAL_SEARCH_QUERY = `  query GlobalSearch($search: String) {
+    anime: Page(page: 1, perPage: 12) {
+      media(type: ANIME, search: $search, isAdult: false) {
+        ${MEDIA_SUMMARY_FIELDS}
+      }
+    }
+    manga: Page(page: 1, perPage: 12) {
+      media(type: MANGA, search: $search, isAdult: false) {
+        ${MEDIA_SUMMARY_FIELDS}
+      }
+    }
+    characters: Page(page: 1, perPage: 12) {
+      characters(search: $search) {
+        id
+        name { full }
+        image { medium }
+      }
+    }
+    staff: Page(page: 1, perPage: 12) {
+      staff(search: $search) {
+        id
+        name { full }
+        image { medium }
+      }
+    }
+    studios: Page(page: 1, perPage: 12) {
+      studios(search: $search) {
+        id
+        name
+        isAnimationStudio
+        favourites
+      }
+    }
+  }
+`;
+
+/** One cached request fans out to anime, characters, staff, and studios. */
+export async function getGlobalSearch(query: string): Promise<GlobalSearchResults> {
+  "use cache: remote";
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.search);
+  cacheLife("home");
+
+  const search = query.trim().slice(0, MAX_SEARCH_CHARS);
+  if (!search) {
+    return { anime: [], manga: [], characters: [], staff: [], studios: [] };
+  }
+
+  const data = await anilistFetch<unknown>(GLOBAL_SEARCH_QUERY, { search });
+  const parsed = parseAniList(globalSearchResponseSchema, data);
+
+  return {
+    anime: trimCardList(parsed.anime.media),
+    manga: trimCardList(parsed.manga.media),
+    characters: compact(parsed.characters.characters),
+    staff: compact(parsed.staff.staff),
+    studios: compact(parsed.studios.studios),
+  };
+}
+
+const ADVANCED_MEDIA_SEARCH_QUERY = `
+  query AdvancedMediaSearch(
+    $type: MediaType, $search: String, $page: Int, $perPage: Int,
+    $genreIn: [String], $year: Int, $scoreGreater: Int,
+    $startDateGreater: FuzzyDateInt, $startDateLesser: FuzzyDateInt
+  ) {
+    Page(page: $page, perPage: $perPage) {
+      pageInfo { total hasNextPage }
+      media(
+        type: $type
+        search: $search
+        sort: [SEARCH_MATCH]
+        genre_in: $genreIn
+        seasonYear: $year
+        averageScore_greater: $scoreGreater
+        startDate_greater: $startDateGreater
+        startDate_lesser: $startDateLesser
+        isAdult: false
+      ) {
+        ${MEDIA_CARD_FIELDS}
+      }
+    }
+  }
+`;
+
+const ADVANCED_CHARACTER_SEARCH_QUERY = `
+  query AdvancedCharacterSearch($search: String, $page: Int, $perPage: Int) {
+    Page(page: $page, perPage: $perPage) {
+      pageInfo { total hasNextPage }
+      characters(search: $search) {
+        id
+        name { full native }
+        image { medium large }
+        favourites
+      }
+    }
+  }
+`;
+
+const ADVANCED_STAFF_SEARCH_QUERY = `
+  query AdvancedStaffSearch($search: String, $page: Int, $perPage: Int) {
+    Page(page: $page, perPage: $perPage) {
+      pageInfo { total hasNextPage }
+      staff(search: $search) {
+        id
+        name { full native }
+        image { medium large }
+        favourites
+      }
+    }
+  }
+`;
+
+const ADVANCED_STUDIO_SEARCH_QUERY = `
+  query AdvancedStudioSearch($search: String, $page: Int, $perPage: Int) {
+    Page(page: $page, perPage: $perPage) {
+      pageInfo { total hasNextPage }
+      studios(search: $search) {
+        id
+        name
+        isAnimationStudio
+        favourites
+      }
+    }
+  }
+`;
+
+export async function getAdvancedSearch(params: SearchParamsState): Promise<AdvancedSearchResult> {
+  "use cache: remote";
+  if (params.type === "all") throw new Error("Advanced search requires a concrete type");
+
+  const hash = [params.type, params.query, params.page, params.year, params.score, params.genre]
+    .map((value) => (value === undefined ? "" : encodeURIComponent(String(value))))
+    .join(":");
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.search, ANIME_CACHE.searchQuery(hash));
+  cacheLife("home");
+
+  if (params.type === "anime" || params.type === "manga") {
+    const isManga = params.type === "manga";
+    const data = await anilistFetch<unknown>(ADVANCED_MEDIA_SEARCH_QUERY, {
+      type: isManga ? "MANGA" : "ANIME",
+      search: params.query,
+      page: params.page,
+      perPage: 25,
+      genreIn: params.genre ? [params.genre] : undefined,
+      year: isManga ? undefined : params.year,
+      scoreGreater: params.score !== undefined ? Math.max(0, params.score - 1) : undefined,
+      startDateGreater:
+        isManga && params.year !== undefined ? (params.year - 1) * 10_000 + 1231 : undefined,
+      startDateLesser:
+        isManga && params.year !== undefined ? (params.year + 1) * 10_000 + 101 : undefined,
+    });
+    const parsed = parseAniList(advancedMediaSearchResponseSchema, data);
+    return {
+      type: params.type,
+      media: trimCardList(parsed.Page.media),
+      pageInfo: parsed.Page.pageInfo,
+    };
+  }
+
+  if (params.type === "characters" || params.type === "staff") {
+    const query =
+      params.type === "characters" ? ADVANCED_CHARACTER_SEARCH_QUERY : ADVANCED_STAFF_SEARCH_QUERY;
+    const data = await anilistFetch<unknown>(query, {
+      search: params.query,
+      page: params.page,
+      perPage: 24,
+    });
+    const parsed = parseAniList(advancedPeopleSearchResponseSchema, data);
+    return {
+      type: params.type,
+      people:
+        params.type === "characters" ? (parsed.Page.characters ?? []) : (parsed.Page.staff ?? []),
+      pageInfo: parsed.Page.pageInfo,
+    };
+  }
+
+  const data = await anilistFetch<unknown>(ADVANCED_STUDIO_SEARCH_QUERY, {
+    search: params.query,
+    page: params.page,
+    perPage: 24,
+  });
+  const parsed = parseAniList(advancedStudioSearchResponseSchema, data);
+  return {
+    type: "studios",
+    studios: parsed.Page.studios,
+    pageInfo: parsed.Page.pageInfo,
+  };
+}
+
+const REVIEWS_INDEX_QUERY = `
+  query ReviewsIndex($page: Int) {
+    Page(page: $page, perPage: 24) {
+      pageInfo { hasNextPage total }
+      reviews(sort: [RATING_DESC]) {
+        id
+        summary
+        rating
+        ratingAmount
+        score
+        createdAt
+        siteUrl
+        user { id name avatar { medium } }
+        media { id type title { romaji english userPreferred } coverImage { large medium color } }
+      }
+    }
+  }
+`;
+
+const REVIEW_QUERY = `
+  query Review($id: Int) {
+    Page(page: 1, perPage: 1) {
+      reviews(id: $id) {
+        id
+        summary
+        body
+        rating
+        ratingAmount
+        score
+        createdAt
+        siteUrl
+        user { id name avatar { medium } }
+        media { id type title { romaji english userPreferred } coverImage { large medium color } }
+      }
+    }
+  }
+`;
+
+export async function getReviewsIndex(
+  page: number,
+): Promise<{ items: Review[]; pageInfo: { total: number; hasNextPage: boolean } }> {
+  "use cache: remote";
+  const currentPage = Number.isSafeInteger(page) && page > 0 ? page : 1;
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.reviewsIndex(currentPage));
+  cacheLife("home");
+
+  const data = await anilistFetch<unknown>(REVIEWS_INDEX_QUERY, { page: currentPage });
+  const parsed = parseAniList(reviewsIndexResponseSchema, data);
+
+  return {
+    items: compact(parsed.Page.reviews),
+    pageInfo: parsed.Page.pageInfo,
+  };
+}
+
+export async function getReview(id: number): Promise<Review | null> {
+  "use cache: remote";
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.review(id));
+  cacheLife("detail");
+
+  const data = await anilistFetch<unknown>(REVIEW_QUERY, { id });
+  const parsed = parseAniList(reviewResponseSchema, data);
+  return parsed.Page.reviews[0] ?? null;
+}
+
+const SEASON_RANKINGS_QUERY = `
+  query SeasonRankings(
+    $season: MediaSeason, $year: Int, $nextSeason: MediaSeason, $nextYear: Int
+  ) {
+    rated: Page(page: 1, perPage: 10) {
+      media(type: ANIME, season: $season, seasonYear: $year, sort: [SCORE_DESC], isAdult: false) {
+        ${MEDIA_SUMMARY_FIELDS}
+      }
+    }
+    popular: Page(page: 1, perPage: 10) {
+      media(
+        type: ANIME, season: $season, seasonYear: $year, sort: [POPULARITY_DESC], isAdult: false
+      ) {
+        ${MEDIA_SUMMARY_FIELDS}
+      }
+    }
+    upcoming: Page(page: 1, perPage: 10) {
+      media(
+        type: ANIME, season: $nextSeason, seasonYear: $nextYear, sort: [POPULARITY_DESC], isAdult: false
+      ) {
+        ${MEDIA_SUMMARY_FIELDS}
+      }
+    }
+  }
+`;
+
+export interface SeasonRankings {
+  rated: Media[];
+  popular: Media[];
+  upcoming: Media[];
+  season: MediaSeason;
+  seasonYear: number;
+  nextSeason: MediaSeason;
+  nextSeasonYear: number;
+}
+
+export async function getSeasonRankings(
+  season: MediaSeason,
+  year: number,
+): Promise<SeasonRankings> {
+  "use cache: remote";
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.rankings(season, year));
+  cacheLife("home");
+
+  const next = shiftSeason(season, year, 1);
+  const data = await anilistFetch<unknown>(SEASON_RANKINGS_QUERY, {
+    season,
+    year,
+    nextSeason: next.season,
+    nextYear: next.seasonYear,
+  });
+  const parsed = parseAniList(seasonRankingsResponseSchema, data);
+
+  return {
+    rated: trimCardList(parsed.rated.media),
+    popular: trimCardList(parsed.popular.media),
+    upcoming: trimCardList(parsed.upcoming.media),
+    season,
+    seasonYear: year,
+    nextSeason: next.season,
+    nextSeasonYear: next.seasonYear,
+  };
+}
+
+const BIRTHDAYS_QUERY = `
+  query Birthdays {
+    characters: Page(page: 1, perPage: 8) {
+      characters(isBirthday: true) {
+        id
+        name { full }
+        image { medium }
+      }
+    }
+    staff: Page(page: 1, perPage: 8) {
+      staff(isBirthday: true) {
+        id
+        name { full }
+        image { medium }
+      }
+    }
+  }
+`;
+
+export async function getBirthdays(): Promise<{
+  characters: SearchPerson[];
+  staff: SearchPerson[];
+}> {
+  "use cache: remote";
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.birthdays);
+  cacheLife("home");
+
+  const data = await anilistFetch<unknown>(BIRTHDAYS_QUERY, {});
+  const parsed = parseAniList(birthdaysResponseSchema, data);
+
+  return {
+    characters: compact(parsed.characters.characters),
+    staff: compact(parsed.staff.staff),
   };
 }
 
@@ -294,7 +841,7 @@ const HERO_FIELDS = `
   title { romaji english native userPreferred }
   coverImage { extraLarge large color }
   bannerImage
-  description(asHtml: false)
+  description(asHtml: true)
   averageScore
   meanScore
   popularity
@@ -305,7 +852,9 @@ const HERO_FIELDS = `
   duration
   season
   seasonYear
+  startDate { year month day }
   genres
+  synonyms
   source
   studios(isMain: true) { nodes { id name siteUrl } }
   nextAiringEpisode { episode airingAt timeUntilAiring }
@@ -313,12 +862,16 @@ const HERO_FIELDS = `
   streamingEpisodes { title thumbnail url site }
   trailer { id site thumbnail }
   externalLinks { url site type icon color }
+  trends(sort: [DATE_DESC], perPage: 30) {
+    nodes { date trending averageScore popularity }
+  }
 `;
 
 const CHARACTERS_SUBFIELDS = `
   edges {
     role
     voiceActors(language: JAPANESE) { id name { full } image { medium } }
+    voiceActorsEnglish: voiceActors(language: ENGLISH) { id name { full } image { medium } }
     node { id name { full } image { medium } }
   }
 `;
@@ -331,6 +884,16 @@ const STAFF_SUBFIELDS = `
 // MEDIA_SUMMARY_FIELDS there cost ~49 KB on a long-running series.
 const RELATION_MEDIA_FIELDS = `
   id
+  type
+  siteUrl
+  format
+  seasonYear
+  episodes
+  chapters
+  volumes
+  status
+  averageScore
+  startDate { year month day }
   title { romaji english userPreferred }
   coverImage { large medium color }
 `;
@@ -356,14 +919,33 @@ const AIRING_SCHEDULE_SUBFIELDS = `
   nodes { episode airingAt }
 `;
 
+const REVIEWS_SUBFIELDS = `
+  nodes {
+    id
+    summary
+    rating
+    ratingAmount
+    score
+    createdAt
+    siteUrl
+    user { id name avatar { medium } }
+  }
+`;
+
 const ANIME_PAGE_BATCH_QUERY = `
   query AnimePageBatch($id: Int) {
     Media(id: $id, type: ANIME) {
       ${HERO_FIELDS}
-      characters(page: 1, perPage: 8, sort: [ROLE, RELEVANCE]) {
+      tags { id name description category rank isGeneralSpoiler isMediaSpoiler isAdult }
+      stats {
+        scoreDistribution { score amount }
+        statusDistribution { status amount }
+      }
+      rankings { rank type format year season allTime context }
+      characters(page: 1, perPage: 25, sort: [ROLE, RELEVANCE]) {
         ${CHARACTERS_SUBFIELDS}
       }
-      staff(page: 1, perPage: 6) {
+      staff(page: 1, perPage: 25) {
         ${STAFF_SUBFIELDS}
       }
       relations {
@@ -374,6 +956,9 @@ const ANIME_PAGE_BATCH_QUERY = `
       }
       airingSchedule(notYetAired: true, perPage: 10) {
         ${AIRING_SCHEDULE_SUBFIELDS}
+      }
+      reviews(page: 1, perPage: 3, sort: [RATING_DESC]) {
+        ${REVIEWS_SUBFIELDS}
       }
     }
   }
@@ -386,6 +971,7 @@ export interface AnimePageBatch {
   relations: RelationEdge[];
   recommendations: RecommendationNode[];
   airingSchedule: AiringScheduleNode[];
+  reviews: Review[];
 }
 
 /**
@@ -406,6 +992,9 @@ export async function getAnimePageBatch(id: number): Promise<AnimePageBatch> {
     ANIME_CACHE.subSection(id, "relations"),
     ANIME_CACHE.subSection(id, "recs"),
     ANIME_CACHE.subSection(id, "airing"),
+    ANIME_CACHE.subSection(id, "tags"),
+    ANIME_CACHE.subSection(id, "stats"),
+    ANIME_CACHE.subSection(id, "reviews"),
   );
   cacheLife("detail");
 
@@ -416,6 +1005,7 @@ export async function getAnimePageBatch(id: number): Promise<AnimePageBatch> {
     relations: [],
     recommendations: [],
     airingSchedule: [],
+    reviews: [],
   };
 
   try {
@@ -435,11 +1025,582 @@ export async function getAnimePageBatch(id: number): Promise<AnimePageBatch> {
       // entry here — filtering on `node.media` would drop every row. Null rows
       // are still removed.
       airingSchedule: compact(m.airingSchedule.nodes),
+      reviews: compact(m.reviews.nodes),
     };
   } catch (error) {
     if (error instanceof AniListError && error.status === 404) return empty;
     throw error;
   }
+}
+
+const ANIME_CALENDAR_QUERY = `
+  query AnimeCalendar($id: Int) {
+    Media(id: $id, type: ANIME) {
+      id
+      title { romaji english userPreferred }
+      coverImage { medium }
+      genres
+      airingSchedule(notYetAired: true, perPage: 50) {
+        nodes { episode airingAt }
+      }
+    }
+  }
+`;
+
+export interface AnimeCalendar {
+  media: Media;
+  schedule: AiringScheduleNode[];
+}
+
+export async function getAnimeCalendar(id: number): Promise<AnimeCalendar | null> {
+  "use cache: remote";
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.detail(id), ANIME_CACHE.subSection(id, "airing"));
+  cacheLife("detail");
+
+  const data = await anilistFetch<unknown>(ANIME_CALENDAR_QUERY, { id });
+  const parsed = parseAniList(animeCalendarResponseSchema, data);
+  const media = parsed.Media;
+  if (!media) return null;
+
+  return {
+    media,
+    schedule: compact(media.airingSchedule.nodes),
+  };
+}
+
+const MANGA_PAGE_BATCH_QUERY = `  query MangaPageBatch($id: Int) {
+    Media(id: $id, type: MANGA) {
+      id
+      type
+      title { romaji english native userPreferred }
+      coverImage { extraLarge large color }
+      bannerImage
+      description(asHtml: true)
+      averageScore
+      meanScore
+      popularity
+      favourites
+      format
+      status
+      chapters
+      volumes
+      startDate { year month day }
+      endDate { year month day }
+      countryOfOrigin
+      genres
+      synonyms
+      source
+      externalLinks { url site type icon color }
+      tags { id name description category rank isGeneralSpoiler isMediaSpoiler isAdult }
+      stats {
+        scoreDistribution { score amount }
+        statusDistribution { status amount }
+      }
+      rankings { rank type format year season allTime context }
+      trends(sort: [DATE_DESC], perPage: 30) {
+        nodes { date trending averageScore popularity }
+      }
+      characters(page: 1, perPage: 25, sort: [ROLE, RELEVANCE]) {
+        ${CHARACTERS_SUBFIELDS}
+      }
+      staff(page: 1, perPage: 25) {
+        ${STAFF_SUBFIELDS}
+      }
+      relations {
+        ${RELATIONS_SUBFIELDS}
+      }
+      recommendations(page: 1, perPage: 6, sort: [RATING_DESC]) {
+        ${RECOMMENDATIONS_SUBFIELDS}
+      }
+      reviews(page: 1, perPage: 3, sort: [RATING_DESC]) {
+        ${REVIEWS_SUBFIELDS}
+      }
+    }
+  }
+`;
+
+export interface MangaPageBatch {
+  media: Media | null;
+  characters: CharacterEdge[];
+  staff: StaffEdge[];
+  relations: RelationEdge[];
+  recommendations: RecommendationNode[];
+  reviews: Review[];
+}
+
+/**
+ * Manga counterpart to `getAnimePageBatch`. Same one-request shape and cache
+ * profile, minus airing schedules and streaming data. Media IDs are unique
+ * across AniList types, so the per-id detail/section tags stay shared.
+ */
+export async function getMangaPageBatch(id: number): Promise<MangaPageBatch> {
+  "use cache: remote";
+  cacheTag(
+    ANIME_CACHE.all,
+    ANIME_CACHE.detail(id),
+    ANIME_CACHE.characters(id),
+    ANIME_CACHE.staff(id),
+    ANIME_CACHE.subSection(id, "relations"),
+    ANIME_CACHE.subSection(id, "recs"),
+    ANIME_CACHE.subSection(id, "tags"),
+    ANIME_CACHE.subSection(id, "stats"),
+    ANIME_CACHE.subSection(id, "reviews"),
+  );
+  cacheLife("detail");
+
+  const empty: MangaPageBatch = {
+    media: null,
+    characters: [],
+    staff: [],
+    relations: [],
+    recommendations: [],
+    reviews: [],
+  };
+
+  try {
+    const data = await anilistFetch<unknown>(MANGA_PAGE_BATCH_QUERY, { id });
+    const parsed = parseAniList(mangaPageBatchResponseSchema, data);
+    const m = parsed.Media;
+    if (!m) return empty;
+    return {
+      media: m,
+      characters: compactEdges(m.characters.edges),
+      staff: compactEdges(m.staff.edges),
+      relations: compactEdges(m.relations.edges).slice(0, RELATIONS_LIMIT),
+      recommendations: compactRecommendations(m.recommendations.nodes),
+      reviews: compact(m.reviews.nodes),
+    };
+  } catch (error) {
+    if (error instanceof AniListError && error.status === 404) return empty;
+    throw error;
+  }
+}
+
+// The franchise view only needs the current title and its relation graph; the
+// full detail batch would drag characters, staff, and recommendations along.
+const FRANCHISE_QUERY = `
+  query Franchise($id: Int, $type: MediaType) {
+    Media(id: $id, type: $type) {
+      id
+      type
+      title { romaji english userPreferred }
+      coverImage { large medium color }
+      format
+      seasonYear
+      episodes
+      chapters
+      volumes
+      status
+      averageScore
+      startDate { year month day }
+      genres
+      relations {
+        ${RELATIONS_SUBFIELDS}
+      }
+    }
+  }
+`;
+
+export interface Franchise {
+  media: Media | null;
+  relations: RelationEdge[];
+}
+
+export async function getFranchise(id: number, mediaType: MediaType = "ANIME"): Promise<Franchise> {
+  "use cache: remote";
+  cacheTag(
+    ANIME_CACHE.all,
+    ANIME_CACHE.detail(id),
+    ANIME_CACHE.franchise(id),
+    ANIME_CACHE.subSection(id, "relations"),
+  );
+  cacheLife("detail");
+
+  const data = await anilistFetch<unknown>(FRANCHISE_QUERY, { id, type: mediaType });
+  const parsed = parseAniList(franchiseResponseSchema, data);
+
+  return {
+    media: parsed.Media,
+    relations: compactEdges(parsed.Media?.relations.edges),
+  };
+}
+
+function normalizeUserName(name: string): string {
+  return name.trim().slice(0, 50);
+}
+
+const POPULAR_CHARACTERS_QUERY = `
+  query PopularCharacters($page: Int) {
+    Page(page: $page, perPage: 50) {
+      pageInfo { total hasNextPage }
+      characters(sort: [FAVOURITES_DESC]) {
+        id
+        name { full native }
+        image { large medium }
+        favourites
+      }
+    }
+  }
+`;
+
+const POPULAR_STAFF_QUERY = `
+  query PopularStaff($page: Int) {
+    Page(page: $page, perPage: 50) {
+      pageInfo { total hasNextPage }
+      staff(sort: [FAVOURITES_DESC]) {
+        id
+        name { full native }
+        image { large medium }
+        favourites
+      }
+    }
+  }
+`;
+
+export interface PopularPeople {
+  people: SearchPerson[];
+  pageInfo: { total: number; hasNextPage: boolean };
+}
+
+export async function getPopularCharacters(page = 1): Promise<PopularPeople> {
+  "use cache: remote";
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.popularPeople("characters", page));
+  cacheLife("home");
+
+  const data = await anilistFetch<unknown>(POPULAR_CHARACTERS_QUERY, { page });
+  const parsed = parseAniList(popularCharactersResponseSchema, data);
+  return { people: compact(parsed.Page.characters), pageInfo: parsed.Page.pageInfo };
+}
+
+export async function getPopularStaff(page = 1): Promise<PopularPeople> {
+  "use cache: remote";
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.popularPeople("staff", page));
+  cacheLife("home");
+
+  const data = await anilistFetch<unknown>(POPULAR_STAFF_QUERY, { page });
+  const parsed = parseAniList(popularStaffResponseSchema, data);
+  return { people: compact(parsed.Page.staff), pageInfo: parsed.Page.pageInfo };
+}
+
+const USER_PROFILE_QUERY = `
+  query UserProfile($name: String) {
+    User(name: $name) {
+      id
+      name
+      about(asHtml: true)
+      avatar { large medium }
+      bannerImage
+      createdAt
+      siteUrl
+      statistics {
+        anime { count meanScore minutesWatched episodesWatched }
+        manga { count meanScore chaptersRead volumesRead }
+      }
+      favourites {
+        anime { nodes { ${MEDIA_CARD_FIELDS} } }
+        manga { nodes { ${MEDIA_CARD_FIELDS} } }
+        characters { nodes { id name { full } image { medium } } }
+        staff { nodes { id name { full } image { medium } } }
+        studios { nodes { id name isAnimationStudio favourites } }
+      }
+    }
+  }
+`;
+
+export async function getUserProfile(name: string): Promise<UserProfile | null> {
+  "use cache: remote";
+  const key = normalizeUserName(name);
+  if (!key) return null;
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.user(key));
+  cacheLife("detail");
+
+  try {
+    const data = await anilistFetch<unknown>(USER_PROFILE_QUERY, { name: key });
+    const parsed = parseAniList(userProfileResponseSchema, data);
+    const user = parsed.User;
+    if (!user) return null;
+
+    return {
+      ...user,
+      favourites: {
+        anime: compact(user.favourites.anime.nodes),
+        manga: compact(user.favourites.manga.nodes),
+        characters: compact(user.favourites.characters.nodes),
+        staff: compact(user.favourites.staff.nodes),
+        studios: compact(user.favourites.studios.nodes),
+      },
+    };
+  } catch (error) {
+    if (error instanceof AniListError && error.status === 404) return null;
+    throw error;
+  }
+}
+
+const USER_INSIGHTS_QUERY = `
+  query UserInsights($name: String) {
+    User(name: $name) {
+      statistics {
+        anime {
+          statuses { status count }
+          releaseYears { releaseYear count }
+        }
+        manga {
+          statuses { status count }
+          releaseYears { releaseYear count }
+        }
+      }
+    }
+  }
+`;
+
+export async function getUserInsights(name: string): Promise<UserInsights | null> {
+  "use cache: remote";
+  const key = normalizeUserName(name);
+  if (!key) return null;
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.userInsights(key));
+  cacheLife("detail");
+
+  try {
+    const data = await anilistFetch<unknown>(USER_INSIGHTS_QUERY, { name: key });
+    const parsed = parseAniList(userInsightsResponseSchema, data);
+    const user = parsed.User;
+    if (!user) return null;
+
+    return {
+      anime: {
+        statuses: compact(user.statistics.anime.statuses),
+        releaseYears: compact(user.statistics.anime.releaseYears),
+      },
+      manga: {
+        statuses: compact(user.statistics.manga.statuses),
+        releaseYears: compact(user.statistics.manga.releaseYears),
+      },
+    };
+  } catch (error) {
+    if (error instanceof AniListError && error.status === 404) return null;
+    throw error;
+  }
+}
+
+const USER_LIST_QUERY = `  query UserList($name: String, $type: MediaType, $status: MediaListStatus, $page: Int, $perPage: Int) {
+    Page(page: $page, perPage: $perPage) {
+      pageInfo { total hasNextPage }
+      mediaList(userName: $name, type: $type, status: $status, sort: [UPDATED_TIME_DESC]) {
+        id
+        status
+        progress
+        progressVolumes
+        score(format: POINT_10_DECIMAL)
+        updatedAt
+        media {
+          id
+          type
+          title { romaji english userPreferred }
+          coverImage { large medium color }
+          format
+          status
+          episodes
+          chapters
+          volumes
+          averageScore
+        }
+      }
+    }
+  }
+`;
+
+export async function getUserList(
+  name: string,
+  type: MediaType,
+  status: MediaListStatus,
+  page: number,
+  perPage = 25,
+): Promise<UserListPage> {
+  "use cache: remote";
+  const key = normalizeUserName(name);
+  if (!key) {
+    return { entries: [], pageInfo: { total: 0, hasNextPage: false } };
+  }
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.userList(key, type, status, page));
+  cacheLife("home");
+
+  try {
+    const data = await anilistFetch<unknown>(USER_LIST_QUERY, {
+      name: key,
+      type,
+      status,
+      page,
+      perPage,
+    });
+    const parsed = parseAniList(userListResponseSchema, data);
+
+    return {
+      entries: compact(parsed.Page.mediaList),
+      pageInfo: parsed.Page.pageInfo,
+    };
+  } catch (error) {
+    if (error instanceof AniListError && error.status === 404) {
+      return { entries: [], pageInfo: { total: 0, hasNextPage: false } };
+    }
+    throw error;
+  }
+}
+
+const ENTITY_MEDIA_FIELDS = `
+  id
+  type
+  title { romaji english userPreferred }
+  coverImage { large medium color }
+  format
+  seasonYear
+  averageScore
+`;
+
+function isAnimeEntity(edge: { node: EntityMedia }): boolean {
+  return edge.node.type === "ANIME";
+}
+
+const STAFF_PROFILE_QUERY = `
+  query StaffProfile($id: Int) {
+    Staff(id: $id) {
+      id
+      name { full native }
+      image { large medium }
+      description(asHtml: true)
+      languageV2
+      primaryOccupations
+      gender
+      dateOfBirth { year month day }
+      dateOfDeath { year month day }
+      age
+      yearsActive
+      homeTown
+      bloodType
+      favourites
+      siteUrl
+      staffMedia(sort: [POPULARITY_DESC], page: 1, perPage: 24) {
+        edges {
+          staffRole
+          node { ${ENTITY_MEDIA_FIELDS} }
+        }
+      }
+      characterMedia(sort: [POPULARITY_DESC], page: 1, perPage: 24) {
+        edges {
+          characters { id name { full } }
+          node { ${ENTITY_MEDIA_FIELDS} }
+        }
+      }
+    }
+  }
+`;
+
+const CHARACTER_PROFILE_QUERY = `
+  query CharacterProfile($id: Int) {
+    Character(id: $id) {
+      id
+      name { full native alternative }
+      image { large medium }
+      description(asHtml: true)
+      gender
+      dateOfBirth { year month day }
+      age
+      bloodType
+      favourites
+      siteUrl
+      media(sort: [POPULARITY_DESC], page: 1, perPage: 24) {
+        edges {
+          characterRole
+          voiceActors(language: JAPANESE) { id name { full } }
+          node { ${ENTITY_MEDIA_FIELDS} }
+        }
+      }
+    }
+  }
+`;
+
+const STUDIO_PROFILE_QUERY = `
+  query StudioProfile($id: Int, $page: Int, $sort: [MediaSort], $isMain: Boolean) {
+    Studio(id: $id) {
+      id
+      name
+      isAnimationStudio
+      favourites
+      siteUrl
+      media(page: $page, perPage: 24, sort: $sort, isMain: $isMain) {
+        pageInfo { total hasNextPage }
+        edges {
+          isMainStudio
+          node { ${ENTITY_MEDIA_FIELDS} }
+        }
+      }
+    }
+  }
+`;
+
+export async function getStaffProfile(id: number): Promise<StaffProfile | null> {
+  "use cache: remote";
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.staffProfile(id));
+  cacheLife("detail");
+
+  const data = await anilistFetch<unknown>(STAFF_PROFILE_QUERY, { id });
+  const parsed = parseAniList(staffProfileResponseSchema, data);
+  const staff = parsed.Staff;
+  if (!staff) return null;
+
+  const { staffMedia, characterMedia, ...profile } = staff;
+  return {
+    ...profile,
+    // Manga credits belong on the profile too; voice roles are anime-only.
+    staffMedia: staffMedia.edges,
+    characterMedia: characterMedia.edges.filter(isAnimeEntity),
+  };
+}
+
+export async function getCharacterProfile(id: number): Promise<CharacterProfile | null> {
+  "use cache: remote";
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.characterProfile(id));
+  cacheLife("detail");
+
+  const data = await anilistFetch<unknown>(CHARACTER_PROFILE_QUERY, { id });
+  const parsed = parseAniList(characterProfileResponseSchema, data);
+  const character = parsed.Character;
+  if (!character) return null;
+
+  const { media, ...profile } = character;
+  return {
+    ...profile,
+    appearances: media.edges,
+  };
+}
+
+export async function getStudioProfile(
+  id: number,
+  params: StudioParams = { sort: "popular", page: 1, all: false },
+): Promise<StudioProfile | null> {
+  "use cache: remote";
+  cacheTag(
+    ANIME_CACHE.all,
+    ANIME_CACHE.studioProfile(id),
+    ANIME_CACHE.studioMedia(id, params.sort, params.page, params.all),
+  );
+  cacheLife("detail");
+
+  const data = await anilistFetch<unknown>(STUDIO_PROFILE_QUERY, {
+    id,
+    page: params.page,
+    sort: [studioSortToApi(params.sort)],
+    isMain: params.all ? undefined : true,
+  });
+  const parsed = parseAniList(studioProfileResponseSchema, data);
+  const studio = parsed.Studio;
+  if (!studio) return null;
+
+  const { media, ...profile } = studio;
+  return {
+    ...profile,
+    productions: media.edges.filter(isAnimeEntity),
+    productionPageInfo: media.pageInfo,
+  };
 }
 
 const AIRING_DAY_QUERY = `

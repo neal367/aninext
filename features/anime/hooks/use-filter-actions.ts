@@ -3,6 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTransition, useCallback, useEffect } from "react";
 
+import { filterParamValue, isSameFilterParam } from "../lib/filter-core";
 import {
   clearPendingSearchIfCommitted,
   currentSearch,
@@ -49,9 +50,9 @@ export function useFilterActions() {
       params.delete(key);
       if (value) {
         if (Array.isArray(value)) {
-          value.forEach((item) => params.append(key, item));
+          value.forEach((item) => params.append(key, filterParamValue(key, item)));
         } else {
-          params.set(key, value);
+          params.set(key, filterParamValue(key, value));
         }
       }
       navigate(params);
@@ -63,7 +64,7 @@ export function useFilterActions() {
     (key: FilterKey, value?: string) => {
       const params = new URLSearchParams(currentSearch());
       if (value) {
-        const values = params.getAll(key).filter((v) => v !== value);
+        const values = params.getAll(key).filter((v) => !isSameFilterParam(key, v, value));
         params.delete(key);
         values.forEach((v) => params.append(key, v));
       } else {

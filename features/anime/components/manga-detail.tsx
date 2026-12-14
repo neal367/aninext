@@ -1,0 +1,239 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+
+import { ErrorBoundary } from "@/components/ui/error-boundary";
+import { JsonLd } from "@/components/ui/json-ld";
+import { SourceErrorPanel } from "@/components/ui/source-error";
+import { getMangaPageBatch } from "@/features/anime/anime-queries";
+import { mangaJsonLd } from "@/features/anime/lib/json-ld";
+import { getPrimaryAuthors } from "@/features/anime/lib/manga";
+import { safeRead } from "@/features/anime/lib/safe-read";
+import { mediaFranchiseHref } from "@/lib/routes";
+
+import { AnimeCharacters, AnimeCharactersSkeleton } from "./anime-characters";
+import { AnimeRecommendations, AnimeRecommendationsSkeleton } from "./anime-recommendations";
+import { AnimeRelations, AnimeRelationsSkeleton } from "./anime-relations";
+import { AnimeReviews, AnimeReviewsSkeleton } from "./anime-reviews";
+import { AnimeStaff, AnimeStaffSkeleton } from "./anime-staff";
+import { AnimeStats, AnimeStatsSkeleton } from "./anime-stats";
+import { AnimeTags, AnimeTagsSkeleton } from "./anime-tags";
+import { GenreList } from "./genre-pills";
+import { MangaAbout } from "./manga-about";
+import { MediaLinks } from "./media-links";
+import { SectionHeader } from "./section-header";
+
+import type { MangaPageBatch } from "@/features/anime/anime-queries";
+
+export async function MangaDetailBot({ id }: { id: number | null }) {
+  if (id === null) notFound();
+  const result = await safeRead(() => getMangaPageBatch(id));
+  if ("error" in result) return <SourceErrorPanel info={result.error} />;
+  if (!result.data.media) notFound();
+  return <MangaDetail batch={result.data} />;
+}
+
+export function MangaDetail({ batch }: { batch: MangaPageBatch }) {
+  const { media, characters, recommendations, relations, staff, reviews } = batch;
+  if (!media) notFound();
+
+  const hasStats = Boolean(
+    media.stats?.scoreDistribution.length ||
+    media.stats?.statusDistribution.length ||
+    media.rankings?.length ||
+    media.trends?.length ||
+    media.popularity !== undefined ||
+    media.favourites !== undefined,
+  );
+  const hasTags = (media.tags ?? []).some((tag) => !tag.isAdult);
+  const hasLinks = (media.externalLinks ?? []).length > 0;
+  const authors = getPrimaryAuthors(staff);
+
+  return (
+    <div className="mx-auto w-full max-w-[1760px] px-4 sm:px-7 lg:px-10">
+      <JsonLd data={mangaJsonLd(media, authors)} />
+
+      <section className="rule py-10 sm:py-12" aria-label="About">
+        <SectionHeader title="About" />
+        <MangaAbout media={media} authors={authors} />
+      </section>
+
+      <div className="grid grid-cols-1 gap-14 pb-16 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-16">
+        <div className="min-w-0 space-y-14">
+          <section aria-label="Characters">
+            <SectionHeader title="Characters" />
+            <ErrorBoundary title="Characters failed to load">
+              <Suspense fallback={<AnimeCharactersSkeleton />}>
+                <AnimeCharacters edges={characters} />
+              </Suspense>
+            </ErrorBoundary>
+          </section>
+
+          <section aria-label="Reviews" className="rule pt-12">
+            <SectionHeader
+              title="Reviews"
+              action={
+                <Link
+                  href="/reviews"
+                  className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+                >
+                  All reviews
+                </Link>
+              }
+            />
+            <ErrorBoundary title="Reviews failed to load">
+              <Suspense fallback={<AnimeReviewsSkeleton />}>
+                <AnimeReviews reviews={reviews} />
+              </Suspense>
+            </ErrorBoundary>
+          </section>
+
+          <section aria-label="More like this" className="rule pt-12">
+            <SectionHeader title="More like this" />
+            <ErrorBoundary title="Recommendations failed to load">
+              <Suspense fallback={<AnimeRecommendationsSkeleton />}>
+                <AnimeRecommendations nodes={recommendations} />
+              </Suspense>
+            </ErrorBoundary>
+          </section>
+        </div>
+
+        <aside className="min-w-0 space-y-12 lg:border-l lg:border-border-soft lg:pl-8">
+          {hasStats && (
+            <section aria-label="Stats">
+              <SectionHeader title="Stats" />
+              <AnimeStats media={media} kind="manga" />
+            </section>
+          )}
+
+          <section aria-label="Related manga">
+            <SectionHeader
+              title="Related"
+              action={
+                <Link
+                  href={mediaFranchiseHref(media)}
+                  className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+                >
+                  Read order
+                </Link>
+              }
+            />
+            <ErrorBoundary title="Related manga failed to load">
+              <Suspense fallback={<AnimeRelationsSkeleton />}>
+                <AnimeRelations edges={relations} />
+              </Suspense>
+            </ErrorBoundary>
+          </section>
+
+          <section aria-label="Staff">
+            <SectionHeader title="Staff" />
+            <ErrorBoundary title="Staff failed to load">
+              <Suspense fallback={<AnimeStaffSkeleton />}>
+                <AnimeStaff edges={staff} />
+              </Suspense>
+            </ErrorBoundary>
+          </section>
+
+          {hasTags && (
+            <section aria-label="Tags">
+              <SectionHeader title="Tags" />
+              <AnimeTags tags={media.tags ?? []} mediaType="MANGA" />
+            </section>
+          )}
+
+          <section aria-label="Genres">
+            <SectionHeader title="Genres" />
+            <GenreList genres={media.genres} />
+          </section>
+
+          {hasLinks && (
+            <section aria-label="Links">
+              <SectionHeader title="Links" />
+              <MediaLinks links={media.externalLinks} />
+            </section>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+export function MangaDetailSkeleton() {
+  return (
+    <div className="mx-auto w-full max-w-[1760px] px-4 sm:px-7 lg:px-10">
+      <section className="rule py-10 sm:py-12">
+        <div className="mb-6 border-b border-border-soft pb-4">
+          <div className="shimmer h-8 w-24 rounded-[2px]" />
+        </div>
+        <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_280px]">
+          <div className="space-y-3">
+            <div className="shimmer h-3.5 w-full rounded-[2px]" />
+            <div className="shimmer h-3.5 w-11/12 rounded-[2px]" />
+            <div className="shimmer h-3.5 w-4/5 rounded-[2px]" />
+            <div className="shimmer h-3.5 w-2/3 rounded-[2px]" />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <div key={index} className="space-y-2">
+                <div className="shimmer h-2.5 w-16 rounded-[2px]" />
+                <div className="shimmer h-4 w-20 rounded-[2px]" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 gap-14 pb-16 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-16">
+        <div className="min-w-0 space-y-14">
+          <section aria-label="Characters">
+            <div className="mb-6 border-b border-border-soft pb-4">
+              <div className="shimmer h-8 w-40 rounded-[2px]" />
+            </div>
+            <AnimeCharactersSkeleton />
+          </section>
+
+          <section aria-label="Reviews" className="rule pt-12">
+            <div className="mb-6 border-b border-border-soft pb-4">
+              <div className="shimmer h-8 w-32 rounded-[2px]" />
+            </div>
+            <AnimeReviewsSkeleton />
+          </section>
+
+          <section aria-label="More like this" className="rule pt-12">
+            <div className="mb-6 border-b border-border-soft pb-4">
+              <div className="shimmer h-8 w-48 rounded-[2px]" />
+            </div>
+            <AnimeRecommendationsSkeleton />
+          </section>
+        </div>
+
+        <aside className="min-w-0 space-y-12 lg:border-l lg:border-border-soft lg:pl-8">
+          <section aria-label="Stats">
+            <div className="mb-5 border-b border-border-soft pb-4">
+              <div className="shimmer h-7 w-20 rounded-[2px]" />
+            </div>
+            <AnimeStatsSkeleton />
+          </section>
+          <section aria-label="Related manga">
+            <div className="mb-5 border-b border-border-soft pb-4">
+              <div className="shimmer h-7 w-24 rounded-[2px]" />
+            </div>
+            <AnimeRelationsSkeleton />
+          </section>
+          <section aria-label="Staff">
+            <div className="mb-5 border-b border-border-soft pb-4">
+              <div className="shimmer h-7 w-20 rounded-[2px]" />
+            </div>
+            <AnimeStaffSkeleton />
+          </section>
+          <section aria-label="Tags">
+            <div className="mb-5 border-b border-border-soft pb-4">
+              <div className="shimmer h-7 w-16 rounded-[2px]" />
+            </div>
+            <AnimeTagsSkeleton />
+          </section>
+        </aside>
+      </div>
+    </div>
+  );
+}

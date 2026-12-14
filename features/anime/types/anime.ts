@@ -18,7 +18,19 @@ export interface Studio {
   siteUrl?: string | undefined;
 }
 
-export type MediaFormat = "TV" | "TV_SHORT" | "MOVIE" | "SPECIAL" | "OVA" | "ONA" | "MUSIC";
+export type MediaType = "ANIME" | "MANGA";
+
+export type MediaFormat =
+  | "TV"
+  | "TV_SHORT"
+  | "MOVIE"
+  | "SPECIAL"
+  | "OVA"
+  | "ONA"
+  | "MUSIC"
+  | "MANGA"
+  | "NOVEL"
+  | "ONE_SHOT";
 
 export type MediaStatus = "FINISHED" | "RELEASING" | "NOT_YET_RELEASED" | "CANCELLED" | "HIATUS";
 
@@ -26,10 +38,29 @@ export type MediaSeason = "WINTER" | "SPRING" | "SUMMER" | "FALL";
 
 export type MediaCountry = "JP" | "KR" | "CN" | "TW";
 
-export type MediaSort = "TRENDING_DESC" | "POPULARITY_DESC" | "SCORE_DESC";
+export type MediaSort =
+  | "TRENDING_DESC"
+  | "POPULARITY_DESC"
+  | "SCORE_DESC"
+  | "START_DATE_DESC"
+  | "START_DATE";
+
+export type MediaSource =
+  | "ORIGINAL"
+  | "MANGA"
+  | "LIGHT_NOVEL"
+  | "VISUAL_NOVEL"
+  | "VIDEO_GAME"
+  | "NOVEL"
+  | "WEB_NOVEL"
+  | "OTHER";
+
+/** Episode-count buckets used by the browse filters. */
+export type EpisodeLength = "short" | "medium" | "long" | "very-long";
 
 export interface Media {
   id: number;
+  type?: MediaType | undefined;
   idMal?: number | undefined;
   title: MediaTitle;
   coverImage: MediaCoverImage;
@@ -39,9 +70,15 @@ export interface Media {
   status?: MediaStatus | undefined;
   episodes?: number | undefined;
   duration?: number | undefined;
+  chapters?: number | undefined;
+  volumes?: number | undefined;
   season?: MediaSeason | undefined;
   seasonYear?: number | undefined;
+  startDate?: FuzzyDate | undefined;
+  endDate?: FuzzyDate | undefined;
+  countryOfOrigin?: MediaCountry | undefined;
   genres: string[];
+  synonyms?: string[] | undefined;
   averageScore?: number | undefined;
   meanScore?: number | undefined;
   popularity?: number | undefined;
@@ -58,6 +95,17 @@ export interface Media {
   streamingEpisodes?: StreamingEpisode[] | undefined;
   trailer?: Trailer | undefined;
   externalLinks?: MediaExternalLink[] | undefined;
+  tags?: MediaTag[] | undefined;
+  stats?: MediaStats | undefined;
+  rankings?: MediaRank[] | undefined;
+  trends?: MediaTrend[] | undefined;
+}
+
+export interface MediaTrend {
+  date: number;
+  trending: number;
+  averageScore?: number | undefined;
+  popularity?: number | undefined;
 }
 
 export interface Trailer {
@@ -86,6 +134,11 @@ export interface CharacterEdge {
     name: { full: string };
     image: { medium: string };
   }[];
+  voiceActorsEnglish: {
+    id: number;
+    name: { full: string };
+    image: { medium: string };
+  }[];
   node: {
     id: number;
     name: { full: string };
@@ -105,7 +158,26 @@ export interface StaffEdge {
 export interface RelationEdge {
   relationType: string;
   /** AniList returns a null node when the related entry was removed. */
-  node: (Pick<Media, "id" | "title" | "coverImage"> & { relationType?: string | undefined }) | null;
+  node:
+    | (Pick<
+        Media,
+        | "id"
+        | "title"
+        | "coverImage"
+        | "format"
+        | "seasonYear"
+        | "episodes"
+        | "chapters"
+        | "volumes"
+        | "status"
+        | "averageScore"
+        | "startDate"
+      > & {
+        type?: string | undefined;
+        siteUrl?: string | undefined;
+        relationType?: string | undefined;
+      })
+    | null;
 }
 
 export interface RecommendationNode {
@@ -131,6 +203,244 @@ export interface MediaExternalLink {
   color?: string | undefined;
 }
 
+export interface MediaTag {
+  id: number;
+  name: string;
+  description?: string | undefined;
+  category?: string | undefined;
+  /** 0–100 relevance, used to order the tag list. */
+  rank?: number | undefined;
+  isGeneralSpoiler?: boolean | undefined;
+  isMediaSpoiler?: boolean | undefined;
+  isAdult?: boolean | undefined;
+}
+
+export interface MediaRank {
+  rank: number;
+  /** `RATED` or `POPULAR`. */
+  type: string;
+  format?: MediaFormat | undefined;
+  year?: number | undefined;
+  season?: MediaSeason | undefined;
+  allTime?: boolean | undefined;
+  context?: string | undefined;
+}
+
+export interface ScoreDistribution {
+  score: number;
+  amount: number;
+}
+
+export interface StatusDistribution {
+  status: string;
+  amount: number;
+}
+
+export interface MediaStats {
+  scoreDistribution: ScoreDistribution[];
+  statusDistribution: StatusDistribution[];
+}
+
+export interface Review {
+  id: number;
+  summary?: string | undefined;
+  body?: string | undefined;
+  rating?: number | undefined;
+  ratingAmount?: number | undefined;
+  score?: number | undefined;
+  createdAt?: number | undefined;
+  siteUrl?: string | undefined;
+  user: {
+    id?: number | undefined;
+    name: string;
+    avatar?: { medium?: string | undefined } | undefined;
+  };
+  media?:
+    | {
+        id: number;
+        type?: MediaType | undefined;
+        title: MediaTitle;
+        coverImage: MediaCoverImage;
+      }
+    | undefined;
+}
+
+export type MediaListStatus =
+  | "CURRENT"
+  | "PLANNING"
+  | "COMPLETED"
+  | "DROPPED"
+  | "PAUSED"
+  | "REPEATING";
+
+export interface UserStats {
+  count: number;
+  meanScore: number;
+  minutesWatched?: number | undefined;
+  episodesWatched?: number | undefined;
+  chaptersRead?: number | undefined;
+  volumesRead?: number | undefined;
+}
+
+export interface UserFavourites {
+  anime: Media[];
+  manga: Media[];
+  characters: SearchPerson[];
+  staff: SearchPerson[];
+  studios: SearchStudio[];
+}
+
+export interface UserProfile {
+  id: number;
+  name: string;
+  about?: string | undefined;
+  avatar: { large?: string | undefined; medium?: string | undefined };
+  bannerImage?: string | undefined;
+  createdAt?: number | undefined;
+  siteUrl?: string | undefined;
+  statistics: {
+    anime: UserStats;
+    manga: UserStats;
+  };
+  favourites: UserFavourites;
+}
+
+/** The slim media shape on a public list row. */
+export interface UserListMedia {
+  id: number;
+  type?: MediaType | undefined;
+  title: MediaTitle;
+  coverImage: MediaCoverImage;
+  format?: MediaFormat | undefined;
+  status?: MediaStatus | undefined;
+  episodes?: number | undefined;
+  chapters?: number | undefined;
+  volumes?: number | undefined;
+  averageScore?: number | undefined;
+}
+
+export interface UserListEntry {
+  id: number;
+  status: MediaListStatus;
+  progress: number;
+  progressVolumes?: number | undefined;
+  score?: number | undefined;
+  updatedAt?: number | undefined;
+  media?: UserListMedia | undefined;
+}
+
+export interface UserListPage {
+  entries: UserListEntry[];
+  pageInfo: PageInfo;
+}
+
+export interface UserStatusStat {
+  status: string;
+  count: number;
+}
+
+export interface UserReleaseYearStat {
+  releaseYear: number;
+  count: number;
+}
+
+export interface UserInsights {
+  anime: {
+    statuses: UserStatusStat[];
+    releaseYears: UserReleaseYearStat[];
+  };
+  manga: {
+    statuses: UserStatusStat[];
+    releaseYears: UserReleaseYearStat[];
+  };
+}
+
+export interface FuzzyDate {
+  year?: number | undefined;
+  month?: number | undefined;
+  day?: number | undefined;
+}
+
+/** The slim media shape shown on staff, character and studio pages. */
+export interface EntityMedia {
+  id: number;
+  type?: string | undefined;
+  title: MediaTitle;
+  coverImage: MediaCoverImage;
+  format?: MediaFormat | undefined;
+  seasonYear?: number | undefined;
+  averageScore?: number | undefined;
+}
+
+export interface StaffRoleEdge {
+  staffRole: string;
+  node: EntityMedia;
+}
+
+export interface StaffVoiceEdge {
+  characters: { id: number; name: { full: string } }[];
+  node: EntityMedia;
+}
+
+export interface StaffProfile {
+  id: number;
+  name: { full: string; native?: string | undefined };
+  image: { large?: string | undefined; medium?: string | undefined };
+  description?: string | undefined;
+  language?: string | undefined;
+  primaryOccupations?: string[] | undefined;
+  gender?: string | undefined;
+  dateOfBirth?: FuzzyDate | undefined;
+  dateOfDeath?: FuzzyDate | undefined;
+  age?: number | undefined;
+  yearsActive?: number[] | undefined;
+  homeTown?: string | undefined;
+  bloodType?: string | undefined;
+  favourites?: number | undefined;
+  siteUrl?: string | undefined;
+  staffMedia: StaffRoleEdge[];
+  characterMedia: StaffVoiceEdge[];
+}
+
+export interface CharacterRoleEdge {
+  characterRole: string;
+  voiceActors: { id: number; name: { full: string } }[];
+  node: EntityMedia;
+}
+
+export interface CharacterProfile {
+  id: number;
+  name: {
+    full: string;
+    native?: string | undefined;
+    alternative?: string[] | undefined;
+  };
+  image: { large?: string | undefined; medium?: string | undefined };
+  description?: string | undefined;
+  gender?: string | undefined;
+  dateOfBirth?: FuzzyDate | undefined;
+  age?: string | undefined;
+  bloodType?: string | undefined;
+  favourites?: number | undefined;
+  siteUrl?: string | undefined;
+  appearances: CharacterRoleEdge[];
+}
+
+export interface StudioMediaEdge {
+  isMainStudio: boolean;
+  node: EntityMedia;
+}
+
+export interface StudioProfile {
+  id: number;
+  name: string;
+  isAnimationStudio: boolean;
+  favourites?: number | undefined;
+  siteUrl?: string | undefined;
+  productions: StudioMediaEdge[];
+  productionPageInfo: PageInfo;
+}
+
 export type AnimeCollection =
   | "trending"
   | "popular"
@@ -139,8 +449,14 @@ export type AnimeCollection =
   | "alltimepopular"
   | "seasonal";
 
+/** Manga has no seasons; `newest` replaces the anime-only all-time/seasonal pair. */
+export type MangaCollection = "trending" | "popular" | "top100" | "upcoming" | "newest";
+
+export type BrowseCollection = AnimeCollection | MangaCollection;
+
 export interface AnimeFilters {
   genre?: string[] | undefined;
+  tag?: string[] | undefined;
   format?: MediaFormat[] | undefined;
   status?: MediaStatus[] | undefined;
   season?: MediaSeason | undefined;
@@ -148,4 +464,65 @@ export interface AnimeFilters {
   country?: MediaCountry | undefined;
   search?: string | undefined;
   isAdult?: boolean | undefined;
+  /** Result ordering; absent means the collection's configured sort. */
+  sort?: MediaSort | undefined;
+  /** Minimum average score, 0–100. */
+  score?: number | undefined;
+  /** Minimum AniList popularity. */
+  popularity?: number | undefined;
+  length?: EpisodeLength | undefined;
+  source?: MediaSource | undefined;
+  /** Decade start year, e.g. 2020 for the 2020s. */
+  decade?: number | undefined;
 }
+
+/** The subset of an AniList tag needed by the filter picker and tag routes. */
+export interface TagOption {
+  name: string;
+  category?: string | undefined;
+}
+
+export interface SearchPerson {
+  id: number;
+  name: { full: string; native?: string | undefined };
+  image: { medium?: string | undefined; large?: string | undefined };
+  favourites?: number | undefined;
+}
+
+export interface SearchStudio {
+  id: number;
+  name: string;
+  isAnimationStudio: boolean;
+  favourites?: number | undefined;
+}
+
+export interface GlobalSearchResults {
+  anime: Media[];
+  manga: Media[];
+  characters: SearchPerson[];
+  staff: SearchPerson[];
+  studios: SearchStudio[];
+}
+
+export interface AdvancedMediaSearch {
+  type: "anime" | "manga";
+  media: Media[];
+  pageInfo: PageInfo;
+}
+
+export interface AdvancedPeopleSearch {
+  type: "characters" | "staff";
+  people: SearchPerson[];
+  pageInfo: PageInfo;
+}
+
+export interface AdvancedStudioSearch {
+  type: "studios";
+  studios: SearchStudio[];
+  pageInfo: PageInfo;
+}
+
+export type AdvancedSearchResult =
+  | AdvancedMediaSearch
+  | AdvancedPeopleSearch
+  | AdvancedStudioSearch;

@@ -1,8 +1,11 @@
 import type {
   AnimeCollection,
+  BrowseCollection,
+  MangaCollection,
   MediaSeason,
   MediaSort,
   MediaStatus,
+  MediaType,
 } from "@/features/anime/types/anime";
 import type { Metadata } from "next";
 
@@ -93,17 +96,97 @@ const COLLECTION_ORDER: AnimeCollection[] = [
   "seasonal",
 ];
 
+export const MANGA_COLLECTIONS: Record<MangaCollection, CollectionConfig> = {
+  trending: {
+    title: "Trending manga",
+    heading: "Trending manga",
+    description: "What manga is trending right now.",
+    pageHeading: "Trending manga",
+    pageDescription: "The books people are reading right now.",
+    navLabel: "Trending",
+    sort: ["TRENDING_DESC"],
+    cacheLife: "trending",
+  },
+  popular: {
+    title: "Popular manga",
+    heading: "Popular manga",
+    description: "The most popular manga of all time.",
+    pageHeading: "Popular manga",
+    pageDescription: "The most read manga on AniList.",
+    navLabel: "Popular",
+    sort: ["POPULARITY_DESC"],
+    cacheLife: "home",
+  },
+  top100: {
+    title: "Top manga",
+    heading: "Top manga",
+    description: "The highest-rated manga of all time.",
+    pageHeading: "Top manga",
+    pageDescription: "The highest-rated manga of all time.",
+    navLabel: "Top 100",
+    sort: ["SCORE_DESC"],
+    cacheLife: "static",
+  },
+  upcoming: {
+    title: "Upcoming manga",
+    heading: "Upcoming manga",
+    description: "The most anticipated unreleased manga.",
+    pageHeading: "Upcoming manga",
+    pageDescription: "Not published yet, already on the radar.",
+    navLabel: "Upcoming",
+    sort: ["POPULARITY_DESC"],
+    status: "NOT_YET_RELEASED",
+    cacheLife: "home",
+  },
+  newest: {
+    title: "New manga",
+    heading: "New manga",
+    description: "The newest manga releases.",
+    pageHeading: "New manga",
+    pageDescription: "The most recently started series.",
+    navLabel: "Newest",
+    sort: ["START_DATE_DESC"],
+    cacheLife: "home",
+  },
+};
+
+const MANGA_COLLECTION_ORDER: MangaCollection[] = [
+  "trending",
+  "popular",
+  "top100",
+  "upcoming",
+  "newest",
+];
+
 export const COLLECTION_NAV_ITEMS = COLLECTION_ORDER.map((id) => ({
   id,
   label: COLLECTIONS[id].navLabel,
 }));
 
-export function getCollectionConfig(
-  collection: AnimeCollection,
-  currentSeason?: { season: MediaSeason; seasonYear: number },
+export const MANGA_COLLECTION_NAV_ITEMS = MANGA_COLLECTION_ORDER.map((id) => ({
+  id,
+  label: MANGA_COLLECTIONS[id].navLabel,
+}));
+
+export function getCollectionDisplayConfig(
+  collection: BrowseCollection,
+  mediaType: MediaType = "ANIME",
 ): CollectionConfig {
-  const config = COLLECTIONS[collection];
-  if (collection === "popular") {
+  const config =
+    mediaType === "MANGA"
+      ? MANGA_COLLECTIONS[collection as MangaCollection]
+      : COLLECTIONS[collection as AnimeCollection];
+  if (!config) throw new Error(`Unknown ${mediaType.toLowerCase()} collection: ${collection}`);
+  return config;
+}
+
+export function getCollectionConfig(
+  collection: BrowseCollection,
+  currentSeason?: { season: MediaSeason; seasonYear: number },
+  mediaType: MediaType = "ANIME",
+): CollectionConfig {
+  const config = getCollectionDisplayConfig(collection, mediaType);
+  if (mediaType === "ANIME" && collection === "popular") {
     // The season is a caller-resolved value, deliberately not a default: this
     // function runs inside `"use cache"`, and a default parameter reading the
     // clock would freeze whichever season was current when the entry was
@@ -117,8 +200,12 @@ export function getCollectionConfig(
   return config;
 }
 
-export function getCollectionMetadata(collection: AnimeCollection): Metadata {
-  const c = COLLECTIONS[collection];
+export function getCollectionMetadata(
+  collection: BrowseCollection,
+  mediaType: MediaType = "ANIME",
+): Metadata {
+  const c = getCollectionDisplayConfig(collection, mediaType);
+  const base = mediaType === "MANGA" ? "manga" : "anime";
   return {
     title: c.title,
     description: c.description,
@@ -127,6 +214,6 @@ export function getCollectionMetadata(collection: AnimeCollection): Metadata {
       description: c.description,
       type: "website",
     },
-    alternates: { canonical: `/anime/${collection}` },
+    alternates: { canonical: `/${base}/${collection}` },
   };
 }

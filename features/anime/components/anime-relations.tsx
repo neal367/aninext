@@ -3,12 +3,18 @@ import Link from "next/link";
 
 import { MediaImage } from "@/components/ui/media-image";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getTitle, getCover } from "@/features/anime/lib/media-helpers";
-import { animeHref } from "@/lib/routes";
+import { getTitle, getCover, isSafeExternalUrl } from "@/features/anime/lib/media-helpers";
+import { mediaHref } from "@/lib/routes";
 
 import { EmptyState } from "./empty-state";
 
 import type { RelationEdge } from "@/features/anime/types/anime";
+
+function typeLabel(type: string | undefined): string | undefined {
+  if (!type || type === "ANIME") return undefined;
+  if (type === "MANGA") return "Manga";
+  return type.charAt(0) + type.slice(1).toLowerCase();
+}
 
 export function AnimeRelations({ edges }: { edges: RelationEdge[] }) {
   if (edges.length === 0) {
@@ -19,7 +25,7 @@ export function AnimeRelations({ edges }: { edges: RelationEdge[] }) {
     <div
       tabIndex={0}
       role="list"
-      aria-label="Related anime"
+      aria-label="Related titles"
       className="max-h-[360px] divide-y divide-border-soft overflow-y-auto border-t border-border-soft scrollbar-thin focus-ring"
     >
       {edges.map((edge, i) => {
@@ -30,13 +36,17 @@ export function AnimeRelations({ edges }: { edges: RelationEdge[] }) {
         // 32px box: medium is the right source, not the 230px "large".
         const cover = getCover(node.coverImage, "medium");
         const color = node.coverImage.color;
-        return (
-          <Link
-            key={`${node.id}-${i}`}
-            href={animeHref(node.id)}
-            role="listitem"
-            className="group flex items-center gap-3 py-2.5"
-          >
+        const isAnime = node.type === undefined || node.type === "ANIME";
+        const isInternal = isAnime || node.type === "MANGA";
+        const externalUrl =
+          !isInternal && isSafeExternalUrl(node.siteUrl) ? node.siteUrl : undefined;
+        const length = node.type === "MANGA" && node.chapters ? `${node.chapters} ch` : undefined;
+        const meta = [edge.relationType.replaceAll("_", " "), typeLabel(node.type), length]
+          .filter(Boolean)
+          .join(" · ");
+
+        const row = (
+          <>
             <div
               className="relative h-12 w-8 shrink-0 overflow-hidden rounded-[2px] bg-surface-2"
               style={color ? { backgroundColor: color } : undefined}
@@ -62,9 +72,31 @@ export function AnimeRelations({ edges }: { edges: RelationEdge[] }) {
             </div>
             <div className="min-w-0 flex-1">
               <p className="row-title">{title}</p>
-              <p className="row-sub">{edge.relationType.replaceAll("_", " ")}</p>
+              <p className="row-sub">{meta}</p>
             </div>
-          </Link>
+          </>
+        );
+
+        return (
+          <div key={`${node.id}-${i}`} role="listitem">
+            {isInternal ? (
+              <Link href={mediaHref(node)} className="group flex items-center gap-3 py-2.5">
+                {row}
+              </Link>
+            ) : externalUrl ? (
+              <a
+                href={externalUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Open ${title} on AniList`}
+                className="group flex items-center gap-3 py-2.5"
+              >
+                {row}
+              </a>
+            ) : (
+              <div className="flex items-center gap-3 py-2.5">{row}</div>
+            )}
+          </div>
         );
       })}
     </div>

@@ -41,7 +41,7 @@ export function SeasonalDefault({
     if (local.season !== serverSeason || local.seasonYear !== serverYear) {
       done.current = true;
       const params = new URLSearchParams(window.location.search);
-      params.set("season", local.season);
+      params.set("season", local.season.toLowerCase());
       params.set("year", String(local.seasonYear));
       router.replace(`/anime/seasonal?${params.toString()}`, { scroll: false });
     }

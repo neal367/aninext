@@ -1,6 +1,11 @@
-import { COLLECTIONS } from "./collection-config";
+import { COLLECTIONS, MANGA_COLLECTIONS } from "./collection-config";
 
-import type { AnimeCollection } from "@/features/anime/types/anime";
+import type {
+  AnimeCollection,
+  BrowseCollection,
+  MangaCollection,
+  MediaType,
+} from "@/features/anime/types/anime";
 
 /**
  * Runtime guard for the Server Action that appends browse pages.
@@ -32,6 +37,10 @@ export function isAnimeCollection(value: unknown): value is AnimeCollection {
   return typeof value === "string" && Object.hasOwn(COLLECTIONS, value);
 }
 
+export function isMangaCollection(value: unknown): value is MangaCollection {
+  return typeof value === "string" && Object.hasOwn(MANGA_COLLECTIONS, value);
+}
+
 export function clampBrowsePage(value: unknown): number {
   return clamp(toInteger(value, BROWSE_PAGE_MIN), BROWSE_PAGE_MIN, BROWSE_PAGE_MAX);
 }
@@ -48,11 +57,18 @@ export function resolveBrowseRequest(
   collection: unknown,
   page: unknown,
   perPage: unknown,
-): { collection: AnimeCollection; page: number; perPage: number } | null {
-  if (!isAnimeCollection(collection)) return null;
+  mediaType: MediaType = "ANIME",
+): { collection: BrowseCollection; page: number; perPage: number; mediaType: MediaType } | null {
+  const type: MediaType = mediaType === "MANGA" ? "MANGA" : "ANIME";
+  if (type === "MANGA") {
+    if (!isMangaCollection(collection)) return null;
+  } else if (!isAnimeCollection(collection)) {
+    return null;
+  }
   return {
     collection,
     page: clampBrowsePage(page),
     perPage: clampBrowsePageSize(perPage),
+    mediaType: type,
   };
 }

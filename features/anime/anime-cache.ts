@@ -1,4 +1,4 @@
-import type { AnimeCollection } from "./types/anime";
+import type { BrowseCollection, MediaListStatus, MediaType } from "./types/anime";
 
 /**
  * The one place cache-tag strings are built.
@@ -15,17 +15,54 @@ export const ANIME_CACHE = {
   /** Root tag: invalidating it drops every anime read at once. */
   all: "anime",
   /** Every page of a collection, regardless of filters. */
-  browse: (collection: AnimeCollection) => `anime:browse:${collection}` as const,
+  browse: (collection: BrowseCollection, mediaType: MediaType = "ANIME") =>
+    `anime:browse:${mediaType === "MANGA" ? "manga:" : ""}${collection}` as const,
   /** One collection + filter combination, across all of its pages. */
-  browseCollection: (collection: AnimeCollection, hash: string) =>
-    `anime:browse:${collection}:${hash}` as const,
+  browseCollection: (collection: BrowseCollection, hash: string, mediaType: MediaType = "ANIME") =>
+    `anime:browse:${mediaType === "MANGA" ? "manga:" : ""}${collection}:${hash}` as const,
   /** The homepage feed shared by every home section. */
   homeFeed: "anime:home:feed",
+  /** The full AniList tag vocabulary used by the filter picker. */
+  tags: "anime:tags",
+  /** One genre landing page with anime + manga picks. */
+  genre: (genre: string) => `anime:genre:${genre.toLowerCase()}` as const,
+  /** Every global search entry, invalidated as one unit. */
+  search: "anime:search",
+  /** One typed/advanced search page. */
+  searchQuery: (hash: string) => `anime:search:${hash}` as const,
+  /** One page of the global review index. */
+  reviewsIndex: (page: number) => `anime:reviews:index:${page}` as const,
+  /** One full review body. */
+  review: (id: number) => `anime:review:${id}` as const,
+  /** One season's ranking set. */
+  rankings: (season: string, year: number) => `anime:rankings:${season}:${year}` as const,
+  /** Today's AniList birthdays. */
+  birthdays: "anime:birthdays",
+  /** One page of the most-favourited characters or staff. */
+  popularPeople: (kind: "characters" | "staff", page: number) =>
+    `anime:people:popular:${kind}:${page}` as const,
+  /** One title's complete relation graph for the franchise timeline. */
+  franchise: (id: number) => `anime:franchise:${id}` as const,
+  /** One public AniList user profile. */
+  user: (name: string) => `anime:user:${name.toLowerCase()}` as const,
+  /** Status and release-year aggregates for one public profile. */
+  userInsights: (name: string) => `anime:user:${name.toLowerCase()}:insights` as const,
+  /** One page of a user's public list for a type + status. */
+  userList: (name: string, type: MediaType, status: MediaListStatus, page: number) =>
+    `anime:user:${name.toLowerCase()}:list:${type}:${status}:${page}` as const,
   detail: (id: number) => `anime:detail:${id}` as const,
   characters: (id: number) => `anime:characters:${id}` as const,
   staff: (id: number) => `anime:staff:${id}` as const,
-  subSection: (id: number, section: "relations" | "recs" | "airing") =>
-    `anime:sub:${id}:${section}` as const,
+  staffProfile: (id: number) => `anime:staff:profile:${id}` as const,
+  characterProfile: (id: number) => `anime:character:${id}` as const,
+  studioProfile: (id: number) => `anime:studio:${id}` as const,
+  /** One page of a studio catalog for a sort + credits mode. */
+  studioMedia: (id: number, sort: string, page: number, all: boolean) =>
+    `anime:studio:${id}:media:${sort}:${page}:${all ? "all" : "main"}` as const,
+  subSection: (
+    id: number,
+    section: "relations" | "recs" | "airing" | "tags" | "stats" | "reviews",
+  ) => `anime:sub:${id}:${section}` as const,
   /** Raw week fetch used to derive the per-day counts. */
   airingWeekItems: (windowStart: number) =>
     `anime:airing:day:week:${windowStart}:${windowStart}` as const,

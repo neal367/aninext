@@ -1,5 +1,6 @@
 import { ExternalLinkIcon, PlayIcon } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ViewTransition } from "react";
 import { preload } from "react-dom";
@@ -9,6 +10,7 @@ import { SourceErrorPanel } from "@/components/ui/source-error";
 import { getAnimePageBatch } from "@/features/anime/anime-queries";
 import {
   formatFormat,
+  formatSource,
   formatStatus,
   getFaviconUrl,
   getMediaCover,
@@ -17,11 +19,12 @@ import {
   stripHtml,
 } from "@/features/anime/lib/media-helpers";
 import { safeRead } from "@/features/anime/lib/safe-read";
+import { staffHref, studioHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 import { MediaScore } from "./media-score";
 
-import type { Media } from "@/features/anime/types/anime";
+import type { Media, StaffEdge } from "@/features/anime/types/anime";
 
 export async function AnimeHeroSection({ id }: { id: number | null }) {
   if (id === null) notFound();
@@ -33,12 +36,30 @@ export async function AnimeHeroSection({ id }: { id: number | null }) {
 }
 
 export function AnimeHero({ media }: { media: Media }) {
+  return <MediaHero media={media} kind="anime" />;
+}
+
+/**
+ * Shared hero for anime and manga. The two differ only in the metadata run and
+ * the action links: manga replaces episodes/duration with chapters/volumes,
+ * shows its authors, and has no trailer or streaming shelf.
+ */
+export function MediaHero({
+  media,
+  kind,
+  authors = [],
+}: {
+  media: Media;
+  kind: "anime" | "manga";
+  authors?: StaffEdge[];
+}) {
+  const isManga = kind === "manga" || media.type === "MANGA";
   const title = getMediaTitle(media);
   const cover = getMediaCover(media, "extraLarge");
   const banner = media.bannerImage;
   const color = media.coverImage.color;
   const description = stripHtml(media.description);
-  const studio = media.studios?.nodes[0]?.name;
+  const studio = media.studios?.nodes[0];
   const streamingLinks = getStreamingLinks(media.externalLinks);
   // The banner is this page's LCP element. Next's image preload is skipped for
   // unoptimized sources, so ask for it explicitly and let React hoist the hint
@@ -89,7 +110,7 @@ export function AnimeHero({ media }: { media: Media }) {
               style={color ? { backgroundColor: color } : undefined}
             >
               {cover ? (
-                <ViewTransition name={`anime-cover-${media.id}`} share="morph" default="none">
+                <ViewTransition name={`media-cover-${media.id}`} share="morph" default="none">
                   <MediaImage
                     src={cover}
                     alt={`${title} cover`}
@@ -120,9 +141,26 @@ export function AnimeHero({ media }: { media: Media }) {
                 <MediaScore score={media.averageScore} className="text-[0.875rem] text-white" />
               )}
               {media.format && <span>{formatFormat(media.format)}</span>}
-              {media.episodes && <span>{media.episodes} episodes</span>}
-              {media.duration && <span>{media.duration} min</span>}
-              {studio && <span className="text-white/80">{studio}</span>}
+              {isManga ? (
+                <>
+                  {media.chapters && <span>{media.chapters} chapters</span>}
+                  {media.volumes && <span>{media.volumes} volumes</span>}
+                </>
+              ) : (
+                <>
+                  {media.episodes && <span>{media.episodes} episodes</span>}
+                  {media.duration && <span>{media.duration} min</span>}
+                </>
+              )}
+              {media.source && <span>{formatSource(media.source)}</span>}
+              {!isManga && studio && (
+                <Link
+                  href={studioHref(studio.id)}
+                  className="text-white/80 transition-colors hover:text-signal focus-ring"
+                >
+                  {studio.name}
+                </Link>
+              )}
               {media.status && (
                 <span
                   className={cn(
@@ -133,10 +171,34 @@ export function AnimeHero({ media }: { media: Media }) {
                   {media.status === "RELEASING" && (
                     <span className="size-1 rounded-full bg-signal" />
                   )}
-                  {formatStatus(media.status)}
+                  {formatStatus(media.status, isManga ? "MANGA" : "ANIME")}
                 </span>
               )}
             </div>
+
+            {isManga && authors.length > 0 && (
+              <p className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[0.875rem] leading-6 text-white/65">
+                {authors.map((edge) => (
+                  <span key={`${edge.node.id}-${edge.role}`}>
+                    <span className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-white/45">
+                      {edge.role}
+                    </span>{" "}
+                    <Link
+                      href={staffHref(edge.node.id)}
+                      className="text-white/80 transition-colors hover:text-signal focus-ring"
+                    >
+                      {edge.node.name.full}
+                    </Link>
+                  </span>
+                ))}
+              </p>
+            )}
+
+            {media.synonyms && media.synonyms.length > 0 && (
+              <p className="mt-2 text-[0.875rem] leading-6 text-white/65">
+                Also known as {media.synonyms.slice(0, 3).join(" · ")}
+              </p>
+            )}
 
             {description && (
               <p className="mt-5 line-clamp-3 max-w-3xl text-[0.95rem] leading-7 text-white/85">
@@ -144,42 +206,44 @@ export function AnimeHero({ media }: { media: Media }) {
               </p>
             )}
 
-            <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
-              {media.trailer?.id && media.trailer.site === "youtube" && (
-                <a
-                  href="#trailer"
-                  className="inline-flex min-h-9 items-center gap-2 font-mono text-[0.8125rem] uppercase tracking-[0.14em] text-white transition-colors hover:text-signal focus-ring-wide"
-                >
-                  <PlayIcon className="size-3 fill-current" /> Trailer
-                </a>
-              )}
-              {streamingLinks.slice(0, 4).map((link) => {
-                const favicon = getFaviconUrl(link.url);
-                return (
+            {!isManga && (
+              <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
+                {media.trailer?.id && media.trailer.site === "youtube" && (
                   <a
-                    key={link.url}
-                    href={link.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 font-mono text-[0.8125rem] uppercase tracking-[0.12em] text-white/75 transition-colors hover:text-white"
+                    href="#trailer"
+                    className="inline-flex min-h-9 items-center gap-2 font-mono text-[0.8125rem] uppercase tracking-[0.14em] text-white transition-colors hover:text-signal focus-ring-wide"
                   >
-                    {favicon ? (
-                      <Image
-                        src={favicon}
-                        alt=""
-                        width={14}
-                        height={14}
-                        className="size-3.5 rounded-[2px]"
-                        unoptimized
-                      />
-                    ) : (
-                      <ExternalLinkIcon className="size-3" />
-                    )}
-                    {link.site}
+                    <PlayIcon className="size-3 fill-current" /> Trailer
                   </a>
-                );
-              })}
-            </div>
+                )}
+                {streamingLinks.slice(0, 4).map((link) => {
+                  const favicon = getFaviconUrl(link.url);
+                  return (
+                    <a
+                      key={link.url}
+                      href={link.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 font-mono text-[0.8125rem] uppercase tracking-[0.12em] text-white/75 transition-colors hover:text-white"
+                    >
+                      {favicon ? (
+                        <Image
+                          src={favicon}
+                          alt=""
+                          width={14}
+                          height={14}
+                          className="size-3.5 rounded-[2px]"
+                          unoptimized
+                        />
+                      ) : (
+                        <ExternalLinkIcon className="size-3" />
+                      )}
+                      {link.site}
+                    </a>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       </div>

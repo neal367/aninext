@@ -3,28 +3,63 @@ import { type } from "arktype";
 
 import { AniListError } from "@/lib/anilist-errors";
 
+import { compact } from "./anime-nodes";
 import { FILTER_FORMATS, FILTER_STATUSES } from "./filter-core";
 import { SEASONS } from "./season";
 
 import type {
   AiringScheduleNode,
+  CharacterRoleEdge,
+  FuzzyDate,
   Media,
+  MediaCountry,
   MediaExternalLink,
   MediaFormat,
+  MediaListStatus,
+  MediaRank,
   MediaSeason,
+  MediaStats,
   MediaStatus,
+  MediaTag,
+  MediaTrend,
+  MediaType,
   RelationEdge,
+  Review,
+  StaffRoleEdge,
+  StaffVoiceEdge,
   StreamingEpisode,
   Studio,
+  StudioMediaEdge,
   Trailer,
+  UserListEntry,
 } from "@/features/anime/types/anime";
 
 const optionalString = type("string | null").pipe((value) => value ?? undefined);
 const optionalNumber = type("number | null").pipe((value) => value ?? undefined);
+const optionalBoolean = type("boolean | null").pipe((value) => value ?? undefined);
+
+const pageInfo = type({
+  total: "number.integer >= 0",
+  hasNextPage: "boolean",
+});
+
+// Manga entries share the Media object but add MANGA/NOVEL/ONE_SHOT formats.
+// The browse filter whitelist stays anime-only; this one validates responses.
+const MEDIA_FORMATS: readonly string[] = [...FILTER_FORMATS, "MANGA", "NOVEL", "ONE_SHOT"];
+
+const mediaType = type("string | null").pipe((value): MediaType | undefined => {
+  if (value === null) return undefined;
+  return value === "ANIME" || value === "MANGA" ? value : undefined;
+});
+
+const mediaCountry = type("string | null").pipe((value): MediaCountry | undefined => {
+  if (value === null) return undefined;
+  return value === "JP" || value === "KR" || value === "CN" || value === "TW" ? value : undefined;
+});
 
 const mediaFormat = type("string | null").pipe((value): MediaFormat | undefined => {
   if (value === null) return undefined;
-  return (FILTER_FORMATS as readonly string[]).includes(value) ? (value as MediaFormat) : undefined;
+  return MEDIA_FORMATS.includes(value) ? (value as MediaFormat) : undefined;
 });
 
 const mediaStatus = type("string | null").pipe((value): MediaStatus | undefined => {
@@ -114,8 +149,312 @@ const externalLinks = externalLink
   .or("null")
   .pipe((value): MediaExternalLink[] | undefined => value ?? undefined);
 
+const mediaTag = type({
+  id: "number.integer",
+  name: "string",
+  "description?": optionalString,
+  "category?": optionalString,
+  "rank?": optionalNumber,
+  "isGeneralSpoiler?": optionalBoolean,
+  "isMediaSpoiler?": optionalBoolean,
+  "isAdult?": optionalBoolean,
+});
+
+const mediaTags = mediaTag
+  .array()
+  .or("null")
+  .pipe((value): MediaTag[] | undefined => value ?? undefined);
+
+const mediaRank = type({
+  rank: "number.integer",
+  type: "string",
+  format: mediaFormat,
+  "year?": optionalNumber,
+  "season?": mediaSeason,
+  "allTime?": optionalBoolean,
+  "context?": optionalString,
+});
+
+const mediaRankings = mediaRank
+  .array()
+  .or("null")
+  .pipe((value): MediaRank[] | undefined => value ?? undefined);
+
+const scoreDistribution = type({
+  score: "number.integer",
+  amount: "number.integer",
+});
+
+const statusDistribution = type({
+  status: "string",
+  amount: "number.integer",
+});
+
+const mediaStats = type({
+  scoreDistribution: scoreDistribution
+    .array()
+    .or("null")
+    .pipe((value) => value ?? []),
+  statusDistribution: statusDistribution
+    .array()
+    .or("null")
+    .pipe((value) => value ?? []),
+})
+  .or("null")
+  .pipe((value): MediaStats | undefined => value ?? undefined);
+
+const mediaTrend = type({
+  date: "number.integer",
+  trending: "number.integer",
+  "averageScore?": optionalNumber,
+  "popularity?": optionalNumber,
+});
+
+const mediaTrends = type({
+  "nodes?": mediaTrend
+    .array()
+    .or("null")
+    .pipe((value) => value ?? []),
+})
+  .or("null")
+  .pipe((value): MediaTrend[] | undefined => value?.nodes);
+
+const reviewUser = type({
+  "id?": optionalNumber,
+  name: "string",
+  "avatar?": type({ "medium?": optionalString })
+    .or("null")
+    .pipe((value): Review["user"]["avatar"] => value ?? undefined),
+});
+
+const reviewMedia = type({
+  id: "number.integer",
+  "type?": mediaType,
+  title,
+  coverImage: cover,
+});
+
+const review = type({
+  id: "number.integer",
+  "summary?": optionalString,
+  "body?": optionalString,
+  "rating?": optionalNumber,
+  "ratingAmount?": optionalNumber,
+  "score?": optionalNumber,
+  "createdAt?": optionalNumber,
+  "siteUrl?": optionalString,
+  user: reviewUser,
+  "media?": reviewMedia.or("null").pipe((value): Review["media"] => value ?? undefined),
+});
+
+const reviews = type({
+  "nodes?": review
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value): Review[] => compact(value)),
+})
+  .or("null")
+  .pipe((value): { nodes: Review[] } => ({ nodes: value?.nodes ?? [] }));
+
+const tagOption = type({
+  name: "string",
+  "category?": optionalString,
+  "isAdult?": optionalBoolean,
+});
+
+export const tagCollectionResponseSchema = type({
+  MediaTagCollection: tagOption
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value) => compact(value)),
+});
+
+export const sitemapIdsResponseSchema = type({
+  Page: type({
+    media: type({ id: "number.integer" })
+      .or("null")
+      .array()
+      .or("null")
+      .pipe((value) => compact(value)),
+  }),
+});
+
+const searchPerson = type({
+  id: "number.integer",
+  name: type({ full: "string", "native?": optionalString }),
+  image: type({ "medium?": optionalString, "large?": optionalString })
+    .or("null")
+    .pipe((value) => value ?? {}),
+  "favourites?": optionalNumber,
+});
+
+const searchStudio = type({
+  id: "number.integer",
+  name: "string",
+  isAnimationStudio: "boolean",
+  "favourites?": optionalNumber,
+});
+
+const fuzzyDate = type({
+  "year?": optionalNumber,
+  "month?": optionalNumber,
+  "day?": optionalNumber,
+})
+  .or("null")
+  .pipe((value): FuzzyDate | undefined => value ?? undefined);
+
+const entityMedia = type({
+  id: "number.integer",
+  "type?": optionalString,
+  title,
+  coverImage: cover,
+  "format?": mediaFormat,
+  "seasonYear?": optionalNumber,
+  "averageScore?": optionalNumber,
+});
+
+const entityPerson = type({
+  id: "number.integer",
+  name: type({ full: "string" }),
+});
+
+const staffRoleEdge = type({
+  staffRole: "string",
+  node: entityMedia,
+});
+
+const staffVoiceEdge = type({
+  characters: entityPerson
+    .array()
+    .or("null")
+    .pipe((value) => value ?? []),
+  node: entityMedia,
+});
+
+const staffMediaConnection = type({
+  "edges?": staffRoleEdge
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value): StaffRoleEdge[] => compact(value)),
+})
+  .or("null")
+  .pipe((value): { edges: StaffRoleEdge[] } => ({ edges: value?.edges ?? [] }));
+
+const characterMediaConnection = type({
+  "edges?": staffVoiceEdge
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value): StaffVoiceEdge[] => compact(value)),
+})
+  .or("null")
+  .pipe((value): { edges: StaffVoiceEdge[] } => ({ edges: value?.edges ?? [] }));
+
+const staffProfile = type({
+  id: "number.integer",
+  name: type({ full: "string", "native?": optionalString }),
+  image: type({ "large?": optionalString, "medium?": optionalString }),
+  "description?": optionalString,
+  "language?": optionalString,
+  "primaryOccupations?": type("string[] | null").pipe((value) => value ?? undefined),
+  "gender?": optionalString,
+  "dateOfBirth?": fuzzyDate,
+  "dateOfDeath?": fuzzyDate,
+  "age?": optionalNumber,
+  "yearsActive?": type("number[] | null").pipe((value) => value ?? undefined),
+  "homeTown?": optionalString,
+  "bloodType?": optionalString,
+  "favourites?": optionalNumber,
+  "siteUrl?": optionalString,
+  staffMedia: staffMediaConnection,
+  characterMedia: characterMediaConnection,
+});
+
+const characterRoleEdge = type({
+  characterRole: "string",
+  voiceActors: entityPerson
+    .array()
+    .or("null")
+    .pipe((value) => value ?? []),
+  node: entityMedia,
+});
+
+const characterMedia = type({
+  "edges?": characterRoleEdge
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value): CharacterRoleEdge[] => compact(value)),
+})
+  .or("null")
+  .pipe((value): { edges: CharacterRoleEdge[] } => ({ edges: value?.edges ?? [] }));
+
+const characterProfile = type({
+  id: "number.integer",
+  name: type({
+    full: "string",
+    "native?": optionalString,
+    "alternative?": type("string[] | null").pipe((value) => value ?? undefined),
+  }),
+  image: type({ "large?": optionalString, "medium?": optionalString }),
+  "description?": optionalString,
+  "gender?": optionalString,
+  "dateOfBirth?": fuzzyDate,
+  "age?": optionalString,
+  "bloodType?": optionalString,
+  "favourites?": optionalNumber,
+  "siteUrl?": optionalString,
+  media: characterMedia,
+});
+
+const studioMediaEdge = type({
+  isMainStudio: "boolean",
+  node: entityMedia,
+});
+
+const studioMedia = type({
+  "pageInfo?": pageInfo,
+  "edges?": studioMediaEdge
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value): StudioMediaEdge[] => compact(value)),
+})
+  .or("null")
+  .pipe(
+    (value): { pageInfo: { total: number; hasNextPage: boolean }; edges: StudioMediaEdge[] } => ({
+      pageInfo: value?.pageInfo ?? { total: 0, hasNextPage: false },
+      edges: value?.edges ?? [],
+    }),
+  );
+
+const studioProfile = type({
+  id: "number.integer",
+  name: "string",
+  isAnimationStudio: "boolean",
+  "favourites?": optionalNumber,
+  "siteUrl?": optionalString,
+  media: studioMedia,
+});
+
+export const staffProfileResponseSchema = type({
+  Staff: staffProfile.or("null"),
+});
+
+export const characterProfileResponseSchema = type({
+  Character: characterProfile.or("null"),
+});
+
+export const studioProfileResponseSchema = type({
+  Studio: studioProfile.or("null"),
+});
+
 const mediaDefinition = {
   id: "number.integer",
+  "type?": mediaType,
   "idMal?": optionalNumber,
   title,
   coverImage: cover,
@@ -125,8 +464,13 @@ const mediaDefinition = {
   "status?": mediaStatus,
   "episodes?": optionalNumber,
   "duration?": optionalNumber,
+  "chapters?": optionalNumber,
+  "volumes?": optionalNumber,
   "season?": mediaSeason,
   "seasonYear?": optionalNumber,
+  "startDate?": fuzzyDate,
+  "endDate?": fuzzyDate,
+  "countryOfOrigin?": mediaCountry,
   genres: type("string[] | null").pipe((value) => value ?? []),
   "averageScore?": optionalNumber,
   "meanScore?": optionalNumber,
@@ -138,13 +482,297 @@ const mediaDefinition = {
   "streamingEpisodes?": streamingEpisodes,
   "trailer?": trailer,
   "externalLinks?": externalLinks,
+  "tags?": mediaTags,
+  "stats?": mediaStats,
+  "rankings?": mediaRankings,
+  "synonyms?": type("string[] | null").pipe((value) => value ?? undefined),
+  "trends?": mediaTrends,
 } as const;
 
 export const mediaSchema = type(mediaDefinition);
 
-const pageInfo = type({
-  total: "number.integer >= 0",
-  hasNextPage: "boolean",
+const MEDIA_LIST_STATUSES: readonly string[] = [
+  "CURRENT",
+  "PLANNING",
+  "COMPLETED",
+  "DROPPED",
+  "PAUSED",
+  "REPEATING",
+];
+
+const mediaListStatus = type("string").pipe((value): MediaListStatus => {
+  return MEDIA_LIST_STATUSES.includes(value) ? (value as MediaListStatus) : "CURRENT";
+});
+
+const userStats = type({
+  count: "number.integer >= 0",
+  meanScore: type("number | null").pipe((value) => value ?? 0),
+  "minutesWatched?": optionalNumber,
+  "episodesWatched?": optionalNumber,
+  "chaptersRead?": optionalNumber,
+  "volumesRead?": optionalNumber,
+});
+
+const favouriteMedia = type({
+  "nodes?": mediaSchema
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value) => compact(value)),
+})
+  .or("null")
+  .pipe((value) => value ?? { nodes: [] });
+
+const favouritePeople = type({
+  "nodes?": searchPerson
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value) => compact(value)),
+})
+  .or("null")
+  .pipe((value) => value ?? { nodes: [] });
+
+const favouriteStudios = type({
+  "nodes?": searchStudio
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value) => compact(value)),
+})
+  .or("null")
+  .pipe((value) => value ?? { nodes: [] });
+
+const userProfile = type({
+  id: "number.integer",
+  name: "string",
+  "about?": optionalString,
+  avatar: type({
+    "large?": optionalString,
+    "medium?": optionalString,
+  })
+    .or("null")
+    .pipe((value) => value ?? {}),
+  "bannerImage?": optionalString,
+  "createdAt?": optionalNumber,
+  "siteUrl?": optionalString,
+  statistics: type({
+    anime: userStats,
+    manga: userStats,
+  }),
+  favourites: type({
+    anime: favouriteMedia,
+    manga: favouriteMedia,
+    characters: favouritePeople,
+    staff: favouritePeople,
+    studios: favouriteStudios,
+  }),
+});
+
+export const userProfileResponseSchema = type({
+  User: userProfile.or("null").pipe((value) => value ?? null),
+});
+
+const userListMedia = type({
+  id: "number.integer",
+  "type?": mediaType,
+  title,
+  coverImage: cover,
+  "format?": mediaFormat,
+  "status?": mediaStatus,
+  "episodes?": optionalNumber,
+  "chapters?": optionalNumber,
+  "volumes?": optionalNumber,
+  "averageScore?": optionalNumber,
+});
+
+const userListEntry = type({
+  id: "number.integer",
+  status: mediaListStatus,
+  progress: "number.integer >= 0",
+  "progressVolumes?": optionalNumber,
+  "score?": optionalNumber,
+  "updatedAt?": optionalNumber,
+  media: userListMedia.or("null").pipe((value): UserListEntry["media"] => value ?? undefined),
+});
+
+export const userListResponseSchema = type({
+  Page: type({
+    pageInfo,
+    mediaList: userListEntry
+      .or("null")
+      .array()
+      .or("null")
+      .pipe((value): UserListEntry[] => compact(value)),
+  }),
+});
+
+const userStatusStat = type({
+  status: "string",
+  count: "number.integer >= 0",
+});
+
+const userReleaseYearStat = type({
+  releaseYear: "number.integer",
+  count: "number.integer >= 0",
+});
+
+const userInsightsBucket = type({
+  "statuses?": userStatusStat
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value) => value ?? []),
+  "releaseYears?": userReleaseYearStat
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value) => value ?? []),
+});
+
+export const userInsightsResponseSchema = type({
+  User: type({
+    statistics: type({
+      anime: userInsightsBucket,
+      manga: userInsightsBucket,
+    }),
+  })
+    .or("null")
+    .pipe((value) => value ?? null),
+});
+
+const reviewConnection = review
+  .or("null")
+  .array()
+  .or("null")
+  .pipe((value): Review[] => compact(value));
+
+export const reviewsIndexResponseSchema = type({
+  Page: type({
+    pageInfo,
+    reviews: reviewConnection,
+  }),
+});
+
+export const reviewResponseSchema = type({
+  Page: type({
+    reviews: reviewConnection,
+  }),
+});
+
+export const globalSearchResponseSchema = type({
+  anime: type({
+    media: mediaSchema
+      .or("null")
+      .array()
+      .or("null")
+      .pipe((value) => value ?? []),
+  }),
+  manga: type({
+    media: mediaSchema
+      .or("null")
+      .array()
+      .or("null")
+      .pipe((value) => value ?? []),
+  }),
+  characters: type({
+    characters: searchPerson
+      .or("null")
+      .array()
+      .or("null")
+      .pipe((value) => value ?? []),
+  }),
+  staff: type({
+    staff: searchPerson
+      .or("null")
+      .array()
+      .or("null")
+      .pipe((value) => value ?? []),
+  }),
+  studios: type({
+    studios: searchStudio
+      .or("null")
+      .array()
+      .or("null")
+      .pipe((value) => value ?? []),
+  }),
+});
+
+export const birthdaysResponseSchema = type({
+  characters: type({
+    characters: searchPerson
+      .or("null")
+      .array()
+      .or("null")
+      .pipe((value) => value ?? []),
+  }),
+  staff: type({
+    staff: searchPerson
+      .or("null")
+      .array()
+      .or("null")
+      .pipe((value) => value ?? []),
+  }),
+});
+
+export const popularCharactersResponseSchema = type({
+  Page: type({
+    pageInfo,
+    characters: searchPerson
+      .or("null")
+      .array()
+      .or("null")
+      .pipe((value) => compact(value)),
+  }),
+});
+
+export const popularStaffResponseSchema = type({
+  Page: type({
+    pageInfo,
+    staff: searchPerson
+      .or("null")
+      .array()
+      .or("null")
+      .pipe((value) => compact(value)),
+  }),
+});
+
+export const advancedMediaSearchResponseSchema = type({
+  Page: type({
+    pageInfo,
+    media: mediaSchema
+      .or("null")
+      .array()
+      .or("null")
+      .pipe((value) => compact(value)),
+  }),
+});
+
+export const advancedPeopleSearchResponseSchema = type({
+  Page: type({
+    pageInfo,
+    "characters?": searchPerson
+      .or("null")
+      .array()
+      .or("null")
+      .pipe((value) => compact(value)),
+    "staff?": searchPerson
+      .or("null")
+      .array()
+      .or("null")
+      .pipe((value) => compact(value)),
+  }),
+});
+
+export const advancedStudioSearchResponseSchema = type({
+  Page: type({
+    pageInfo,
+    studios: searchStudio
+      .or("null")
+      .array()
+      .or("null")
+      .pipe((value) => compact(value)),
+  }),
 });
 
 const characterPerson = type({
@@ -156,6 +784,10 @@ const characterPerson = type({
 const characterEdge = type({
   role: "string",
   voiceActors: characterPerson
+    .array()
+    .or("null")
+    .pipe((value) => value ?? []),
+  voiceActorsEnglish: characterPerson
     .array()
     .or("null")
     .pipe((value) => value ?? []),
@@ -171,11 +803,38 @@ const relationNode = type({
   id: "number.integer",
   title,
   coverImage: cover,
+  "type?": optionalString,
+  "siteUrl?": optionalString,
+  "format?": mediaFormat,
+  "seasonYear?": optionalNumber,
+  "episodes?": optionalNumber,
+  "chapters?": optionalNumber,
+  "volumes?": optionalNumber,
+  "status?": mediaStatus,
+  "averageScore?": optionalNumber,
+  "startDate?": fuzzyDate,
 });
 
 const relationEdge = type({
   relationType: "string",
   node: relationNode.or("null").pipe((value): RelationEdge["node"] => value ?? null),
+});
+
+export const franchiseResponseSchema = type({
+  Media: type({
+    ...mediaDefinition,
+    relations: type({
+      "edges?": relationEdge
+        .or("null")
+        .array()
+        .or("null")
+        .pipe((value) => compact(value)),
+    })
+      .or("null")
+      .pipe((value): { edges: RelationEdge[] } => ({ edges: value?.edges ?? [] })),
+  })
+    .or("null")
+    .pipe((value) => value ?? null),
 });
 
 const recommendationNode = type({
@@ -194,6 +853,37 @@ const pageMedia = type({
     .array()
     .or("null")
     .pipe((value) => value ?? []),
+});
+
+export const seasonRankingsResponseSchema = type({
+  rated: pageMedia,
+  popular: pageMedia,
+  upcoming: pageMedia,
+});
+
+export const genreLandingResponseSchema = type({
+  anime: pageMedia,
+  manga: pageMedia,
+});
+
+const animeCalendarMedia = type({
+  id: "number.integer",
+  title,
+  coverImage: cover,
+  genres: type("string[] | null").pipe((value) => value ?? []),
+  airingSchedule: type({
+    "nodes?": airingSchedule
+      .or("null")
+      .array()
+      .or("null")
+      .pipe((value) => value ?? []),
+  })
+    .or("null")
+    .pipe((value) => value ?? { nodes: [] }),
+});
+
+export const animeCalendarResponseSchema = type({
+  Media: animeCalendarMedia.or("null").pipe((value) => value ?? null),
 });
 
 export const browseResponseSchema = type({
@@ -222,8 +912,7 @@ export const homeFeedResponseSchema = type({
   }),
 });
 
-const mediaWithSectionsDefinition = {
-  ...mediaDefinition,
+const mediaConnectionsDefinition = {
   characters: type({
     "edges?": characterEdge
       .or("null")
@@ -260,6 +949,12 @@ const mediaWithSectionsDefinition = {
   })
     .or("null")
     .pipe((value) => value ?? { nodes: [] }),
+  reviews,
+} as const;
+
+const mediaWithSectionsDefinition = {
+  ...mediaDefinition,
+  ...mediaConnectionsDefinition,
   airingSchedule: type({
     "nodes?": airingSchedule
       .or("null")
@@ -273,6 +968,17 @@ const mediaWithSectionsDefinition = {
 
 export const animePageBatchResponseSchema = type({
   Media: type(mediaWithSectionsDefinition)
+    .or("null")
+    .pipe((value) => value ?? null),
+});
+
+const mangaWithSectionsDefinition = {
+  ...mediaDefinition,
+  ...mediaConnectionsDefinition,
+} as const;
+
+export const mangaPageBatchResponseSchema = type({
+  Media: type(mangaWithSectionsDefinition)
     .or("null")
     .pipe((value) => value ?? null),
 });

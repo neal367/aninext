@@ -4,19 +4,25 @@ import { BrowsePageResults } from "@/features/anime/components/browse-page-shell
 import { MediaGridSkeleton } from "@/features/anime/components/media-grid";
 import { parseFilters } from "@/features/anime/lib/parse-filters";
 
-import type { AnimeCollection } from "@/features/anime/types/anime";
+import type { BrowseCollection, MediaType } from "@/features/anime/types/anime";
 
 export function CollectionPage({
   collection,
   searchParams,
+  mediaType = "ANIME",
 }: {
-  collection: AnimeCollection;
+  collection: BrowseCollection;
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+  mediaType?: MediaType;
 }) {
   return (
     <Suspense fallback={<MediaGridSkeleton count={20} />}>
       {searchParams.then((sp) => (
-        <BrowsePageResults collection={collection} filters={parseFilters(sp)} />
+        <BrowsePageResults
+          collection={collection}
+          filters={parseFilters(sp)}
+          mediaType={mediaType}
+        />
       ))}
     </Suspense>
   );

@@ -3,6 +3,8 @@ import { describe, expect, test } from "bun:test";
 import {
   COLLECTION_NAV_ITEMS,
   COLLECTIONS,
+  MANGA_COLLECTION_NAV_ITEMS,
+  MANGA_COLLECTIONS,
   getCollectionConfig,
   getCollectionMetadata,
 } from "@/features/anime/lib/collection-config";
@@ -39,6 +41,22 @@ describe("getCollectionConfig", () => {
       COLLECTION_NAV_ITEMS.length,
     );
   });
+
+  test("manga popular needs no season and keeps its sort", () => {
+    const config = getCollectionConfig("popular", undefined, "MANGA");
+
+    expect(config.season).toBeUndefined();
+    expect(config.seasonYear).toBeUndefined();
+    expect(config.sort).toEqual(["POPULARITY_DESC"]);
+  });
+
+  test("covers every manga collection in the manga nav", () => {
+    const navIds = MANGA_COLLECTION_NAV_ITEMS.map((item) => item.id).sort();
+    expect(navIds.map(String)).toEqual(Object.keys(MANGA_COLLECTIONS).sort());
+    expect(new Set(MANGA_COLLECTION_NAV_ITEMS.map((item) => item.label)).size).toBe(
+      MANGA_COLLECTION_NAV_ITEMS.length,
+    );
+  });
 });
 
 describe("getCollectionMetadata", () => {
@@ -47,5 +65,11 @@ describe("getCollectionMetadata", () => {
 
     expect(metadata.alternates).toEqual({ canonical: "/anime/seasonal" });
     expect(metadata.openGraph).toMatchObject({ type: "website" });
+  });
+
+  test("canonicalizes manga collections to the manga route", () => {
+    const metadata = getCollectionMetadata("newest", "MANGA");
+
+    expect(metadata.alternates).toEqual({ canonical: "/manga/newest" });
   });
 });

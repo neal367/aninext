@@ -1,77 +1,145 @@
-import { UsersIcon } from "lucide-react";
+"use client";
+
+import { ChevronDownIcon, UsersIcon } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
 
 import { MediaImage } from "@/components/ui/media-image";
+import { characterHref, staffHref } from "@/lib/routes";
+import { cn } from "@/lib/utils";
 
 import { EmptyState } from "./empty-state";
 
 import type { CharacterEdge } from "@/features/anime/types/anime";
 
+const INITIAL_ROWS = 8;
+
+type VoiceLanguage = "japanese" | "english";
+
 export function AnimeCharacters({ edges }: { edges: CharacterEdge[] }) {
   "use memo";
+  const [language, setLanguage] = useState<VoiceLanguage>("japanese");
+  const [expanded, setExpanded] = useState(false);
+
   if (edges.length === 0) {
     return <EmptyState icon={UsersIcon} title="No characters" />;
   }
 
+  const hasEnglish = edges.some((edge) => edge.voiceActorsEnglish.length > 0);
+  const visible = expanded ? edges : edges.slice(0, INITIAL_ROWS);
+
   return (
-    <div className="grid grid-cols-1 gap-x-8 gap-y-0 sm:grid-cols-2">
-      {edges.map((edge, index) => {
-        const voiceActor = edge.voiceActors?.[0];
-        return (
-          <article
-            key={`${edge.node.id}-${index}`}
-            className="group flex items-center gap-4 border-b border-border-soft py-2.5 first:pt-0"
+    <div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground">
+          {edges.length} characters
+        </p>
+        {hasEnglish && (
+          <div
+            role="group"
+            aria-label="Voice actor language"
+            className="inline-flex rounded-[2px] border border-border-soft p-0.5"
           >
-            <div className="relative h-16 w-12 shrink-0 overflow-hidden rounded-[2px] bg-surface-2">
-              {edge.node.image.medium ? (
-                <MediaImage
-                  src={edge.node.image.medium}
-                  alt={edge.node.name.full}
-                  fill
-                  sizes="48px"
-                  className="object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transform-none"
-                />
-              ) : (
-                <div className="flex h-full items-center justify-center p-1 text-center font-mono text-[0.6875rem] uppercase text-muted-foreground">
+            {(["japanese", "english"] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={language === value}
+                onClick={() => setLanguage(value)}
+                className={cn(
+                  "min-h-8 rounded-[2px] px-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors focus-ring",
+                  language === value
+                    ? "bg-signal text-white"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {value === "japanese" ? "Japanese" : "English"}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 gap-x-8 gap-y-0 xl:grid-cols-2">
+        {visible.map((edge, index) => {
+          const voiceActors = language === "english" ? edge.voiceActorsEnglish : edge.voiceActors;
+          const voiceActor = voiceActors[0];
+          return (
+            <article
+              key={`${edge.node.id}-${index}`}
+              className="group flex items-center gap-4 border-b border-border-soft py-2.5 first:pt-0"
+            >
+              <div className="relative h-16 w-12 shrink-0 overflow-hidden rounded-[2px] bg-surface-2">
+                {edge.node.image.medium ? (
+                  <MediaImage
+                    src={edge.node.image.medium}
+                    alt={edge.node.name.full}
+                    fill
+                    sizes="48px"
+                    className="object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transform-none"
+                  />
+                ) : (
+                  <div className="flex h-full items-center justify-center p-1 text-center font-mono text-[0.6875rem] uppercase text-muted-foreground">
+                    {edge.node.name.full}
+                  </div>
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <Link
+                  href={characterHref(edge.node.id)}
+                  className="row-name block transition-colors hover:text-signal focus-ring"
+                >
                   {edge.node.name.full}
+                </Link>
+                <p className="row-sub">{edge.role}</p>
+              </div>
+              {voiceActor && (
+                <div className="flex min-w-0 shrink-0 items-center gap-2.5">
+                  <div className="relative size-10 shrink-0 overflow-hidden rounded-full bg-surface-2">
+                    {voiceActor.image.medium ? (
+                      <MediaImage
+                        src={voiceActor.image.medium}
+                        alt={voiceActor.name.full}
+                        fill
+                        sizes="40px"
+                        className="object-cover"
+                      />
+                    ) : (
+                      <span className="flex size-full items-center justify-center font-mono text-[0.875rem] text-muted-foreground">
+                        {voiceActor.name.full.charAt(0)}
+                      </span>
+                    )}
+                  </div>
+                  <Link
+                    href={staffHref(voiceActor.id)}
+                    className="block max-w-[9rem] break-words text-right font-mono text-[0.875rem] leading-snug text-muted-foreground transition-colors hover:text-signal focus-ring"
+                  >
+                    {voiceActor.name.full}
+                  </Link>
                 </div>
               )}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="row-name">{edge.node.name.full}</p>
-              <p className="row-sub">{edge.role}</p>
-            </div>
-            {voiceActor && (
-              <div className="flex shrink-0 items-center gap-2">
-                <div className="relative size-7 shrink-0 overflow-hidden rounded-full bg-surface-2">
-                  {voiceActor.image.medium ? (
-                    <MediaImage
-                      src={voiceActor.image.medium}
-                      alt={voiceActor.name.full}
-                      fill
-                      sizes="28px"
-                      className="object-cover"
-                    />
-                  ) : (
-                    <span className="flex size-full items-center justify-center font-mono text-[0.75rem] text-muted-foreground">
-                      {voiceActor.name.full.charAt(0)}
-                    </span>
-                  )}
-                </div>
-                <p className="hidden max-w-[88px] truncate font-mono text-[0.75rem] text-muted-foreground sm:block">
-                  {voiceActor.name.full}
-                </p>
-              </div>
-            )}
-          </article>
-        );
-      })}
+            </article>
+          );
+        })}
+      </div>
+
+      {!expanded && edges.length > INITIAL_ROWS && (
+        <button
+          type="button"
+          onClick={() => setExpanded(true)}
+          className="mt-4 inline-flex min-h-10 items-center gap-2 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:text-foreground focus-ring"
+        >
+          <ChevronDownIcon className="size-3" />
+          Show all {edges.length} characters
+        </button>
+      )}
     </div>
   );
 }
 
 export function AnimeCharactersSkeleton() {
   return (
-    <div className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-x-8 xl:grid-cols-2">
       {Array.from({ length: 8 }).map((_, i) => (
         <div key={i} className="flex items-center gap-4 border-b border-border-soft py-2.5">
           <div className="shimmer h-16 w-12 shrink-0 rounded-[2px]" />

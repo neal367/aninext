@@ -6,6 +6,9 @@ export const FORMAT_LABELS: Record<string, string> = {
   OVA: "OVA",
   ONA: "ONA",
   MUSIC: "Music",
+  MANGA: "Manga",
+  NOVEL: "Novel",
+  ONE_SHOT: "One-shot",
 };
 
 export const STATUS_LABELS: Record<string, string> = {
@@ -16,12 +19,42 @@ export const STATUS_LABELS: Record<string, string> = {
   HIATUS: "Hiatus",
 };
 
+export const SOURCE_LABELS: Record<string, string> = {
+  ORIGINAL: "Original",
+  MANGA: "Manga",
+  LIGHT_NOVEL: "Light novel",
+  VISUAL_NOVEL: "Visual novel",
+  VIDEO_GAME: "Video game",
+  NOVEL: "Novel",
+  WEB_NOVEL: "Web novel",
+  OTHER: "Other",
+};
+
+export const COUNTRY_LABELS: Record<string, string> = {
+  JP: "Japan",
+  KR: "South Korea",
+  CN: "China",
+  TW: "Taiwan",
+};
+
 export function formatFormat(format: string): string {
   return FORMAT_LABELS[format] ?? format;
 }
 
-export function formatStatus(status: string): string {
+export function formatStatus(status: string, type?: "ANIME" | "MANGA"): string {
+  if (type === "MANGA") {
+    if (status === "RELEASING") return "Publishing";
+    if (status === "FINISHED") return "Finished";
+  }
   return STATUS_LABELS[status] ?? status;
+}
+
+export function formatSource(source: string): string {
+  return SOURCE_LABELS[source] ?? source;
+}
+
+export function formatCountry(country: string): string {
+  return COUNTRY_LABELS[country] ?? country;
 }
 
 export function formatFilterValue(value: string): string {

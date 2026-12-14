@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "AniNext",
     short_name: "AniNext",
-    description: "A quiet index of anime worth your evening.",
+    description: "A quiet index of anime and manga worth your evening.",
     start_url: "/",
     display: "standalone",
     background_color: "#060606",

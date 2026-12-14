@@ -13,8 +13,11 @@ import {
   rememberSearch,
 } from "../lib/pending-search";
 
-export function SearchBar() {
+import type { MediaType } from "../types/anime";
+
+export function SearchBar({ mediaType = "ANIME" }: { mediaType?: MediaType }) {
   "use memo";
+  const label = mediaType === "MANGA" ? "manga" : "anime";
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -58,7 +61,7 @@ export function SearchBar() {
   }
 
   return (
-    <form role="search" aria-label="Search anime" onSubmit={handleSubmit} className="w-full">
+    <form role="search" aria-label={`Search ${label}`} onSubmit={handleSubmit} className="w-full">
       <div className="group relative flex h-10 items-center border-b border-border-soft transition-colors focus-within:border-signal">
         <SearchIcon
           className="size-3.5 shrink-0 text-muted-foreground transition-colors group-focus-within:text-signal"
@@ -70,14 +73,14 @@ export function SearchBar() {
           autoComplete="off"
           maxLength={MAX_SEARCH_CHARS}
           value={value}
-          placeholder="Search anime"
+          placeholder={`Search ${label}`}
           className="h-full w-full min-w-0 bg-transparent px-2.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
           onChange={(event) => {
             const nextValue = event.target.value;
             setValue(nextValue);
             debouncedUpdate(nextValue);
           }}
-          aria-label="Search anime"
+          aria-label={`Search ${label}`}
         />
         {value && (
           <button

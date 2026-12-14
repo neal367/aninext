@@ -1,6 +1,13 @@
 "use client";
 
-import { CalendarDaysIcon, CompassIcon, HouseIcon, SearchIcon } from "lucide-react";
+import {
+  BookOpenIcon,
+  CalendarDaysIcon,
+  CompassIcon,
+  HouseIcon,
+  MessageSquareIcon,
+  SearchIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, use } from "react";
@@ -12,7 +19,9 @@ import type { Route } from "next";
 
 const items: Array<{ href: Route; label: string; icon: typeof CompassIcon; prefetch?: boolean }> = [
   { href: "/", label: "Home", icon: HouseIcon },
-  { href: "/anime/trending", label: "Trending", icon: CompassIcon },
+  { href: "/anime/trending", label: "Anime", icon: CompassIcon },
+  { href: "/manga/trending", label: "Manga", icon: BookOpenIcon },
+  { href: "/reviews", label: "Reviews", icon: MessageSquareIcon },
   { href: "/airing", label: "Airing", icon: CalendarDaysIcon, prefetch: false },
 ];
 
@@ -31,6 +40,10 @@ function SiteMobileNavContent() {
 
   const isActive = (href: Route) => {
     if (href === "/") return pathname === "/";
+    if (href === "/manga/trending") return pathname.startsWith("/manga");
+    if (href === "/reviews") {
+      return pathname.startsWith("/reviews") || pathname.startsWith("/review/");
+    }
     return pathname === href || pathname.startsWith(`${href}/`);
   };
 
@@ -39,7 +52,7 @@ function SiteMobileNavContent() {
       aria-label="Mobile navigation"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-border-soft bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-2xl md:hidden"
     >
-      <div className="mx-auto grid h-16 max-w-md grid-cols-4 px-2">
+      <div className="mx-auto grid h-16 max-w-md grid-cols-6 px-2">
         {items.map(({ href, label, icon: Icon, prefetch }) => {
           const active = isActive(href);
           return (
@@ -49,7 +62,7 @@ function SiteMobileNavContent() {
               {...(prefetch !== undefined ? { prefetch } : {})}
               {...(active ? { "aria-current": "page" as const } : {})}
               className={cn(
-                "relative flex min-h-11 flex-col items-center justify-center gap-1 font-mono text-[0.75rem] uppercase tracking-[0.12em] transition-colors",
+                "relative flex min-h-11 flex-col items-center justify-center gap-0.5 font-mono text-[0.625rem] uppercase tracking-[0.08em] transition-colors",
                 active ? "text-foreground" : "text-muted-foreground",
               )}
             >
@@ -62,7 +75,7 @@ function SiteMobileNavContent() {
         <button
           type="button"
           onClick={() => document.dispatchEvent(new CustomEvent("open-search"))}
-          className="flex min-h-11 flex-col items-center justify-center gap-1 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:text-foreground"
+          className="flex min-h-11 flex-col items-center justify-center gap-0.5 font-mono text-[0.625rem] uppercase tracking-[0.08em] text-muted-foreground transition-colors hover:text-foreground"
         >
           <SearchIcon aria-hidden="true" className="size-4" strokeWidth={1.4} />
           Search

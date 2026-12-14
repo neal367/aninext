@@ -1,11 +1,19 @@
-import { MAX_GENRE_FILTERS, MAX_SEARCH_CHARS } from "./filter-limits";
+import {
+  MAX_GENRE_FILTERS,
+  MAX_SEARCH_CHARS,
+  MAX_TAG_CHARS,
+  MAX_TAG_FILTERS,
+} from "./filter-limits";
 import { GENRES } from "./genres";
 import { SEASONS } from "./season";
 
 import type {
   AnimeFilters,
+  EpisodeLength,
   MediaCountry,
   MediaFormat,
+  MediaSource,
+  MediaSort,
   MediaStatus,
 } from "@/features/anime/types/anime";
 
@@ -35,6 +43,19 @@ export const FILTER_FORMATS = [
   "MUSIC",
 ] as const satisfies readonly MediaFormat[];
 
+/** Manga formats; kept separate so anime browse never offers them. */
+export const MANGA_FILTER_FORMATS = [
+  "MANGA",
+  "NOVEL",
+  "ONE_SHOT",
+] as const satisfies readonly MediaFormat[];
+
+const ALL_FORMATS = [...FILTER_FORMATS, ...MANGA_FILTER_FORMATS] as const;
+
+export function formatsForMediaType(mediaType: "ANIME" | "MANGA"): readonly MediaFormat[] {
+  return mediaType === "MANGA" ? MANGA_FILTER_FORMATS : FILTER_FORMATS;
+}
+
 export const FILTER_STATUSES = [
   "FINISHED",
   "RELEASING",
@@ -55,11 +76,51 @@ export const FILTER_SEASONS = SEASONS.map((season) => ({
   label: season.charAt(0) + season.slice(1).toLowerCase(),
 }));
 
+export const FILTER_SOURCES = [
+  { value: "MANGA", label: "Manga" },
+  { value: "LIGHT_NOVEL", label: "Light novel" },
+  { value: "ORIGINAL", label: "Original" },
+  { value: "VISUAL_NOVEL", label: "Visual novel" },
+  { value: "VIDEO_GAME", label: "Video game" },
+  { value: "NOVEL", label: "Novel" },
+  { value: "WEB_NOVEL", label: "Web novel" },
+  { value: "OTHER", label: "Other" },
+] as const satisfies readonly { value: MediaSource; label: string }[];
+
+export const FILTER_LENGTHS = [
+  { value: "short", label: "Short (≤12)" },
+  { value: "medium", label: "Medium (13–24)" },
+  { value: "long", label: "Long (25–49)" },
+  { value: "very-long", label: "Very long (50+)" },
+] as const satisfies readonly { value: EpisodeLength; label: string }[];
+
+export const FILTER_SORTS = [
+  { value: "TRENDING_DESC", param: "trending", label: "Trending" },
+  { value: "POPULARITY_DESC", param: "popular", label: "Popular" },
+  { value: "SCORE_DESC", param: "score", label: "Top rated" },
+  { value: "START_DATE_DESC", param: "newest", label: "Newest" },
+  { value: "START_DATE", param: "oldest", label: "Oldest" },
+] as const satisfies readonly { value: MediaSort; param: string; label: string }[];
+
+export const FILTER_DECADES = [2020, 2010, 2000, 1990, 1980] as const;
+
 const FILTER_COUNTRY_VALUES = FILTER_COUNTRIES.map(({ value }) => value);
+
+const SOURCE_BY_LOWER = new Map(
+  FILTER_SOURCES.map(({ value }) => [value.toLowerCase(), value] as const),
+);
+
+const SORT_BY_PARAM = new Map<string, MediaSort>(
+  FILTER_SORTS.map(({ param, value }) => [param, value] as const),
+);
+
+const SORT_PARAM_BY_VALUE = new Map(
+  FILTER_SORTS.map(({ param, value }) => [value, param] as const),
+);
 
 export const FILTER_ADULT_GENRES = ["Ecchi", "Hentai"] as const;
 
-export const MULTI_FILTER_KEYS = ["genre", "format", "status"] as const;
+export const MULTI_FILTER_KEYS = ["genre", "tag", "format", "status"] as const;
 
 const SEASON_VALUES = FILTER_SEASONS.map(({ value }) => value);
 
@@ -75,14 +136,40 @@ export interface SearchParamSource {
   getAll(name: string): string[];
 }
 
-/** Case-sensitive membership test that narrows the value. */
-function isOneOf<T extends string>(value: string, options: readonly T[]): value is T {
-  return options.includes(value as T);
+/**
+ * A case-insensitive lookup from a URL spelling to its canonical value.
+ *
+ * Enum filters are written lowercase in URLs (`?genre=sci-fi`, `?format=tv_short`),
+ * but AniList expects its own casing. Every reader normalises through these maps,
+ * so a hand-edited or old uppercase link resolves to the same filter set.
+ */
+function lowerLookup<T extends string>(values: readonly T[]): Map<string, T> {
+  return new Map(values.map((value) => [value.toLowerCase(), value]));
 }
+
+const GENRE_BY_LOWER = lowerLookup(GENRES);
+const FORMAT_BY_LOWER = lowerLookup(ALL_FORMATS);
+const STATUS_BY_LOWER = lowerLookup(FILTER_STATUSES);
+const SEASON_BY_LOWER = lowerLookup(SEASON_VALUES);
+const COUNTRY_BY_LOWER = lowerLookup(FILTER_COUNTRY_VALUES);
 
 /** Trim, drop empties, and dedupe while preserving first-seen order. */
 function uniqueValues(values: readonly string[]): string[] {
   return [...new Set(values.map((value) => value.trim()).filter(Boolean))];
+}
+
+/** Canonicalise repeated values, dropping unknown spellings and duplicates. */
+function canonicalValues<T extends string>(
+  values: readonly string[],
+  lookup: ReadonlyMap<string, T>,
+): T[] {
+  return [
+    ...new Set(
+      uniqueValues(values)
+        .map((value) => lookup.get(value.toLowerCase()))
+        .filter((value): value is T => value !== undefined),
+    ),
+  ];
 }
 
 /**
@@ -96,29 +183,53 @@ function uniqueValues(values: readonly string[]): string[] {
 export function readFilters(source: SearchParamSource): AnimeFilters {
   const filters: AnimeFilters = {};
 
-  const genre = uniqueValues(source.getAll("genre"))
-    .filter((value) => isOneOf(value, GENRES))
-    .slice(0, MAX_GENRE_FILTERS);
+  const genre = canonicalValues(source.getAll("genre"), GENRE_BY_LOWER).slice(0, MAX_GENRE_FILTERS);
   if (genre.length) filters.genre = genre;
 
-  const format = uniqueValues(source.getAll("format")).filter((value) =>
-    isOneOf(value, FILTER_FORMATS),
-  );
+  const tag = uniqueValues(source.getAll("tag"))
+    .filter((value) => value.length <= MAX_TAG_CHARS)
+    .slice(0, MAX_TAG_FILTERS);
+  if (tag.length) filters.tag = tag;
+
+  const format = canonicalValues(source.getAll("format"), FORMAT_BY_LOWER);
   if (format.length) filters.format = format;
 
-  const status = uniqueValues(source.getAll("status")).filter((value) =>
-    isOneOf(value, FILTER_STATUSES),
-  );
+  const status = canonicalValues(source.getAll("status"), STATUS_BY_LOWER);
   if (status.length) filters.status = status;
 
-  const season = source.get("season") ?? "";
-  if (isOneOf(season, SEASON_VALUES)) filters.season = season;
+  const season = SEASON_BY_LOWER.get((source.get("season") ?? "").trim().toLowerCase());
+  if (season) filters.season = season;
 
   const year = source.get("year") ?? "";
   if (isValidFilterYear(year)) filters.year = Number(year);
 
-  const country = source.get("country") ?? "";
-  if (isOneOf(country, FILTER_COUNTRY_VALUES)) filters.country = country;
+  const country = COUNTRY_BY_LOWER.get((source.get("country") ?? "").trim().toLowerCase());
+  if (country) filters.country = country;
+
+  const sort = SORT_BY_PARAM.get((source.get("sort") ?? "").trim().toLowerCase());
+  if (sort) filters.sort = sort;
+
+  const score = source.get("score") ?? "";
+  if (/^\d{1,3}$/.test(score)) {
+    const value = Number(score);
+    if (value >= 0 && value <= 100) filters.score = value;
+  }
+
+  const popularity = source.get("popularity") ?? "";
+  if (/^\d{1,9}$/.test(popularity)) {
+    const value = Number(popularity);
+    if (value > 0) filters.popularity = value;
+  }
+
+  const length = (source.get("length") ?? "").trim().toLowerCase();
+  const lengthValue = FILTER_LENGTHS.find(({ value }) => value === length)?.value;
+  if (lengthValue) filters.length = lengthValue;
+
+  const sourceValue = SOURCE_BY_LOWER.get((source.get("source") ?? "").trim().toLowerCase());
+  if (sourceValue) filters.source = sourceValue;
+
+  const decade = Number(source.get("decade") ?? "");
+  if (FILTER_DECADES.some((value) => value === decade)) filters.decade = decade;
 
   const search = (source.get("search") ?? "").trim().slice(0, MAX_SEARCH_CHARS);
   if (search) filters.search = search;
@@ -170,6 +281,46 @@ export function normalizeFilters(value: unknown): AnimeFilters {
 }
 
 /**
+ * Enum-valued filters written lowercase in URLs.
+ *
+ * Search keeps the visitor's exact casing, and year/isAdult have no case to
+ * normalise. Parsing maps every spelling back to the value AniList expects.
+ */
+const LOWERCASE_PARAM_KEYS = new Set([
+  "genre",
+  "format",
+  "status",
+  "season",
+  "country",
+  "length",
+  "source",
+]);
+
+/**
+ * The URL spelling of a filter value.
+ *
+ * AniList enums are uppercase (`TV_SHORT`), which is noisy in an address bar.
+ * Enum filters are written lowercase; `readFilters` accepts either spelling, so
+ * links shared before this rule still resolve to the same filters.
+ */
+export function filterParamValue(key: string, value: string): string {
+  if (key === "sort") return SORT_PARAM_BY_VALUE.get(value as MediaSort) ?? value;
+  return LOWERCASE_PARAM_KEYS.has(key) ? value.toLowerCase() : value;
+}
+
+/** Whether a stored query value denotes the same filter as `value`. */
+export function isSameFilterParam(key: string, stored: string, value: string): boolean {
+  if (key === "sort") {
+    const storedParam = SORT_PARAM_BY_VALUE.get(stored as MediaSort) ?? stored;
+    const valueParam = SORT_PARAM_BY_VALUE.get(value as MediaSort) ?? value;
+    return storedParam === valueParam;
+  }
+  return LOWERCASE_PARAM_KEYS.has(key)
+    ? stored.toLowerCase() === value.toLowerCase()
+    : stored === value;
+}
+
+/**
  * A stable, order-independent key for a filter set.
  *
  * Used as part of a cache tag and as the key for the persisted browse position,
@@ -184,6 +335,7 @@ export function buildFilterHash(filters: AnimeFilters): string {
   };
 
   addList("genre", filters.genre);
+  addList("tag", filters.tag);
   addList("format", filters.format);
   addList("status", filters.status);
   if (filters.season) parts.push(`season=${encodeURIComponent(filters.season)}`);
@@ -191,6 +343,12 @@ export function buildFilterHash(filters: AnimeFilters): string {
   if (filters.country) parts.push(`country=${encodeURIComponent(filters.country)}`);
   if (filters.search) parts.push(`search=${encodeURIComponent(filters.search)}`);
   if (filters.isAdult !== undefined) parts.push(`isAdult=${filters.isAdult}`);
+  if (filters.sort) parts.push(`sort=${filters.sort}`);
+  if (filters.score !== undefined) parts.push(`score=${filters.score}`);
+  if (filters.popularity !== undefined) parts.push(`popularity=${filters.popularity}`);
+  if (filters.length) parts.push(`length=${filters.length}`);
+  if (filters.source) parts.push(`source=${filters.source}`);
+  if (filters.decade !== undefined) parts.push(`decade=${filters.decade}`);
 
   return parts.sort().join(";");
 }

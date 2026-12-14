@@ -7,6 +7,7 @@ import {
   clampBrowsePage,
   clampBrowsePageSize,
   isAnimeCollection,
+  isMangaCollection,
   resolveBrowseRequest,
 } from "@/features/anime/lib/browse-request";
 
@@ -30,6 +31,16 @@ describe("isAnimeCollection", () => {
     expect(isAnimeCollection("nope")).toBe(false);
     expect(isAnimeCollection(42)).toBe(false);
     expect(isAnimeCollection(null)).toBe(false);
+  });
+});
+
+describe("isMangaCollection", () => {
+  test("accepts every manga collection and rejects anime-only ones", () => {
+    for (const collection of ["trending", "popular", "top100", "upcoming", "newest"]) {
+      expect(isMangaCollection(collection)).toBe(true);
+    }
+    expect(isMangaCollection("seasonal")).toBe(false);
+    expect(isMangaCollection("alltimepopular")).toBe(false);
   });
 });
 
@@ -57,7 +68,18 @@ describe("resolveBrowseRequest", () => {
       collection: "trending",
       page: 2,
       perPage: 25,
+      mediaType: "ANIME",
     });
+  });
+
+  test("returns a safe manga request", () => {
+    expect(resolveBrowseRequest("newest", 2, 25, "MANGA")).toEqual({
+      collection: "newest",
+      page: 2,
+      perPage: 25,
+      mediaType: "MANGA",
+    });
+    expect(resolveBrowseRequest("seasonal", 1, 25, "MANGA")).toBeNull();
   });
 
   test("rejects an unknown collection instead of reaching the query layer", () => {

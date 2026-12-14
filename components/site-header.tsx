@@ -11,8 +11,11 @@ import { cn } from "@/lib/utils";
 import type { Route } from "next";
 
 const navItems: Array<{ href: Route; label: string; prefetch?: boolean }> = [
-  { href: "/anime/trending", label: "Trending" },
+  { href: "/anime/trending", label: "Anime" },
   { href: "/anime/top100", label: "Top 100" },
+  { href: "/manga/trending", label: "Manga" },
+  { href: "/reviews", label: "Reviews" },
+  { href: "/rankings", label: "Rankings" },
   { href: "/airing", label: "Airing", prefetch: false },
 ];
 
@@ -41,6 +44,10 @@ function SiteHeaderContent() {
 
   const isActive = (href: Route) => {
     if (href === "/airing") return pathname.startsWith("/airing");
+    if (href === "/manga/trending") return pathname.startsWith("/manga");
+    if (href === "/reviews") {
+      return pathname.startsWith("/reviews") || pathname.startsWith("/review/");
+    }
     return pathname.startsWith(href) || (href === "/anime/trending" && pathname === "/anime");
   };
 
@@ -90,7 +97,7 @@ function SiteHeaderContent() {
           <button
             type="button"
             onClick={() => document.dispatchEvent(new CustomEvent("open-search"))}
-            aria-label="Search anime"
+            aria-label="Search anime and manga"
             aria-keyshortcuts="Control+K Meta+K"
             className="group flex h-9 items-center gap-2.5 rounded-sm px-2 text-muted-foreground transition-colors hover:text-foreground focus-ring"
           >

@@ -9,7 +9,6 @@ import { MediaImage } from "@/components/ui/media-image";
 import { ViewAllLink } from "@/components/ui/view-all-link";
 import { formatCountdown, getAiringPhase, getTitle } from "@/features/anime/lib/media-helpers";
 import { animeHref } from "@/lib/routes";
-import { cn } from "@/lib/utils";
 
 import { useNow } from "../hooks/use-now";
 import { SectionHeader } from "./section-header";
@@ -78,14 +77,17 @@ export function AiringHomeSection({ schedules }: { schedules: AiringScheduleNode
                     Episode {item.episode}
                   </span>
                 </span>
-                <span
-                  className={cn(
-                    "shrink-0 font-mono text-[0.8125rem] tabular-nums",
-                    isSoon ? "text-signal" : "text-muted-foreground",
-                  )}
-                >
-                  <BrowserOnly fallback={<span aria-hidden>—</span>}>
-                    {isSoon ? `in ${countdown}` : countdown}
+                <span className="shrink-0 font-mono text-[0.8125rem] tabular-nums">
+                  <BrowserOnly
+                    fallback={
+                      <span className="text-muted-foreground" aria-hidden>
+                        —
+                      </span>
+                    }
+                  >
+                    <span className={isSoon ? "text-signal" : "text-muted-foreground"}>
+                      {isSoon ? `in ${countdown}` : countdown}
+                    </span>
                   </BrowserOnly>
                 </span>
               </Link>

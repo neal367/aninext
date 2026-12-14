@@ -17,7 +17,7 @@ import {
 } from "@/features/anime/lib/browse-session";
 import { buildFilterHash } from "@/features/anime/lib/filter-core";
 
-import type { AnimeCollection, AnimeFilters } from "@/features/anime/types/anime";
+import type { AnimeFilters, BrowseCollection, MediaType } from "@/features/anime/types/anime";
 
 /**
  * Infinite-scroll results for a browse collection.
@@ -37,13 +37,15 @@ export function BrowsePaginator({
   skeleton,
   pageSize,
   emptyComponent,
+  mediaType = "ANIME",
 }: {
   initialPage: Promise<BrowsePage>;
-  collection: AnimeCollection;
+  collection: BrowseCollection;
   filters: AnimeFilters;
   skeleton: ReactNode;
   pageSize: number;
   emptyComponent: ReactNode;
+  mediaType?: MediaType;
 }) {
   return (
     <Suspense fallback={skeleton}>
@@ -53,6 +55,7 @@ export function BrowsePaginator({
         filters={filters}
         pageSize={pageSize}
         emptyComponent={emptyComponent}
+        mediaType={mediaType}
       />
     </Suspense>
   );
@@ -64,12 +67,14 @@ function BrowsePaginatorContent({
   filters,
   pageSize,
   emptyComponent,
+  mediaType,
 }: {
   initialPage: Promise<BrowsePage>;
-  collection: AnimeCollection;
+  collection: BrowseCollection;
   filters: AnimeFilters;
   pageSize: number;
   emptyComponent: ReactNode;
+  mediaType: MediaType;
 }) {
   "use memo";
   const initialResult = use(initialPage);
@@ -86,7 +91,10 @@ function BrowsePaginatorContent({
   const pageRequestsRef = useRef(new Map<number, Promise<BrowsePage>>([[1, initialPage]]));
   const gridRef = useRef<HTMLDivElement>(null);
 
-  const storageKey = browseStateKey(collection, buildFilterHash(filters));
+  const storageKey = browseStateKey(
+    mediaType === "MANGA" ? `manga:${collection}` : collection,
+    buildFilterHash(filters),
+  );
 
   // Restore target reads straight from storage on first render — no mount
   // effect (SSR/prerender has no sessionStorage, so it resolves to null).
@@ -119,7 +127,7 @@ function BrowsePaginatorContent({
       const cached = pageRequestsRef.current.get(page);
       if (cached) return cached;
 
-      const request = renderBrowsePage(collection, filters, page, pageSize).then(
+      const request = renderBrowsePage(collection, filters, page, pageSize, mediaType).then(
         (result) => {
           setPages((prev) => [...prev, Promise.resolve(result)]);
           if (result.hasItems) setHasItems(true);
@@ -137,7 +145,7 @@ function BrowsePaginatorContent({
       pageRequestsRef.current.set(page, request);
       return request;
     },
-    [collection, filters, pageSize, storageKey],
+    [collection, filters, pageSize, storageKey, mediaType],
   );
 
   const { isPending, hasMore, error, loadMore, retry, syncPage, setHasMore } = useInfiniteScroll(

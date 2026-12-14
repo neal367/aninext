@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarIcon } from "lucide-react";
+import { CalendarIcon, CalendarPlusIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -160,27 +160,38 @@ export function AiringTimeline({
           </p>
         </div>
 
-        <div
-          className="no-scrollbar flex items-center gap-4 overflow-x-auto max-sm:[mask-image:linear-gradient(to_right,black_88%,transparent)]"
-          role="group"
-          aria-label="Filter by format"
-        >
-          {FORMAT_FILTERS.map((filter) => (
-            <button
-              key={filter}
-              type="button"
-              onClick={() => setFormatFilter(filter)}
-              aria-pressed={formatFilter === filter}
-              className={cn(
-                "relative shrink-0 rounded-t-[2px] border-b px-1.5 pb-1 font-mono text-[0.8125rem] uppercase tracking-[0.14em] transition-colors before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-['']",
-                formatFilter === filter
-                  ? "border-signal text-foreground"
-                  : "border-transparent text-muted-foreground hover:border-border hover:bg-surface-1/60 hover:text-foreground",
-              )}
-            >
-              {formatFilterLabel(filter)}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-4">
+          <a
+            href="/airing/calendar.ics"
+            download
+            className="inline-flex min-h-8 shrink-0 items-center gap-1.5 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:text-foreground focus-ring"
+          >
+            <CalendarPlusIcon aria-hidden="true" className="size-3.5" />
+            Calendar
+          </a>
+
+          <div
+            className="no-scrollbar flex items-center gap-4 overflow-x-auto max-sm:[mask-image:linear-gradient(to_right,black_88%,transparent)]"
+            role="group"
+            aria-label="Filter by format"
+          >
+            {FORMAT_FILTERS.map((filter) => (
+              <button
+                key={filter}
+                type="button"
+                onClick={() => setFormatFilter(filter)}
+                aria-pressed={formatFilter === filter}
+                className={cn(
+                  "relative shrink-0 rounded-t-[2px] border-b px-1.5 pb-1 font-mono text-[0.8125rem] uppercase tracking-[0.14em] transition-colors before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-['']",
+                  formatFilter === filter
+                    ? "border-signal text-foreground"
+                    : "border-transparent text-muted-foreground hover:border-border hover:bg-surface-1/60 hover:text-foreground",
+                )}
+              >
+                {formatFilterLabel(filter)}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 

@@ -2,7 +2,7 @@
 
 # AniNext
 
-An anime discovery and airing platform on [Next.js 16.5](https://nextjs.org/blog/next-16-5) — a fast, cinematic live TV guide over the [AniList GraphQL API](https://docs.anilist.co/).
+An anime and manga discovery platform on [Next.js 16.5](https://nextjs.org/blog/next-16-5) — a fast, cinematic live TV guide over the [AniList GraphQL API](https://docs.anilist.co/).
 
 [**Live demo →**](https://ani-next.vercel.app)
 
@@ -19,6 +19,24 @@ An anime discovery and airing platform on [Next.js 16.5](https://nextjs.org/blog
 - **CSS-only card previews** — hover synopses are rendered on the server and revealed with CSS, so result grids ship no per-card client islands.
 - **[React Compiler](https://react.dev/learn/react-compiler)** in annotation mode memoizes components and hooks automatically, so hot paths need no manual `useMemo`/`useCallback`.
 - **[View Transitions](https://nextjs.org/docs/app/guides/view-transitions)** — a `Crossfade` wrapper animates Suspense reveals, appended browse pages, and day switches on the airing schedule.
+- **Cast & voices** — the anime detail page shows both Japanese and English voice casts with a language toggle, expands from 8 to the full 25-row cast/crew, and links every character, voice actor, staff member, and studio into its own profile.
+- **Entity profiles** — `/staff/[id]`, `/character/[id]`, and `/studio/[id]` pages with anime and manga credits, voice roles, birthdays, hometowns, and studio catalogs, all cached and linked back into the media graph.
+- **Tags & global search** — a searchable tag picker with `?tag=` filters and `/tag/{name}` landing pages, plus a `/search` page and ⌘K palette that search anime, manga, characters, staff, and studios.
+- **Advanced filters** — sort by trending/popular/score/date, and narrow by minimum score, minimum popularity, episode length, source material, and decade.
+- **Franchise watch order** — `/anime/[id]/franchise` turns the relation graph into a chronological timeline across related anime, with the current title marked in place.
+- **Manga detail pages** — `/manga/[id]` with chapters, volumes, publication dates, primary authors, the full synopsis, characters, staff, stats, tags, reviews, recommendations, and a chronological `/manga/[id]/franchise` read order. Anime relations now link manga entries internally instead of leaving for AniList.
+- **Manga browse** — `/manga/trending`, `/manga/popular`, `/manga/top100`, `/manga/upcoming`, and `/manga/newest`, with the same infinite scroll, sort, genre/tag, format, status, year/decade, origin, source, score, and popularity filters as anime. Manga tags and genres link straight into these collections.
+- **Reviews & rankings** — a global review index for anime and manga, full review pages with Markdown bodies, and seasonal top-rated/popular/next-season rankings.
+- **Public profiles** — `/user/[name]` with AniList stats, favourites, and paginated public anime/manga lists. Review authors link straight to their profiles.
+- **Profile insights** — list-status and release-year breakdowns for both anime and manga, rendered as compact bars beside the profile stats.
+- **Studio catalogs** — `/studio/[id]` productions now sort by popularity, score, or release date, page 24 at a time, and switch between main productions and all credits.
+- **Genre pages** — `/genre/[genre]` landing pages with top anime and manga picks, linked from every genre pill.
+- **Top people** — `/character/top` and `/staff/top` rank the most-favourited characters and staff, with pagination.
+- **Advanced search** — `/search` now has All / Anime / Manga / Characters / Staff / Studios tabs, plus genre, year, and score filters and pagination for typed results.
+- **Mixed franchise view** — franchise timelines can include anime and manga together, not just the current media type.
+- **Per-title calendar** — airing anime detail pages offer an `.ics` feed containing that show’s upcoming episodes.
+- **Daily extras** — a “Today’s birthdays” rail, full external-links panel, alternative titles, source material, and a 30-day trend sparkline on detail pages.
+- **Airing calendar** — a downloadable `.ics` feed of the next seven days from the airing schedule.
 - **[Timezone-aware airing schedule](ARCHITECTURE.md#5-route-airing--airing-schedule) — the `/airing` page is a time-axis TV guide**: hour bands, a sticky day rail with real per-day release counts, episode progress bars, first-class streaming links, and a pulsing `NOW` marker. Every time renders in the visitor's UTC offset (resolved from a cookie, URLs stay clean dates), so the schedule always matches the viewer's timezone.
 
 ## Getting started
@@ -30,7 +48,7 @@ bun install
 bun run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The homepage, six browse collections (`/anime/trending`, `/anime/popular`, `/anime/top100`, `/anime/upcoming`, `/anime/alltimepopular`, `/anime/seasonal`), anime detail pages, and the airing schedule all read live AniList data.
+Open [http://localhost:3000](http://localhost:3000). The homepage, six browse collections (`/anime/trending`, `/anime/popular`, `/anime/top100`, `/anime/upcoming`, `/anime/alltimepopular`, `/anime/seasonal`), anime detail pages, staff/character/studio profiles, tag pages, global search, reviews, seasonal rankings, and the airing schedule all read live AniList data.
 
 ## Next 16.5 tooling
 

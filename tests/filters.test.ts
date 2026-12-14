@@ -1,8 +1,20 @@
 import { describe, expect, test } from "bun:test";
 
 import { getFilterState } from "@/features/anime/lib/filter-constants";
-import { buildFilterHash, normalizeFilters, readFilters } from "@/features/anime/lib/filter-core";
-import { MAX_GENRE_FILTERS, MAX_SEARCH_CHARS } from "@/features/anime/lib/filter-limits";
+import {
+  buildFilterHash,
+  filterParamValue,
+  formatsForMediaType,
+  isSameFilterParam,
+  normalizeFilters,
+  readFilters,
+} from "@/features/anime/lib/filter-core";
+import {
+  MAX_GENRE_FILTERS,
+  MAX_SEARCH_CHARS,
+  MAX_TAG_CHARS,
+  MAX_TAG_FILTERS,
+} from "@/features/anime/lib/filter-limits";
 import { GENRES } from "@/features/anime/lib/genres";
 import { parseFilters } from "@/features/anime/lib/parse-filters";
 
@@ -36,11 +48,18 @@ function expectAgreement(query: Query) {
 
   const serverView = {
     genre: server.genre ?? [],
+    tag: server.tag ?? [],
     format: server.format ?? [],
     status: server.status ?? [],
     season: server.season ?? "",
     year: server.year === undefined ? "" : String(server.year),
     country: server.country ?? "",
+    sort: server.sort ?? "",
+    score: server.score === undefined ? "" : String(server.score),
+    popularity: server.popularity === undefined ? "" : String(server.popularity),
+    length: server.length ?? "",
+    source: server.source ?? "",
+    decade: server.decade === undefined ? "" : String(server.decade),
     search: server.search ?? "",
     isAdult: server.isAdult === true,
   };
@@ -103,6 +122,65 @@ describe("parseFilters and getFilterState agree", () => {
     expect(expectAgreement({ format: ["TV", "TV", "MOVIE"] }).format).toEqual(["TV", "MOVIE"]);
   });
 
+  test("on lowercase enum params", () => {
+    const filters = expectAgreement({
+      genre: ["action", "sci-fi"],
+      format: ["tv_short"],
+      status: ["not_yet_released"],
+      season: "summer",
+      country: "jp",
+    });
+    expect(filters).toEqual({
+      genre: ["Action", "Sci-Fi"],
+      format: ["TV_SHORT"],
+      status: ["NOT_YET_RELEASED"],
+      season: "SUMMER",
+      country: "JP",
+    });
+  });
+
+  test("on manga formats", () => {
+    const filters = expectAgreement({ format: ["manga", "one_shot"] });
+    expect(filters.format).toEqual(["MANGA", "ONE_SHOT"]);
+  });
+
+  test("on tags", () => {
+    const filters = expectAgreement({ tag: ["Time Skip", "Isekai", "Time Skip"] });
+    expect(filters.tag).toEqual(["Time Skip", "Isekai"]);
+  });
+
+  test("on advanced filters", () => {
+    const filters = expectAgreement({
+      sort: "score",
+      score: "80",
+      popularity: "10000",
+      length: "medium",
+      source: "manga",
+      decade: "2010",
+    });
+    expect(filters).toEqual({
+      sort: "SCORE_DESC",
+      score: 80,
+      popularity: 10000,
+      length: "medium",
+      source: "MANGA",
+      decade: 2010,
+    });
+  });
+
+  test("drops invalid advanced filters", () => {
+    expect(
+      expectAgreement({
+        sort: "random",
+        score: "120",
+        popularity: "0",
+        length: "epic",
+        source: "book",
+        decade: "2005",
+      }),
+    ).toEqual({});
+  });
+
   test("on empty and whitespace-only values", () => {
     expect(expectAgreement({ genre: "", search: "   " })).toEqual({});
   });
@@ -113,8 +191,21 @@ describe("parseFilters and getFilterState agree", () => {
 });
 
 describe("readFilters", () => {
+  test("keeps format vocabularies separate by media type", () => {
+    expect(formatsForMediaType("ANIME")).toEqual([
+      "TV",
+      "TV_SHORT",
+      "MOVIE",
+      "SPECIAL",
+      "OVA",
+      "ONA",
+      "MUSIC",
+    ]);
+    expect(formatsForMediaType("MANGA")).toEqual(["MANGA", "NOVEL", "ONE_SHOT"]);
+  });
+
   test("ignores unknown params entirely", () => {
-    expect(readFilters(urlSource({ studio: "Mappa", sort: "SCORE" }))).toEqual({});
+    expect(readFilters(urlSource({ studio: "Mappa", sort: "random" }))).toEqual({});
   });
 
   test("rejects a year that is well-formed but out of range", () => {
@@ -137,6 +228,26 @@ describe("readFilters", () => {
 
     expect(readFilters(urlSource({ search })).search).toBe("x".repeat(MAX_SEARCH_CHARS));
     expect(readFilters(urlSource({ genre: [...genres] })).genre).toHaveLength(MAX_GENRE_FILTERS);
+  });
+
+  test("caps tags and drops oversized values", () => {
+    const tags = Array.from({ length: MAX_TAG_FILTERS + 1 }, (_, index) => `tag-${index}`);
+    expect(readFilters(urlSource({ tag: tags })).tag).toHaveLength(MAX_TAG_FILTERS);
+    expect(readFilters(urlSource({ tag: "x".repeat(MAX_TAG_CHARS + 1) })).tag).toBeUndefined();
+    expect(readFilters(urlSource({ tag: ["Time Skip", "Time Skip"] })).tag).toEqual(["Time Skip"]);
+  });
+
+  test("accepts either spelling and emits one canonical value", () => {
+    expect(readFilters(urlSource({ genre: ["Action", "action", "ACTION"] })).genre).toEqual([
+      "Action",
+    ]);
+    expect(readFilters(urlSource({ format: ["TV", "tv", "Tv"] })).format).toEqual(["TV"]);
+    expect(readFilters(urlSource({ status: ["FINISHED", "finished"] })).status).toEqual([
+      "FINISHED",
+    ]);
+    expect(readFilters(urlSource({ season: "summer" })).season).toBe("SUMMER");
+    expect(readFilters(urlSource({ country: "jp" })).country).toBe("JP");
+    expect(readFilters(urlSource({ format: "tv-short" })).format).toBeUndefined();
   });
 
   test("normalizes action arguments as untrusted data", () => {
@@ -168,6 +279,31 @@ describe("readFilters", () => {
   });
 });
 
+describe("filterParamValue", () => {
+  test("writes enum filters lowercase and leaves free text alone", () => {
+    expect(filterParamValue("genre", "Sci-Fi")).toBe("sci-fi");
+    expect(filterParamValue("genre", "Slice of Life")).toBe("slice of life");
+    expect(filterParamValue("format", "TV_SHORT")).toBe("tv_short");
+    expect(filterParamValue("status", "NOT_YET_RELEASED")).toBe("not_yet_released");
+    expect(filterParamValue("season", "SUMMER")).toBe("summer");
+    expect(filterParamValue("country", "JP")).toBe("jp");
+    expect(filterParamValue("length", "very-long")).toBe("very-long");
+    expect(filterParamValue("source", "LIGHT_NOVEL")).toBe("light_novel");
+    expect(filterParamValue("sort", "SCORE_DESC")).toBe("score");
+    expect(filterParamValue("search", "Attack on Titan")).toBe("Attack on Titan");
+    expect(filterParamValue("year", "2026")).toBe("2026");
+  });
+
+  test("compares enum params case-insensitively so a chip can remove its param", () => {
+    expect(isSameFilterParam("format", "tv", "TV")).toBe(true);
+    expect(isSameFilterParam("format", "tv_short", "TV_SHORT")).toBe(true);
+    expect(isSameFilterParam("genre", "sci-fi", "Sci-Fi")).toBe(true);
+    expect(isSameFilterParam("season", "summer", "SUMMER")).toBe(true);
+    expect(isSameFilterParam("country", "jp", "JP")).toBe(true);
+    expect(isSameFilterParam("search", "attack", "Attack")).toBe(false);
+  });
+});
+
 describe("buildFilterHash", () => {
   test("is empty for no filters", () => {
     expect(buildFilterHash({})).toBe("");
@@ -177,6 +313,23 @@ describe("buildFilterHash", () => {
     const a = buildFilterHash({ genre: ["Action", "Comedy"], format: ["TV"] });
     const b = buildFilterHash({ format: ["TV"], genre: ["Comedy", "Action"] });
     expect(a).toBe(b);
+  });
+
+  test("includes tags", () => {
+    expect(buildFilterHash({ tag: ["Time Skip"] })).toBe("tag=Time%20Skip");
+  });
+
+  test("includes advanced filters", () => {
+    expect(
+      buildFilterHash({
+        sort: "SCORE_DESC",
+        score: 80,
+        popularity: 10_000,
+        length: "medium",
+        source: "MANGA",
+        decade: 2010,
+      }),
+    ).toBe("decade=2010;length=medium;popularity=10000;score=80;sort=SCORE_DESC;source=MANGA");
   });
 
   test("distinguishes different filter sets", () => {

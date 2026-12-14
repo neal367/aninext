@@ -18,14 +18,18 @@ import { useFilterActions } from "../hooks/use-filter-actions";
 import { useFilterState } from "../hooks/use-filter-state";
 import { FilterSidebarContent } from "./filter-sidebar";
 
-import type { AnimeCollection } from "@/features/anime/types/anime";
+import type { BrowseCollection, MediaType, TagOption } from "@/features/anime/types/anime";
 
 export function MobileFilterDrawer({
   genres,
+  tags,
   collection,
+  mediaType = "ANIME",
 }: {
   genres: readonly string[];
-  collection: AnimeCollection;
+  tags: TagOption[];
+  collection: BrowseCollection;
+  mediaType?: MediaType;
 }) {
   "use memo";
   const [open, setOpen] = useState(false);
@@ -62,8 +66,10 @@ export function MobileFilterDrawer({
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-signal/60">
           <FilterSidebarContent
             genres={genres}
+            tags={tags}
             mobile
             collection={collection}
+            mediaType={mediaType}
             state={state}
             actions={actions}
           />

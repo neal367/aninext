@@ -12,7 +12,7 @@ import { normalizeFilters } from "@/features/anime/lib/filter-core";
 import { collectionJsonLd } from "@/features/anime/lib/json-ld";
 import { getCurrentSeason } from "@/features/anime/lib/season";
 
-import type { AnimeCollection, AnimeFilters } from "@/features/anime/types/anime";
+import type { AnimeFilters, BrowseCollection, MediaType } from "@/features/anime/types/anime";
 import type { ReactNode } from "react";
 
 export type BrowsePage = {
@@ -54,17 +54,19 @@ async function assertNotBot(): Promise<void> {
 }
 
 export async function renderBrowsePage(
-  collection: AnimeCollection,
+  collection: BrowseCollection,
   filters: AnimeFilters,
   page: number,
   perPage: number,
+  mediaType: MediaType = "ANIME",
 ): Promise<BrowsePage> {
-  const request = resolveBrowseRequest(collection, page, perPage);
+  const request = resolveBrowseRequest(collection, page, perPage, mediaType);
   if (!request) throw new Error("Invalid browse collection");
 
   const safeCollection = request.collection;
   const safePage = request.page;
   const safePerPage = request.perPage;
+  const safeMediaType = request.mediaType;
   const safeFilters = normalizeFilters(filters);
 
   await assertNotBot();
@@ -78,13 +80,17 @@ export async function renderBrowsePage(
     return { hasMore: false, hasItems: false, node: <MediaGrid items={[]} /> };
   }
 
-  const currentSeason = safeCollection === "popular" ? await getRequestSeason() : undefined;
+  const currentSeason =
+    safeCollection === "popular" && safeMediaType === "ANIME"
+      ? await getRequestSeason()
+      : undefined;
   const { items, pageInfo } = await getBrowseCollection(
     safeCollection,
     safeFilters,
     safePage,
     safePerPage,
     currentSeason,
+    safeMediaType,
   );
   const visibleItems = isTop100 ? items.slice(0, 100 - (safePage - 1) * safePerPage) : items;
   const canLoadNextPage = !isTop100 || (safePage + 1) * safePerPage <= 100;
@@ -97,10 +103,15 @@ export async function renderBrowsePage(
     hasItems: visibleItems.length > 0,
     jsonLd:
       safePage === 1 && visibleItems.length > 0
-        ? collectionJsonLd(safeCollection, visibleItems, {
-            page: safePage,
-            perPage: safePerPage,
-          })
+        ? collectionJsonLd(
+            safeCollection,
+            visibleItems,
+            {
+              page: safePage,
+              perPage: safePerPage,
+            },
+            safeMediaType,
+          )
         : null,
     node: (
       <MediaGrid

@@ -1,0 +1,75 @@
+import { MAX_SEARCH_CHARS } from "./filter-limits";
+import { isGenre } from "./genres";
+
+import type { Route } from "next";
+
+export type SearchType = "all" | "anime" | "manga" | "characters" | "staff" | "studios";
+
+export interface SearchParamsState {
+  query: string;
+  type: SearchType;
+  page: number;
+  year?: number | undefined;
+  score?: number | undefined;
+  genre?: string | undefined;
+}
+
+export const SEARCH_TYPE_TABS: readonly { value: SearchType; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "anime", label: "Anime" },
+  { value: "manga", label: "Manga" },
+  { value: "characters", label: "Characters" },
+  { value: "staff", label: "Staff" },
+  { value: "studios", label: "Studios" },
+];
+
+const TYPE_VALUES = new Set(SEARCH_TYPE_TABS.map((tab) => tab.value));
+
+function firstString(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+export function parseSearchParams(
+  searchParams: Record<string, string | string[] | undefined>,
+): SearchParamsState {
+  const query = (firstString(searchParams["q"]) ?? "").trim().slice(0, MAX_SEARCH_CHARS);
+  const rawType = (firstString(searchParams["type"]) ?? "").trim().toLowerCase();
+  const type = (TYPE_VALUES.has(rawType as SearchType) ? rawType : "all") as SearchType;
+
+  const pageValue = firstString(searchParams["page"]) ?? "";
+  const page = /^\d+$/.test(pageValue) ? Math.min(100, Math.max(1, Number(pageValue))) : 1;
+
+  const yearValue = firstString(searchParams["year"]) ?? "";
+  const year =
+    /^\d{4}$/.test(yearValue) && Number(yearValue) >= 1900 && Number(yearValue) <= 2100
+      ? Number(yearValue)
+      : undefined;
+
+  const scoreValue = firstString(searchParams["score"]) ?? "";
+  const score =
+    /^\d{1,3}$/.test(scoreValue) && Number(scoreValue) >= 0 && Number(scoreValue) <= 100
+      ? Number(scoreValue)
+      : undefined;
+
+  const rawGenre = firstString(searchParams["genre"]) ?? "";
+  const genre = isGenre(rawGenre) ? rawGenre : undefined;
+
+  return { query, type, page, year, score, genre };
+}
+
+/** Defaults stay out of the URL; the query itself is always preserved. */
+export function searchHref(params: SearchParamsState): Route<string> {
+  const search = new URLSearchParams();
+  if (params.query) search.set("q", params.query);
+  if (params.type !== "all") search.set("type", params.type);
+  if (params.page > 1) search.set("page", String(params.page));
+  if (params.year !== undefined) search.set("year", String(params.year));
+  if (params.score !== undefined) search.set("score", String(params.score));
+  if (params.genre) search.set("genre", params.genre);
+  const query = search.toString();
+  return `/search${query ? `?${query}` : ""}` as Route<string>;
+}
+
+export function isMediaSearch(type: SearchType): type is "anime" | "manga" {
+  return type === "anime" || type === "manga";
+}

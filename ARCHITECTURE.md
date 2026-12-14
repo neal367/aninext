@@ -8,7 +8,7 @@
 
 **Scope**: The full consumer-facing site — homepage, six browse collections, anime detail, airing schedule. **Read-only.** No auth, no user accounts, no favorites, no watchlist, no mutations of any kind. Every Server Function in this document exists to _render a page of results_, never to write data. If personalization is added later, it's a new phase with its own design, not a deferred stub living in this one.
 
-**Conscious MVP deferrals** (see §3.22): tag-based filtering (`tag`/`tag_in`) and studio filtering (requires the `Studio.media` connection, not a direct `Media` filter arg). Multi-genre filtering (`genre_in`) was implemented after this plan was written. Each deferred item has a stated migration path.
+**Conscious MVP deferrals** (see §3.22): studio filtering (requires the `Studio.media` connection, not a direct `Media` filter arg). Multi-genre filtering (`genre_in`), tag filtering (`tag_in`), and global search were implemented after this plan was written. Each remaining deferred item has a stated migration path.
 
 ---
 
@@ -36,7 +36,7 @@ app/
   error.tsx                         # Route-level error UI
   not-found.tsx                     # Site-styled 404
   icon.tsx  manifest.ts  robots.ts  # Metadata routes
-  sitemap.ts                        # Static: routes + top ~260 detail pages
+  sitemap.ts                        # Static: routes + capped anime/manga detail pages
   (browse)/
     anime/
       page.tsx                      # /anime → permanentRedirect('/anime/trending')
@@ -48,11 +48,36 @@ app/
       seasonal/     page.tsx  layout.tsx
       [id]/
         page.tsx                    # /anime/[id] — detail page
+        franchise/page.tsx          # /anime/[id]/franchise — watch order
+        calendar.ics/route.ts       # /anime/[id]/calendar.ics — episode feed
+        not-found.tsx
+    manga/
+      page.tsx                      # /manga → permanentRedirect('/manga/trending')
+      trending/     page.tsx  layout.tsx
+      popular/      page.tsx  layout.tsx
+      top100/       page.tsx  layout.tsx
+      upcoming/     page.tsx  layout.tsx
+      newest/       page.tsx  layout.tsx
+      [id]/
+        page.tsx                    # /manga/[id] — manga detail page
+        franchise/page.tsx          # /manga/[id]/franchise — read order
         not-found.tsx
     airing/
       page.tsx                      # /airing → redirects to a clean day path
       layout.tsx
       [day]/page.tsx                # /airing/YYYY-MM-DD
+    character/
+      top/page.tsx                  # /character/top — most-favourited characters
+      [id]/page.tsx
+    staff/
+      top/page.tsx                  # /staff/top — most-favourited staff
+      [id]/page.tsx
+    genre/
+      [genre]/page.tsx              # /genre/[genre] — anime + manga picks
+    search/
+      page.tsx                      # /search — typed, filterable search
+    user/
+      [name]/page.tsx               # /user/[name] — public AniList profile
 
 features/
   anime/
@@ -417,24 +442,38 @@ export default function AnimeIndexPage() {
 ### 3.2 URL Design
 
 ```text
-/anime/trending?genre=Action&format=TV
+/anime/trending?genre=action&format=tv
+/anime/trending?tag=Isekai
+/anime/trending?sort=score&score=80&length=medium
+/reviews
+/rankings?season=fall&year=2026
+/airing/calendar.ics
 /anime/top100?search=Attack
-/anime/popular?season=SUMMER&year=2026&genre=Comedy
-/anime/upcoming?format=MOVIE&format=OVA
-/anime/alltimepopular?country=JP
+/anime/popular?season=summer&year=2026&genre=comedy
+/anime/upcoming?format=movie&format=ova
+/anime/alltimepopular?country=jp
 ```
 
-| Param     | Type               | AniList arg                | Notes                                                                                                                                                         |
-| --------- | ------------------ | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `genre`   | string, repeatable | `genre_in: [String]`       | Multi-select checkboxes; repeated `?genre=` values collect into one array (§3.22).                                                                            |
-| `format`  | string, repeatable | `format_in: [MediaFormat]` | UI is checkboxes, so this maps to the **list** arg, not singular `format` — multiple `?format=` values collect into one `format_in` array.                    |
-| `status`  | string, repeatable | `status_in: [MediaStatus]` | Same reasoning as `format` — checkboxes map to `_in`.                                                                                                         |
-| `year`    | number             | `seasonYear`               | Only meaningful alongside `season` per AniList's own docs ("Requires season argument").                                                                       |
-| `season`  | string             | `season`                   | `WINTER \| SPRING \| SUMMER \| FALL`                                                                                                                          |
-| `country` | string             | `countryOfOrigin`          | ISO 3166-1 alpha-2 (`JP`, `KR`, `CN`) — AniList's `CountryCode` enum.                                                                                         |
-| `search`  | string             | `search`                   | Free text, scoped within the collection's other args.                                                                                                         |
-| `isAdult` | boolean            | `isAdult`                  | Default `false` on every collection.                                                                                                                          |
-| `page`    | number             | —                          | See §3.8 — **not** forwarded to AniList as a page-1-through-N URL; it exists only to seed the client accumulator on a fresh load, not for classic pagination. |
+Enum-valued params (`genre`, `format`, `status`, `season`, `country`, `length`, `source`) are written lowercase for readable URLs. Parsing is case-insensitive and normalises to the canonical AniList value, so old uppercase links still resolve. `sort` uses friendly aliases (`trending`, `popular`, `score`, `newest`, `oldest`); `score`, `popularity`, and `decade` are numeric. Free-text `search` keeps the visitor's casing. Tags keep their canonical AniList casing (`?tag=Isekai`) because the vocabulary is live rather than a closed enum; at most three are accepted.
+
+| Param        | Type               | AniList arg                   | Notes                                                                                                                                                         |
+| ------------ | ------------------ | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `genre`      | string, repeatable | `genre_in: [String]`          | Multi-select checkboxes; repeated `?genre=` values collect into one array (§3.22).                                                                            |
+| `tag`        | string, repeatable | `tag_in: [String]`            | AniList media tags (max 3), e.g. `?tag=Isekai`; backed by a searchable picker and `/tag/{name}` landing pages.                                                |
+| `format`     | string, repeatable | `format_in: [MediaFormat]`    | Written lowercase (`tv_short`) and normalised to AniList's uppercase enum. Multiple values map to `format_in`.                                                |
+| `status`     | string, repeatable | `status_in: [MediaStatus]`    | Same reasoning as `format` — checkboxes map to `_in`.                                                                                                         |
+| `year`       | number             | `seasonYear`                  | Only meaningful alongside `season` per AniList's own docs ("Requires season argument").                                                                       |
+| `season`     | string             | `season`                      | `WINTER \| SPRING \| SUMMER \| FALL`                                                                                                                          |
+| `country`    | string             | `countryOfOrigin`             | ISO 3166-1 alpha-2 (`JP`, `KR`, `CN`) — AniList's `CountryCode` enum.                                                                                         |
+| `sort`       | string             | `sort`                        | Friendly alias: `trending`, `popular`, `score`, `newest`, `oldest`; absent means the collection's configured order.                                           |
+| `score`      | number             | `averageScore_greater`        | Minimum average score (0–100). The query sends `score - 1` so the bound is inclusive.                                                                         |
+| `popularity` | number             | `popularity_greater`          | Minimum list popularity. The query sends `popularity - 1` so the bound is inclusive.                                                                          |
+| `length`     | string             | `episodes_greater`/`_lesser`  | `short` (≤12), `medium` (13–24), `long` (25–49), `very-long` (50+).                                                                                           |
+| `source`     | string             | `source`                      | `manga`, `light_novel`, `original`, `visual_novel`, `video_game`, `novel`, `web_novel`, `other`.                                                              |
+| `decade`     | number             | `startDate_greater`/`_lesser` | Decade start year (e.g. `2020`); maps to start-date bounds for that decade.                                                                                   |
+| `search`     | string             | `search`                      | Free text, scoped within the collection's other args.                                                                                                         |
+| `isAdult`    | boolean            | `isAdult`                     | Default `false` on every collection.                                                                                                                          |
+| `page`       | number             | —                             | See §3.8 — **not** forwarded to AniList as a page-1-through-N URL; it exists only to seed the client accumulator on a fresh load, not for classic pagination. |
 
 **Studio filtering** is deferred — AniList's `Media` query has no `studio` filter arg. See §3.22 for the `Studio.media` migration path.
 
@@ -809,7 +848,9 @@ export function getCollectionMetadata(collection: AnimeCollection): Metadata {
 ### 3.22 Future Extensibility
 
 - **Multi-genre** (done): `?genre=` is repeatable, parsed into `AnimeFilters.genre: string[]`, and sent as `genre_in: [String]`; the sidebar uses checkboxes.
-- **Tag filters**: add `tag` / `tag_in` (AniList media tags, distinct from genres) — same shape as format/status.
+- **Tag filters** (done): `?tag=` is repeatable (max 3), parsed into `AnimeFilters.tag: string[]`, sent as `tag_in: [String]`, and backed by a searchable picker over the cached `MediaTagCollection` vocabulary. `/tag/{name}` is a focused landing page; “Open with filters” hands off to `/anime/trending?tag=…`.
+- **Global search** (done): `/search?q=` fans out to `Page.media`, `Page.characters`, `Page.staff`, and `Page.studios` in one cached request; the ⌘K palette submits to it.
+- **Advanced filters** (done): sort aliases, minimum score/popularity, episode-length buckets, source material, and decade map to `MediaSort`, `averageScore_greater`, `popularity_greater`, `episodes_*`, `source`, and `startDate_*`.
 - **Studio filter**: implement the `Studio.media` branch sketched in §3.7. Two blockers, both open: resolving a studio _name_ to the right `Studio` node needs its own type-ahead (AniList's `Studio(search: ...)` returns a best-effort match, not a guaranteed unique result), and `Studio.media` is a bare `MediaConnection` supporting only `sort`/`page`/`perPage` — it cannot combine with the genre/format/status/country/search filters (see §3.7's "picks the root field at request time" note). Until both are resolved the `studio` param is deliberately **not parsed** in `parse-filters.ts` and not part of `AnimeFilters` — an incoming `?studio=` is ignored server-side, and `buildFilterHash` never sees it (no phantom cache entries). Migration checklist when built: add `studio` back to `parseFilters`/`AnimeFilters`/`buildFilterHash`, implement the `Studio.media` root branch in `anime-queries.ts` (same `{ items, pageInfo }` return shape), decide the studio-vs-other-filters combination policy, and add a `?studio=` e2e case.
 - **Sort by date**: `START_DATE_DESC` / `END_DATE_DESC` as additional collection variants.
 - **New collections**: one `collection-config.ts` entry + one route folder — additive by design (§3.5).
@@ -855,6 +896,11 @@ All server components, each async and independently fetching. No client componen
 100% server. This is a direct consequence of removing favorites/watchlist from scope — the earlier draft's only client component on this page was a `FavoriteButton`.
 
 ### 4.5 AniList Query Plan (see §4.6 for the batching decision)
+
+The Related section links to `/anime/[id]/franchise`, which reuses the relation
+edges in a smaller `Franchise` query (title metadata + relations only) and sorts
+anime entries chronologically by start date. Manga and novel nodes stay out of
+the timeline because they have no internal detail route.
 
 > **Implemented deviation**: the live page uses one cached `AnimePageBatch` query
 > (`ANIME_PAGE_BATCH_QUERY` in `features/anime/anime-queries.ts`) that selects the
@@ -1008,11 +1054,15 @@ query AnimeRecommendations($id: Int, $page: Int) {
 ```graphql
 query AnimeReviews($id: Int, $page: Int) {
   Media(id: $id) {
-    reviews(page: $page, perPage: 5, sort: [RATING_DESC]) {
+    reviews(page: $page, perPage: 3, sort: [RATING_DESC]) {
       nodes {
         id
         summary
+        rating
+        ratingAmount
         score
+        createdAt
+        siteUrl
         user {
           name
           avatar {
@@ -1040,7 +1090,7 @@ query AnimeAiringSchedule($id: Int) {
 
 ### 4.6 Query Batching Strategy
 
-The original plan split every section below the hero into its own `Media(id: $id) { <one field> }` query. The implementation now makes **one** `AnimePageBatch` request that selects the hero fields and every connection together (`ANIME_PAGE_BATCH_QUERY` in `features/anime/anime-queries.ts`), cached as a single entry.
+The original plan split every section below the hero into its own `Media(id: $id) { <one field> }` query. The implementation now makes **one** `AnimePageBatch` request that selects the hero fields and every connection together (`ANIME_PAGE_BATCH_QUERY` in `features/anime/anime-queries.ts`), cached as a single entry. The batch also carries tags, stats/rankings, and the top three reviews, so the richer detail page still costs one origin call.
 
 This is a deliberate degradation-mode tradeoff:
 
@@ -1060,8 +1110,22 @@ One `getAnimePageBatch(id)` entry carries the union of these tags and uses the `
 | Relations       | `anime:sub:{id}:relations` |
 | Recommendations | `anime:sub:{id}:recs`      |
 | Airing schedule | `anime:sub:{id}:airing`    |
+| Tags            | `anime:sub:{id}:tags`      |
+| Stats & ranks   | `anime:sub:{id}:stats`     |
+| Reviews         | `anime:sub:{id}:reviews`   |
 
 Per-ID tagging means a future need to force-refresh one title's data (e.g., after a correction) never has to touch any other title's cache. Invalidating any one section tag currently drops the whole batch, which is acceptable for a batched read: the next request refills all sections from the same origin call.
+
+Entity profiles are separate cached reads with their own tags, using the same `detail` profile:
+
+| Route                   | Logical cacheTag           |
+| ----------------------- | -------------------------- |
+| `/staff/{id}`           | `anime:staff:profile:{id}` |
+| `/character/{id}`       | `anime:character:{id}`     |
+| `/studio/{id}`          | `anime:studio:{id}`        |
+| `/anime/{id}/franchise` | `anime:franchise:{id}`     |
+
+They link back into the anime graph: a staff profile lists production and voice roles, a character profile lists appearances and per-title voice actors, and a studio profile lists its main productions.
 
 ### 4.8 Prefetch Architecture
 
@@ -1120,6 +1184,85 @@ Covered by §1.1.
 ### 4.22 Architectural Rationale for Next.js 16.5
 
 This page is the clearest case for Stream-over-Block: nothing here should trigger `export const instant = false`. A slightly-stale cached hero streaming in instantly is strictly better UX than making every detail-page navigation wait on seven parallel AniList queries.
+
+### 4.23 Manga detail (`/manga/[id]`)
+
+The manga page is the same detail architecture as anime, with its own cached
+batch (`getMangaPageBatch`) and no airing or streaming reads:
+
+- `MediaHero` is shared; for manga it swaps episodes/duration for
+  chapters/volumes, shows publishing status, and credits primary authors.
+- The About panel holds the full synopsis plus publication dates, chapters,
+  volumes, country, source, and author links.
+- Characters, staff, relations, stats, tags, reviews, recommendations, and
+  links reuse the existing section components. Tags and genres link into the
+  manga browse filters.
+- `/manga/[id]/franchise` calls `getFranchise(id, "MANGA")` and filters the
+  timeline to manga relations.
+- JSON-LD uses `Book`; canonical is `/manga/{id}`. Anime relations to manga
+  nodes now stay internal through `mediaHref`, and the global review index
+  includes both media types.
+
+### 4.24 Manga browse (`/manga/*`)
+
+Manga reuses the browse shell, filter parser, infinite scroll, and Server
+Action pagination. The media type is part of the route and of the cache key:
+
+- Collections are `trending`, `popular`, `top100`, `upcoming`, and `newest`
+  (`MANGA_COLLECTIONS`); there is no seasonal manga shelf.
+- `getBrowseCollection` takes a `MediaType`, sets `type: $type`, and drops
+  anime-only arguments (season, episode length). Manga year filters map to
+  `startDate_greater/lesser` because manga has no `seasonYear`.
+- The sidebar swaps the format vocabulary (`Manga`, `Novel`, `One-shot`) and
+  hides Season/Length. Everything else — genre, tag, status, year, origin,
+  source, score, popularity, decade, adult — is shared.
+- Cache tags and session keys are namespaced (`anime:browse:manga:*`) so the
+  same collection name can exist for both types.
+- `/search` and the ⌘K palette now return manga alongside anime; manga tags
+  and genres link to `/manga/trending?tag=` / `?genre=`.
+- The sitemap includes manga collection routes and a capped set of manga
+  detail pages.
+
+### 4.25 Public profiles (`/user/[name]`)
+
+Profiles are a read-only view over AniList's public user data:
+
+- `getUserProfile(name)` fetches the profile, statistics, and favourites in
+  one cached request. Aggregates are already computed by AniList, so the page
+  does not walk list entries to build them.
+- `getUserList(name, type, status, page)` uses `Page.mediaList` rather than
+  `MediaListCollection`: public lists can contain thousands of entries, and
+  pagination keeps one page (~25 rows) per cache entry.
+- URL params are `type=anime|manga`, `status=current|completed|planning|paused|dropped|repeating`,
+  and `page`. Defaults stay out of the URL.
+- Private or missing lists render an empty state, not an error. Missing users
+  call `notFound()`.
+- Profile pages are `noindex`; review author names link to them.
+- Cache tags are scoped per user and per list page:
+  `anime:user:{name}`, `anime:user:{name}:insights`, and
+  `anime:user:{name}:list:{type}:{status}:{page}`.
+- Insights use `statuses` and `releaseYears` only. AniList's heavier
+  `genres` / `scores` / `formats` aggregates can time out for users with very
+  large lists, so they are deliberately not in the profile path.
+
+### 4.26 Additional read-only surfaces
+
+- **Studio catalogs** (`/studio/[id]`): `Studio.media` supports sort, page,
+  and `isMain`; the page adds Popular/Top rated/Newest/Oldest, main/all credits,
+  and pagination.
+- **Genre pages** (`/genre/[genre]`): one request aliases anime and manga
+  `Page.media(genre_in:)` results; genre pills link here instead of directly to
+  browse filters.
+- **Top people** (`/character/top`, `/staff/top`): `Page.characters/staff`
+  sorted by `FAVOURITES_DESC`, paginated 50 at a time.
+- **Advanced search** (`/search`): typed tabs for anime, manga, characters,
+  staff, and studios. Anime/manga results support genre, year, and minimum
+  score filters plus pagination; the All tab keeps the original fan-out.
+- **Mixed franchises**: `buildFranchiseEntries(..., includeAll)` can include
+  both anime and manga; the franchise pages expose an “Anime + manga” toggle.
+- **Per-title calendar** (`/anime/[id]/calendar.ics`): one cached read of the
+  title's upcoming `airingSchedule`, rendered through the same ICS builder as
+  the global airing calendar.
 
 ---
 
@@ -1284,21 +1427,31 @@ export const ANIME_CACHE = {
   browseCollection: (collection: AnimeCollection, hash: string) =>
     `anime:browse:${collection}:${hash}` as const,
   homeFeed: "anime:home:feed",
+  tags: "anime:tags",
+  search: "anime:search",
+  reviewsIndex: (page: number) => `anime:reviews:index:${page}` as const,
+  review: (id: number) => `anime:review:${id}` as const,
+  rankings: (season: string, year: number) => `anime:rankings:${season}:${year}` as const,
+  birthdays: "anime:birthdays",
   detail: (id: number) => `anime:detail:${id}` as const,
   characters: (id: number) => `anime:characters:${id}` as const,
   staff: (id: number) => `anime:staff:${id}` as const,
-  subSection: (id: number, section: "relations" | "recs" | "airing") =>
-    `anime:sub:${id}:${section}` as const,
-  airingDay: (date: string, windowStart: number) =>
-    `anime:airing:day:${date}:${windowStart}` as const,
+  staffProfile: (id: number) => `anime:staff:profile:${id}` as const,
+  characterProfile: (id: number) => `anime:character:${id}` as const,
+  studioProfile: (id: number) => `anime:studio:${id}` as const,
+  subSection: (
+    id: number,
+    section: "relations" | "recs" | "airing" | "tags" | "stats" | "reviews",
+  ) => `anime:sub:${id}:${section}` as const,
   airingWeekItems: (windowStart: number) =>
     `anime:airing:day:week:${windowStart}:${windowStart}` as const,
+  airingDayItems: (windowStart: number) => `anime:airing:day:full:${windowStart}` as const,
   airingWeek: (day: string, offsetMinutes: number) =>
     `anime:airing:day:week:${day}:${offsetMinutes}` as const,
 } as const;
 ```
 
-No `favorites` / `watchlist` / `user-*` entries — there is nothing in this codebase that would ever call `updateTag()` on them, since there are no user mutations in scope at all. There is also no `genres` entry: AniList's genre list is a closed set of nineteen values served from the `GENRES` constant in `lib/genres.ts`, so it never costs an origin call and never needs expiring. `tests/anime-cache.test.ts` pins the exact strings, so renaming a tag is caught as the cache-contract change it is.
+No `favorites` / `watchlist` / `user-*` entries — there is nothing in this codebase that would ever call `updateTag()` on them, since there are no user mutations in scope at all. There is also no `genres` entry: AniList's genre list is a closed set of nineteen values served from the `GENRES` constant in `lib/genres.ts`, so it never costs an origin call and never needs expiring. The tag vocabulary is different: it is a live AniList collection, so it gets `anime:tags` and the `static` profile. `tests/anime-cache.test.ts` pins the exact strings, so renaming a tag is caught as the cache-contract change it is.
 
 ### 6.4 Type Definitions (`features/anime/types/anime.ts`)
 

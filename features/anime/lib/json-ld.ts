@@ -1,9 +1,20 @@
 import { SITE_URL } from "@/lib/site";
 
-import { COLLECTIONS } from "./collection-config";
-import { getMediaTitle, stripHtml } from "./media-helpers";
+import { getCollectionDisplayConfig } from "./collection-config";
+import { getMediaTitle, getTitle, stripHtml } from "./media-helpers";
 
-import type { AnimeCollection, Media } from "../types/anime";
+import type {
+  BrowseCollection,
+  CharacterProfile,
+  FuzzyDate,
+  Media,
+  MediaType,
+  Review,
+  StaffEdge,
+  StaffProfile,
+  StudioProfile,
+  UserProfile,
+} from "../types/anime";
 
 /**
  * schema.org graphs for the three page shapes.
@@ -24,7 +35,7 @@ export function websiteJsonLd(): JsonLdObject {
     name: "AniNext",
     url: SITE_URL,
     inLanguage: "en",
-    description: "What to watch next. A quiet index of anime worth your evening.",
+    description: "What to watch next. A quiet index of anime and manga worth your evening.",
     // Search lives on the collection routes (`?search=`), so the action points
     // at the default collection rather than the homepage.
     potentialAction: {
@@ -66,22 +77,146 @@ export function animeJsonLd(media: Media): JsonLdObject {
   };
 }
 
+export function mangaJsonLd(media: Media, authors: StaffEdge[] = []): JsonLdObject {
+  const image = media.bannerImage ?? media.coverImage.extraLarge ?? media.coverImage.large;
+  const description = stripHtml(media.description)?.slice(0, MAX_DESCRIPTION_CHARS);
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "Book",
+    name: getMediaTitle(media),
+    url: `${SITE_URL}/manga/${media.id}`,
+    ...(image ? { image } : {}),
+    ...(description ? { description } : {}),
+    ...(media.genres.length > 0 ? { genre: media.genres } : {}),
+    ...(media.startDate?.year ? { datePublished: String(media.startDate.year) } : {}),
+    ...(authors.length > 0
+      ? {
+          author: authors.map((edge) => ({
+            "@type": "Person",
+            name: edge.node.name.full,
+          })),
+        }
+      : {}),
+  };
+}
+
 export function collectionJsonLd(
-  collection: AnimeCollection,
+  collection: BrowseCollection,
   items: Media[],
   { page = 1, perPage = 25 }: { page?: number; perPage?: number } = {},
+  mediaType: MediaType = "ANIME",
 ): JsonLdObject {
+  const config = getCollectionDisplayConfig(collection, mediaType);
+  const base = mediaType === "MANGA" ? "manga" : "anime";
   return {
     "@context": "https://schema.org",
     "@type": "ItemList",
-    name: COLLECTIONS[collection].title,
-    url: `${SITE_URL}/anime/${collection}`,
+    name: config.title,
+    url: `${SITE_URL}/${base}/${collection}`,
     numberOfItems: items.length,
     itemListElement: items.map((media, index) => ({
       "@type": "ListItem",
       position: (page - 1) * perPage + index + 1,
-      url: `${SITE_URL}/anime/${media.id}`,
+      url: `${SITE_URL}/${base}/${media.id}`,
       name: getMediaTitle(media),
     })),
+  };
+}
+
+function birthDate(date: FuzzyDate | undefined): string | undefined {
+  if (!date?.year || !date.month || !date.day) return undefined;
+  const month = String(date.month).padStart(2, "0");
+  const day = String(date.day).padStart(2, "0");
+  return `${date.year}-${month}-${day}`;
+}
+
+export function staffJsonLd(staff: StaffProfile): JsonLdObject {
+  const image = staff.image.large ?? staff.image.medium;
+  const description = stripHtml(staff.description)?.slice(0, MAX_DESCRIPTION_CHARS);
+  const birth = birthDate(staff.dateOfBirth);
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    name: staff.name.full,
+    url: `${SITE_URL}/staff/${staff.id}`,
+    ...(image ? { image } : {}),
+    ...(description ? { description } : {}),
+    ...(birth ? { birthDate: birth } : {}),
+    ...(staff.primaryOccupations?.length ? { jobTitle: staff.primaryOccupations } : {}),
+  };
+}
+
+export function characterJsonLd(character: CharacterProfile): JsonLdObject {
+  const image = character.image.large ?? character.image.medium;
+  const description = stripHtml(character.description)?.slice(0, MAX_DESCRIPTION_CHARS);
+  const birth = birthDate(character.dateOfBirth);
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    name: character.name.full,
+    url: `${SITE_URL}/character/${character.id}`,
+    ...(image ? { image } : {}),
+    ...(description ? { description } : {}),
+    ...(birth ? { birthDate: birth } : {}),
+  };
+}
+
+export function studioJsonLd(studio: StudioProfile): JsonLdObject {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: studio.name,
+    url: `${SITE_URL}/studio/${studio.id}`,
+    description: `${studio.name} — anime productions, profile and works.`,
+  };
+}
+
+export function userJsonLd(user: UserProfile): JsonLdObject {
+  const image = user.avatar.large ?? user.avatar.medium;
+  const description = stripHtml(user.about)?.slice(0, MAX_DESCRIPTION_CHARS);
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    name: user.name,
+    url: `${SITE_URL}/user/${encodeURIComponent(user.name)}`,
+    ...(image ? { image } : {}),
+    ...(description ? { description } : {}),
+    ...(user.siteUrl ? { sameAs: user.siteUrl } : {}),
+  };
+}
+
+export function reviewJsonLd(review: Review): JsonLdObject {
+  const media = review.media;
+  const description = stripHtml(review.summary)?.slice(0, MAX_DESCRIPTION_CHARS);
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "Review",
+    ...(media
+      ? {
+          itemReviewed: {
+            "@type": media.type === "MANGA" ? "Book" : "TVSeries",
+            name: getTitle(media.title),
+            url: `${SITE_URL}/${media.type === "MANGA" ? "manga" : "anime"}/${media.id}`,
+          },
+        }
+      : {}),
+    author: { "@type": "Person", name: review.user.name },
+    ...(review.score !== undefined
+      ? {
+          reviewRating: {
+            "@type": "Rating",
+            ratingValue: review.score,
+            bestRating: 100,
+            worstRating: 0,
+          },
+        }
+      : {}),
+    ...(description ? { reviewBody: description } : {}),
+    ...(review.createdAt ? { datePublished: new Date(review.createdAt * 1000).toISOString() } : {}),
   };
 }

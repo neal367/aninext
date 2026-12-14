@@ -54,16 +54,23 @@ const KINDS = new Set<string>(["rate_limited", "outage", "graphql", "network", "
  * second copy fails the check even though the object *is* an AniListError. That
  * silently degraded every panel to the generic fallback.
  */
-export function sourceErrorInfo(error: unknown): SourceErrorInfo | null {
-  if (typeof error !== "object" || error === null) return null;
-  const candidate = error as Partial<AniListError>;
-  if (candidate.name !== "AniListError") return null;
-  if (typeof candidate.kind !== "string" || !KINDS.has(candidate.kind)) return null;
-  return {
-    kind: candidate.kind,
-    message: typeof candidate.message === "string" ? candidate.message : "AniList request failed",
-    retryAfterSeconds: candidate.retryAfterSeconds,
-  };
+export function sourceErrorInfo(error: unknown, depth = 0): SourceErrorInfo | null {
+  if (depth > 3 || typeof error !== "object" || error === null) return null;
+  const candidate = error as Partial<AniListError> & { cause?: unknown };
+  if (
+    candidate.name === "AniListError" &&
+    typeof candidate.kind === "string" &&
+    KINDS.has(candidate.kind)
+  ) {
+    return {
+      kind: candidate.kind,
+      message: typeof candidate.message === "string" ? candidate.message : "AniList request failed",
+      retryAfterSeconds: candidate.retryAfterSeconds,
+    };
+  }
+  // Next's cache boundary can wrap a failed cached read; keep the original
+  // classification instead of degrading the whole panel to the generic fallback.
+  return sourceErrorInfo(candidate.cause, depth + 1);
 }
 
 /** Whether this failure kind is expected to resolve on its own, by waiting. */

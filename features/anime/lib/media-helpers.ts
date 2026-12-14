@@ -9,7 +9,7 @@ import type {
   MediaExternalLink,
 } from "@/features/anime/types/anime";
 
-export { formatFormat, formatStatus } from "./labels";
+export { formatFormat, formatSource, formatStatus } from "./labels";
 
 const STREAMING_SITES = [
   "crunchyroll",
@@ -59,14 +59,28 @@ export function getMediaCover(media: Media, tier?: CoverTier): string | undefine
  * that may each be missing, joined only when both are present.
  */
 export function getMediaMetaLine(media: Media): string {
-  return [media.format ? formatFormat(media.format) : null, media.seasonYear]
-    .filter(Boolean)
-    .join(" · ");
+  const year = media.seasonYear ?? media.startDate?.year;
+  return [media.format ? formatFormat(media.format) : null, year].filter(Boolean).join(" · ");
 }
 
 export function stripHtml(value?: string): string | undefined {
   if (!value) return undefined;
-  const text = value.replace(/<[^>]*>/g, "").trim();
+  const text = value
+    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/<\/(?:p|div|li|h[1-6])>/gi, " ")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&hellip;/g, "…")
+    .replace(/&mdash;/g, "—")
+    .replace(/&ndash;/g, "–")
+    .replace(/\s+/g, " ")
+    .trim();
   return text || undefined;
 }
 

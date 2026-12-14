@@ -8,7 +8,7 @@ import {
   getMediaTitle,
   stripHtml,
 } from "@/features/anime/lib/media-helpers";
-import { animeHref } from "@/lib/routes";
+import { mediaHref } from "@/lib/routes";
 
 import { MediaScore } from "./media-score";
 
@@ -50,14 +50,14 @@ export function MediaCard({
 
   return (
     <Link
-      href={animeHref(media.id)}
+      href={mediaHref(media)}
       aria-label={`Open ${title}`}
       className="group block min-w-0 focus-ring-wide"
     >
       <div className="card-frame" style={!cover && color ? { backgroundColor: color } : undefined}>
         {coverImage ? (
           viewTransition ? (
-            <ViewTransition name={`anime-cover-${media.id}`} share="morph" default="none">
+            <ViewTransition name={`media-cover-${media.id}`} share="morph" default="none">
               {coverImage}
             </ViewTransition>
           ) : (
@@ -102,7 +102,7 @@ export function MediaCard({
         {isReleasing && rank === undefined && (
           <span className="pointer-events-none absolute left-2.5 top-2.5 flex items-center gap-1.5 rounded-[2px] bg-signal px-1.5 py-0.5 font-mono text-[0.75rem] font-semibold uppercase tracking-[0.14em] text-white">
             <span className="size-1 rounded-full bg-white" />
-            Live
+            {media.type === "MANGA" ? "Ongoing" : "Live"}
           </span>
         )}
       </div>

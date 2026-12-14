@@ -7,3 +7,5 @@
  */
 export const MAX_SEARCH_CHARS = 80;
 export const MAX_GENRE_FILTERS = 8;
+export const MAX_TAG_FILTERS = 3;
+export const MAX_TAG_CHARS = 48;

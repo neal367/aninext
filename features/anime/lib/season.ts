@@ -36,3 +36,34 @@ export function getCurrentSeason(
   const seasonIndex = Math.floor(month / 3);
   return { season: SEASONS[seasonIndex] ?? SEASONS[0], seasonYear: year };
 }
+
+/**
+ * Canonicalise a season spelling from a URL.
+ *
+ * Season is written lowercase in URLs (`?season=summer`); AniList expects the
+ * uppercase enum. Returning `undefined` for an unknown value keeps the caller's
+ * "fall back to the current season" path.
+ */
+export function parseSeason(value: string | undefined): Season | undefined {
+  if (!value) return undefined;
+  const lower = value.trim().toLowerCase();
+  return SEASONS.find((season) => season.toLowerCase() === lower);
+}
+
+/** Move a season forward or backward, crossing year boundaries. */
+export function shiftSeason(
+  season: Season,
+  year: number,
+  delta: number,
+): { season: Season; seasonYear: number } {
+  const index = SEASONS.indexOf(season);
+  const absolute = year * 4 + index + delta;
+  const seasonYear = Math.floor(absolute / 4);
+  const nextIndex = ((absolute % 4) + 4) % 4;
+  return { season: SEASONS[nextIndex] ?? SEASONS[0], seasonYear };
+}
+
+/** `FALL` → `Fall`. */
+export function formatSeasonLabel(season: Season): string {
+  return season.charAt(0) + season.slice(1).toLowerCase();
+}

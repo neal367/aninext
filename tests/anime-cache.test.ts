@@ -11,6 +11,8 @@ describe("ANIME_CACHE", () => {
   test("global tags stay stable", () => {
     expect(ANIME_CACHE.all).toBe("anime");
     expect(ANIME_CACHE.homeFeed).toBe("anime:home:feed");
+    expect(ANIME_CACHE.tags).toBe("anime:tags");
+    expect(ANIME_CACHE.search).toBe("anime:search");
   });
 
   test("browse tags key the collection and the filter hash", () => {
@@ -24,7 +26,54 @@ describe("ANIME_CACHE", () => {
     expect(ANIME_CACHE.detail(21)).toBe("anime:detail:21");
     expect(ANIME_CACHE.characters(21)).toBe("anime:characters:21");
     expect(ANIME_CACHE.staff(21)).toBe("anime:staff:21");
+    expect(ANIME_CACHE.staffProfile(21)).toBe("anime:staff:profile:21");
+    expect(ANIME_CACHE.characterProfile(21)).toBe("anime:character:21");
+    expect(ANIME_CACHE.studioProfile(21)).toBe("anime:studio:21");
     expect(ANIME_CACHE.subSection(21, "relations")).toBe("anime:sub:21:relations");
+    expect(ANIME_CACHE.subSection(21, "tags")).toBe("anime:sub:21:tags");
+    expect(ANIME_CACHE.subSection(21, "stats")).toBe("anime:sub:21:stats");
+    expect(ANIME_CACHE.subSection(21, "reviews")).toBe("anime:sub:21:reviews");
+    expect(ANIME_CACHE.reviewsIndex(2)).toBe("anime:reviews:index:2");
+    expect(ANIME_CACHE.review(4159)).toBe("anime:review:4159");
+    expect(ANIME_CACHE.rankings("FALL", 2026)).toBe("anime:rankings:FALL:2026");
+    expect(ANIME_CACHE.birthdays).toBe("anime:birthdays");
+    expect(ANIME_CACHE.franchise(21)).toBe("anime:franchise:21");
+  });
+
+  test("manga browse tags are namespaced away from anime", () => {
+    expect(ANIME_CACHE.browse("trending", "MANGA")).toBe("anime:browse:manga:trending");
+    expect(ANIME_CACHE.browseCollection("newest", "x=1", "MANGA")).toBe(
+      "anime:browse:manga:newest:x=1",
+    );
+    expect(ANIME_CACHE.browse("trending")).toBe("anime:browse:trending");
+  });
+
+  test("genre landing tags are lowercased", () => {
+    expect(ANIME_CACHE.genre("Sci-Fi")).toBe("anime:genre:sci-fi");
+  });
+
+  test("popular people tags separate character and staff pages", () => {
+    expect(ANIME_CACHE.popularPeople("characters", 1)).toBe("anime:people:popular:characters:1");
+    expect(ANIME_CACHE.popularPeople("staff", 2)).toBe("anime:people:popular:staff:2");
+  });
+
+  test("advanced search tags stay under the root search tag", () => {
+    expect(ANIME_CACHE.searchQuery("anime:attack:1")).toBe("anime:search:anime:attack:1");
+  });
+
+  test("studio media tags include sort, page, and credits mode", () => {
+    expect(ANIME_CACHE.studioMedia(14, "score", 2, true)).toBe("anime:studio:14:media:score:2:all");
+    expect(ANIME_CACHE.studioMedia(14, "popular", 1, false)).toBe(
+      "anime:studio:14:media:popular:1:main",
+    );
+  });
+
+  test("user tags lowercase the lookup and separate list pages", () => {
+    expect(ANIME_CACHE.user("KaizokuOtaku")).toBe("anime:user:kaizokuotaku");
+    expect(ANIME_CACHE.userInsights("KaizokuOtaku")).toBe("anime:user:kaizokuotaku:insights");
+    expect(ANIME_CACHE.userList("KaizokuOtaku", "ANIME", "CURRENT", 2)).toBe(
+      "anime:user:kaizokuotaku:list:ANIME:CURRENT:2",
+    );
   });
 
   test("airing tags preserve the week contract", () => {

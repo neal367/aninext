@@ -1,7 +1,27 @@
-import { MULTI_FILTER_KEYS, readFilters, type SearchParamSource } from "./filter-core";
+import {
+  FILTER_DECADES,
+  FILTER_LENGTHS,
+  FILTER_SORTS,
+  FILTER_SOURCES,
+  MULTI_FILTER_KEYS,
+  readFilters,
+  type SearchParamSource,
+} from "./filter-core";
 import { formatFilterValue } from "./labels";
 
 import type { AnimeFilters } from "../types/anime";
+
+const compactNumber = new Intl.NumberFormat("en-US", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+const SOURCE_LABEL = new Map<string, string>(
+  FILTER_SOURCES.map(({ value, label }) => [value, label]),
+);
+const LENGTH_LABEL = new Map<string, string>(
+  FILTER_LENGTHS.map(({ value, label }) => [value, label]),
+);
 
 /**
  * The UI view of a filter set.
@@ -15,31 +35,51 @@ import type { AnimeFilters } from "../types/anime";
 export {
   FILTER_ADULT_GENRES,
   FILTER_COUNTRIES,
+  FILTER_DECADES,
   FILTER_FORMATS,
+  FILTER_LENGTHS,
   FILTER_SEASONS,
+  FILTER_SORTS,
+  FILTER_SOURCES,
   FILTER_STATUSES,
+  MANGA_FILTER_FORMATS,
   MULTI_FILTER_KEYS,
+  formatsForMediaType,
   isValidFilterYear,
 } from "./filter-core";
 
 export type FilterKey =
   | "search"
   | "genre"
+  | "tag"
   | "format"
   | "status"
   | "season"
   | "year"
   | "country"
+  | "sort"
+  | "score"
+  | "popularity"
+  | "length"
+  | "source"
+  | "decade"
   | "isAdult";
 
 /** Form-shaped filters: every control is controlled, so empty is "" not undefined. */
 export type FilterState = {
   genre: string[];
+  tag: string[];
   format: string[];
   status: string[];
   season: string;
   year: string;
   country: string;
+  sort: string;
+  score: string;
+  popularity: string;
+  length: string;
+  source: string;
+  decade: string;
   search: string;
   isAdult: boolean;
 };
@@ -56,23 +96,70 @@ export function isMultiFilter(key: FacetFilterKey): boolean {
 export const FILTER_TYPE_LABELS: Record<FilterKey, string> = {
   search: "Search",
   genre: "Genre",
+  tag: "Tag",
   format: "Format",
   status: "Status",
   season: "Season",
   year: "Year",
   country: "Country",
+  sort: "Sort",
+  score: "Score",
+  popularity: "Popularity",
+  length: "Length",
+  source: "Source",
+  decade: "Decade",
   isAdult: "Content",
 };
 
 export const FILTER_ORDER: FilterKey[] = [
   "search",
   "genre",
+  "tag",
   "format",
   "status",
   "season",
   "year",
   "country",
+  "sort",
+  "score",
+  "popularity",
+  "length",
+  "source",
+  "decade",
   "isAdult",
+];
+
+export const SORT_FILTER_OPTIONS = [
+  { value: "", label: "Collection default" },
+  ...FILTER_SORTS.map(({ value, label }) => ({ value, label })),
+];
+
+export const SCORE_OPTIONS = [
+  { value: "", label: "Any" },
+  ...[60, 70, 80, 90].map((value) => ({ value: String(value), label: `${value}+` })),
+];
+
+export const POPULARITY_OPTIONS = [
+  { value: "", label: "Any" },
+  ...[1_000, 10_000, 50_000, 100_000].map((value) => ({
+    value: String(value),
+    label: `${compactNumber.format(value)}+`,
+  })),
+];
+
+export const LENGTH_OPTIONS = [
+  { value: "", label: "Any" },
+  ...FILTER_LENGTHS.map(({ value, label }) => ({ value, label })),
+];
+
+export const SOURCE_OPTIONS = [
+  { value: "", label: "Any" },
+  ...FILTER_SOURCES.map(({ value, label }) => ({ value, label })),
+];
+
+export const DECADE_OPTIONS = [
+  { value: "", label: "Any" },
+  ...FILTER_DECADES.map((value) => ({ value: String(value), label: `${value}s` })),
 ];
 
 /**
@@ -89,11 +176,18 @@ export function getFilterState(searchParams: SearchParamReader): FilterState {
 export function filterStateFromFilters(filters: AnimeFilters): FilterState {
   return {
     genre: filters.genre ?? [],
+    tag: filters.tag ?? [],
     format: filters.format ?? [],
     status: filters.status ?? [],
     season: filters.season ?? "",
     year: filters.year === undefined ? "" : String(filters.year),
     country: filters.country ?? "",
+    sort: filters.sort ?? "",
+    score: filters.score === undefined ? "" : String(filters.score),
+    popularity: filters.popularity === undefined ? "" : String(filters.popularity),
+    length: filters.length ?? "",
+    source: filters.source ?? "",
+    decade: filters.decade === undefined ? "" : String(filters.decade),
     search: filters.search ?? "",
     isAdult: filters.isAdult === true,
   };
@@ -110,6 +204,7 @@ export function getActiveFilters(state: FilterState): ActiveFilter[] {
   const filters: ActiveFilter[] = [];
   if (state.search) filters.push({ key: "search", label: state.search });
   state.genre.forEach((value) => filters.push({ key: "genre", label: value, value }));
+  state.tag.forEach((value) => filters.push({ key: "tag", label: value, value }));
   state.format.forEach((value) =>
     filters.push({ key: "format", label: formatFilterValue(value), value }),
   );
@@ -124,6 +219,33 @@ export function getActiveFilters(state: FilterState): ActiveFilter[] {
   }
   if (state.year) filters.push({ key: "year", label: state.year });
   if (state.country) filters.push({ key: "country", label: state.country });
+  if (state.score) {
+    filters.push({ key: "score", label: `Score ${state.score}+`, value: state.score });
+  }
+  if (state.popularity) {
+    filters.push({
+      key: "popularity",
+      label: `Popularity ${compactNumber.format(Number(state.popularity))}+`,
+      value: state.popularity,
+    });
+  }
+  if (state.length) {
+    filters.push({
+      key: "length",
+      label: LENGTH_LABEL.get(state.length) ?? state.length,
+      value: state.length,
+    });
+  }
+  if (state.source) {
+    filters.push({
+      key: "source",
+      label: SOURCE_LABEL.get(state.source) ?? state.source,
+      value: state.source,
+    });
+  }
+  if (state.decade) {
+    filters.push({ key: "decade", label: `${state.decade}s`, value: state.decade });
+  }
   if (state.isAdult) filters.push({ key: "isAdult", label: "18+" });
   return filters;
 }
@@ -131,11 +253,17 @@ export function getActiveFilters(state: FilterState): ActiveFilter[] {
 export function getFacetFilterCount(state: FilterState): number {
   return (
     state.genre.length +
+    state.tag.length +
     state.format.length +
     state.status.length +
     Number(Boolean(state.season)) +
     Number(Boolean(state.year)) +
     Number(Boolean(state.country)) +
+    Number(Boolean(state.score)) +
+    Number(Boolean(state.popularity)) +
+    Number(Boolean(state.length)) +
+    Number(Boolean(state.source)) +
+    Number(Boolean(state.decade)) +
     Number(state.isAdult)
   );
 }

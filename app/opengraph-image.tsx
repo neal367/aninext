@@ -7,7 +7,7 @@ import { BRAND_SIGNAL } from "@/components/brand-mark";
 // with the title's banner art.
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
-export const alt = "AniNext — a quiet index of anime worth your evening";
+export const alt = "AniNext — a quiet index of anime and manga worth your evening";
 
 const INK = "#f5f0e8";
 const MUTED = "#a3a3a3";
@@ -53,7 +53,7 @@ export default function OpengraphImage() {
             color: MUTED,
           }}
         >
-          A quiet index of anime worth your evening
+          A quiet index of anime and manga worth your evening
         </span>
       </div>
 

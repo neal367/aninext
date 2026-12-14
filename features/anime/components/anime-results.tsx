@@ -6,7 +6,7 @@ import { BrowsePaginator } from "./browse-paginator";
 import { EmptySearch, EmptyFilters, EmptyUpcoming } from "./empty-states";
 import { MediaGridSkeleton } from "./media-grid";
 
-import type { AnimeCollection, AnimeFilters } from "@/features/anime/types/anime";
+import type { AnimeFilters, BrowseCollection, MediaType } from "@/features/anime/types/anime";
 
 const BROWSE_PAGE_SIZE = 25;
 const TOP100_PAGE_SIZE = 25;
@@ -14,26 +14,36 @@ const TOP100_PAGE_SIZE = 25;
 export async function AnimeResults({
   collection,
   filters,
+  mediaType = "ANIME",
+  jsonLdName,
+  jsonLdUrl,
 }: {
-  collection: AnimeCollection;
+  collection: BrowseCollection;
   filters: AnimeFilters;
+  mediaType?: MediaType;
+  /** Override the collection ItemList name for a focused page such as a tag. */
+  jsonLdName?: string | undefined;
+  jsonLdUrl?: string | undefined;
 }) {
   const pageSize = collection === "top100" ? TOP100_PAGE_SIZE : BROWSE_PAGE_SIZE;
   // Resolved here (inside the results Suspense boundary) so the ItemList is
   // emitted as server HTML. The paginator still consumes the page through
   // `use()`, just from an already-resolved promise. `jsonLd` is stripped before
   // the value crosses to the client: it is rendered below, not shipped.
-  const firstPage = await renderBrowsePage(collection, filters, 1, pageSize);
+  const firstPage = await renderBrowsePage(collection, filters, 1, pageSize, mediaType);
   const { jsonLd, ...initialPage } = firstPage;
+  const listJsonLd =
+    jsonLd && jsonLdName && jsonLdUrl ? { ...jsonLd, name: jsonLdName, url: jsonLdUrl } : jsonLd;
 
   return (
     <>
-      {jsonLd ? <JsonLd data={jsonLd} /> : null}
+      {listJsonLd ? <JsonLd data={listJsonLd} /> : null}
       <BrowsePaginator
         key={buildFilterHash(filters)}
         initialPage={Promise.resolve(initialPage)}
         collection={collection}
         filters={filters}
+        mediaType={mediaType}
         pageSize={pageSize}
         skeleton={<MediaGridSkeleton count={pageSize} />}
         emptyComponent={getEmptyComponent(collection, filters)}
@@ -42,16 +52,22 @@ export async function AnimeResults({
   );
 }
 
-function getEmptyComponent(collection: AnimeCollection, filters: AnimeFilters) {
+function getEmptyComponent(collection: BrowseCollection, filters: AnimeFilters) {
   if (filters.search) {
     return <EmptySearch />;
   }
   if (
     filters.genre?.length ||
+    filters.tag?.length ||
     filters.format?.length ||
     filters.status?.length ||
     filters.country ||
-    filters.isAdult
+    filters.isAdult ||
+    filters.score !== undefined ||
+    filters.popularity !== undefined ||
+    filters.length ||
+    filters.source ||
+    filters.decade !== undefined
   ) {
     return <EmptyFilters />;
   }

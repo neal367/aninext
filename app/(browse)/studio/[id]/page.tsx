@@ -1,0 +1,35 @@
+import { Suspense } from "react";
+
+import { PageTransition } from "@/components/ui/crossfade";
+import { ErrorBoundary } from "@/components/ui/error-boundary";
+import { getStudioMetadata } from "@/features/anime/anime-metadata";
+import {
+  StudioProfileSection,
+  StudioProfileSkeleton,
+} from "@/features/anime/components/studio-profile";
+import { parseEntityId } from "@/features/anime/lib/entity";
+import { parseStudioParams } from "@/features/anime/lib/studio";
+
+import type { Metadata } from "next";
+
+export async function generateMetadata({
+  params,
+}: Pick<PageProps<"/studio/[id]">, "params">): Promise<Metadata> {
+  const { id } = await params;
+  const studioId = parseEntityId(id);
+  return studioId === null ? {} : getStudioMetadata(studioId);
+}
+
+export default function StudioPage({ params, searchParams }: PageProps<"/studio/[id]">) {
+  return (
+    <ErrorBoundary title="Studio profile failed to load">
+      <Suspense fallback={<StudioProfileSkeleton />}>
+        {Promise.all([params, searchParams]).then(([{ id }, sp]) => (
+          <PageTransition>
+            <StudioProfileSection id={parseEntityId(id)} params={parseStudioParams(sp)} />
+          </PageTransition>
+        ))}
+      </Suspense>
+    </ErrorBoundary>
+  );
+}
