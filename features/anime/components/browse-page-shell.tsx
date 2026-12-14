@@ -48,9 +48,9 @@ export function BrowsePageShell({
         </Suspense>
       </div>
 
-      <div className="mt-8 grid grid-cols-1 gap-10 md:grid-cols-[210px_minmax(0,1fr)] md:gap-10 lg:gap-14">
-        <aside className="hidden md:block">
-          <div className="sticky top-20 max-h-[calc(100vh-6rem)] space-y-5 overflow-y-auto pr-1 scrollbar-thin">
+      <div className="mt-8 grid grid-cols-1 gap-10 md:grid-cols-[240px_minmax(0,1fr)] md:gap-10 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-14">
+        <aside className="hidden min-w-0 md:block">
+          <div className="sticky top-20 max-h-[calc(100vh-6rem)] space-y-5 overflow-x-hidden overflow-y-auto pr-1 scrollbar-thin">
             <Suspense fallback={<SearchBarFallback />}>
               <SearchBar />
             </Suspense>

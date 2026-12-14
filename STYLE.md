@@ -32,7 +32,7 @@ artwork may use `text-white/75` or stronger, never below 70%.
 
 - Fluid rail up to `1760px`; do not center every route into a narrow column.
 - Home: full-bleed featured hero, then numbered editorial sections (`01 Trending`, `02 This season`, `03 Tonight`, `04 Top 100`, `05 Coming soon`, `06 By mood`).
-- Browse: serif page title, quiet collection tabs, search, 210px filter rail, 5-column result grid.
+- Browse: serif page title, quiet collection tabs, search, 240–260px filter rail, 5-column result grid.
 - Detail: art-led hero with a serif title, then sparse watch / cast / related sections.
 - Airing: serif page title, sticky day rail, hour-band timeline with a live marker.
 - Mobile: recomposed one-column layouts, horizontal rails, fixed bottom navigation.
