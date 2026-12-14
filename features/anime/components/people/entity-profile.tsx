@@ -40,8 +40,20 @@ export function EntityHero({
   const safeSite = isSafeExternalUrl(siteUrl) ? siteUrl : undefined;
 
   return (
-    <section className="grid grid-cols-1 gap-8 border-b border-border-soft pb-10 sm:grid-cols-[180px_minmax(0,1fr)] lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-12">
-      <div className="relative mx-auto aspect-[3/4] w-40 overflow-hidden rounded-[3px] bg-surface-2 sm:mx-0 sm:w-full">
+    <section className="relative grid grid-cols-1 gap-8 overflow-hidden border-b border-border-soft pb-10 sm:grid-cols-[200px_minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-12">
+      {image && (
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+          <MediaImage
+            src={image}
+            alt=""
+            fill
+            sizes="100vw"
+            className="scale-110 object-cover opacity-35 blur-3xl saturate-150"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-background via-background/70 to-background/30" />
+        </div>
+      )}
+      <div className="relative mx-auto aspect-[3/4] w-44 overflow-hidden rounded-[3px] bg-surface-2 shadow-[0_30px_60px_-20px_rgba(0,0,0,0.85)] sm:mx-0 sm:w-full">
         {image ? (
           <MediaImage
             src={image}
@@ -58,7 +70,7 @@ export function EntityHero({
         )}
       </div>
 
-      <div className="min-w-0 self-end">
+      <div className="relative min-w-0 self-end">
         <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-signal">{kind}</p>
         <h1 className="display-tight mt-2 text-[clamp(2.4rem,6vw,4rem)]">{name}</h1>
         {nativeName && (
@@ -146,29 +158,41 @@ export function EntityWorks<T extends { node: EntityMedia }>({
   title,
   items,
   meta,
+  columns = false,
 }: {
   title: string;
   items: T[];
   meta: (item: T) => string | undefined;
+  columns?: boolean;
 }) {
   if (items.length === 0) return null;
 
   return (
     <section aria-label={title}>
       <SectionHeader title={title} />
-      <div className="divide-y divide-border-soft border-t border-border-soft">
-        {items.map((item, index) => (
-          <EntityWorkRow key={`${item.node.id}-${index}`} media={item.node} meta={meta(item)} />
-        ))}
-      </div>
+      {columns ? (
+        <div className="grid grid-cols-1 gap-x-10 border-t border-border-soft lg:grid-cols-2">
+          {items.map((item, index) => (
+            <div key={`${item.node.id}-${index}`} className="border-b border-border-soft">
+              <EntityWorkRow media={item.node} meta={meta(item)} />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="divide-y divide-border-soft border-t border-border-soft">
+          {items.map((item, index) => (
+            <EntityWorkRow key={`${item.node.id}-${index}`} media={item.node} meta={meta(item)} />
+          ))}
+        </div>
+      )}
     </section>
   );
 }
 
 export function EntityProfileSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-[1200px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
-      <div className="grid grid-cols-1 gap-8 border-b border-border-soft pb-10 sm:grid-cols-[180px_minmax(0,1fr)] lg:grid-cols-[220px_minmax(0,1fr)]">
+    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
+      <div className="grid grid-cols-1 gap-8 border-b border-border-soft pb-10 sm:grid-cols-[200px_minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)]">
         <div className="shimmer mx-auto aspect-[3/4] w-40 rounded-[3px] sm:mx-0 sm:w-full" />
         <div className="self-end space-y-4">
           <div className="shimmer h-4 w-20 rounded-[2px]" />

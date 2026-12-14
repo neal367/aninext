@@ -48,7 +48,7 @@ export function StudioProfile({
   ];
 
   return (
-    <div className="mx-auto w-full max-w-[1200px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
+    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <JsonLd data={studioJsonLd(studio)} />
       <EntityHero kind="Studio" name={studio.name} facts={facts} siteUrl={studio.siteUrl} />
 
@@ -61,7 +61,7 @@ export function StudioProfile({
           }`}
         />
 
-        <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="sticky top-[4.25rem] z-30 -mx-4 flex flex-wrap items-center justify-between gap-3 border-b border-border-soft bg-background/85 px-4 py-2.5 backdrop-blur-2xl sm:-mx-7 sm:px-7 lg:-mx-10 lg:px-10">
           <div
             role="group"
             aria-label="Sort productions"
@@ -111,13 +111,14 @@ export function StudioProfile({
         </div>
 
         {studio.productions.length > 0 ? (
-          <div className="mt-4 divide-y divide-border-soft border-y border-border-soft">
+          <div className="mt-4 grid grid-cols-1 gap-x-10 border-t border-border-soft lg:grid-cols-2">
             {studio.productions.map((edge) => (
-              <EntityWorkRow
-                key={edge.node.id}
-                media={edge.node}
-                meta={edge.isMainStudio ? "Main studio" : "Studio"}
-              />
+              <div key={edge.node.id} className="border-b border-border-soft">
+                <EntityWorkRow
+                  media={edge.node}
+                  meta={edge.isMainStudio ? "Main studio" : "Studio"}
+                />
+              </div>
             ))}
           </div>
         ) : (
@@ -137,6 +138,7 @@ export function StudioProfile({
           {params.page > 1 ? (
             <Link
               href={studioPageHref(studio.id, { ...params, page: params.page - 1 })}
+              transitionTypes={["nav-back"]}
               className="underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
             >
               Previous
@@ -148,6 +150,7 @@ export function StudioProfile({
           {studio.productionPageInfo.hasNextPage ? (
             <Link
               href={studioPageHref(studio.id, { ...params, page: params.page + 1 })}
+              transitionTypes={["nav-forward"]}
               className="underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
             >
               Next

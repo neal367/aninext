@@ -39,7 +39,7 @@ export function CharacterProfile({ character }: { character: CharacterProfileDat
   ].filter((fact): fact is { label: string; value: string } => fact !== null);
 
   return (
-    <div className="mx-auto w-full max-w-[1200px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
+    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <JsonLd data={characterJsonLd(character)} />
       <EntityHero
         kind="Character"
@@ -54,6 +54,7 @@ export function CharacterProfile({ character }: { character: CharacterProfileDat
 
       <div className="mt-12">
         <EntityWorks
+          columns
           title="Appearances"
           items={character.appearances}
           meta={(edge) => {
