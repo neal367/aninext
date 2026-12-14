@@ -33,14 +33,17 @@ export function AiringHomeSection({ schedules }: { schedules: AiringScheduleNode
   if (upcoming.length === 0) return null;
 
   return (
-    <section aria-labelledby="tonight">
+    <section
+      aria-labelledby="tonight"
+      className="rounded-[3px] border border-border-soft bg-surface-1/40 p-5 sm:p-7"
+    >
       <SectionHeader
         id="tonight"
         index="03"
         title="Tonight"
         action={<ViewAllLink href="/airing">Full schedule</ViewAllLink>}
       />
-      <ol className="divide-y divide-border-soft border-t border-border-soft">
+      <ol className="grid grid-cols-1 gap-x-10 border-t border-border-soft lg:grid-cols-2 [&>*]:border-b [&>*]:border-border-soft">
         {upcoming.map((item) => {
           if (!item.media) return null;
           const title = getTitle(item.media.title);

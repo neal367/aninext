@@ -80,7 +80,10 @@ export function UpcomingStrip({
   if (items.length === 0) return null;
 
   return (
-    <section aria-labelledby="upcoming">
+    <section
+      aria-labelledby="upcoming"
+      className="rounded-[3px] border border-border-soft bg-surface-1/40 p-5 sm:p-7"
+    >
       <SectionHeader
         id="upcoming"
         index="06"
