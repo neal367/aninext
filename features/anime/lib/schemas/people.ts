@@ -18,7 +18,6 @@ import type {
   StaffLanguage,
   StaffRoleEdge,
   StaffVoiceEdge,
-  Studio,
   StudioMediaEdge,
   VoiceActorCredit,
 } from "../../types/anime";

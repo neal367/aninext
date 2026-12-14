@@ -1,3 +1,5 @@
+import { env } from "./lib/env";
+
 import type { Instrumentation } from "next";
 
 /**
@@ -38,11 +40,11 @@ export const onRequestError: Instrumentation.onRequestError = (err, request, con
 
   // Optional webhook so production errors can reach an external collector
   // without adding a client bundle or an SDK. Unset means console-only.
-  const reportUrl = process.env["ERROR_REPORT_URL"];
+  const reportUrl = env.errorReportUrl;
   if (reportUrl) {
     const headers: Record<string, string> = { "content-type": "application/json" };
-    if (process.env["ERROR_REPORT_TOKEN"]) {
-      headers["authorization"] = `Bearer ${process.env["ERROR_REPORT_TOKEN"]}`;
+    if (env.errorReportToken) {
+      headers["authorization"] = `Bearer ${env.errorReportToken}`;
     }
     void fetch(reportUrl, {
       method: "POST",

@@ -3,13 +3,7 @@ import { getUserInsights, getUserStatsInsights } from "@/features/anime/anime-qu
 import { safeRead } from "@/features/anime/lib/safe-read";
 
 import { SectionHeader } from "../shared/section-header";
-import {
-  StatsInsights,
-  topAmounts,
-  AmountBars,
-  PeopleAmounts,
-  LEVEL_CLASSES,
-} from "./user-stats-insights";
+import { StatsInsights } from "./user-stats-insights";
 
 import type {
   UserInsights,

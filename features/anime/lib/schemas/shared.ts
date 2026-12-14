@@ -9,7 +9,6 @@ import type {
   FuzzyDate,
   HeightInfo,
   HeightValue,
-  Media,
   MediaCountry,
   MediaFormat,
   MediaSeason,

@@ -9,7 +9,6 @@ import {
   pageInfo,
   searchPerson,
   searchStudio,
-  studios,
 } from "./shared";
 
 import type { SearchUser } from "../../types/anime";

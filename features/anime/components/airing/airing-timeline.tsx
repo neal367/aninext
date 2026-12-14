@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 
 import { useNow } from "../../hooks/use-now";
 import { EmptyState } from "../shared/empty-state";
-import { ScheduleRow, formatAgo, getPhase, isAdultContent } from "./airing-schedule-row";
+import { ScheduleRow, getPhase, isAdultContent } from "./airing-schedule-row";
 
 import type { AiringScheduleNode } from "@/features/anime/types/anime";
 

@@ -13,8 +13,6 @@ import {
   pageInfo,
   searchPerson,
   searchStudio,
-  studio,
-  studios,
   title,
 } from "./shared";
 

@@ -1,7 +1,8 @@
 import "server-only";
 import { AniListError } from "./anilist-errors";
+import { env } from "./env";
 
-const ENDPOINT = process.env["ANILIST_ENDPOINT"] ?? "https://graphql.anilist.co";
+const ENDPOINT = env.anilistEndpoint;
 const USER_AGENT = "AniNext/0.1 (+https://ani-next.vercel.app)";
 // Per-attempt network cap. Short enough that a stalled socket can be retried
 // inside the total budget instead of consuming it whole (a 15s cap left ~5s —
