@@ -16,6 +16,7 @@ export function HeroInfo({ media }: { media: Media }) {
     media.format ? formatFormat(media.format) : null,
     media.episodes ? `${media.episodes} episodes` : null,
     media.seasonYear,
+    media.genres && media.genres.length > 0 ? media.genres.slice(0, 3).join(" · ") : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -27,7 +28,7 @@ export function HeroInfo({ media }: { media: Media }) {
       </p>
 
       <h1
-        className="reveal-up display-tight mt-3 line-clamp-2 text-[clamp(2.8rem,7.5vw,6.6rem)] text-foreground"
+        className="reveal-up display-tight mt-3 line-clamp-2 text-[clamp(2.6rem,7vw,5.5rem)] text-foreground"
         style={{ animationDelay: "80ms" }}
       >
         {title}
@@ -64,6 +65,7 @@ export function HeroInfo({ media }: { media: Media }) {
       >
         <Link
           href={animeHref(media.id)}
+          transitionTypes={["nav-forward"]}
           className="group inline-flex min-h-10 items-center gap-2 font-mono text-[0.875rem] uppercase tracking-[0.16em] text-foreground focus-ring-wide"
         >
           Open title

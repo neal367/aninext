@@ -17,6 +17,11 @@ export function HeroCarousel({ items }: { items: Media[] }) {
   const [current, setCurrent] = useState(0);
   const [prev, setPrev] = useState(-1);
   const [isPlaying, setIsPlaying] = useState(true);
+  // Hovering (or focusing) the hero pauses rotation so the current title can
+  // actually be read and clicked; leaving resumes without touching the
+  // visitor's own play/pause choice.
+  const [hoverPaused, setHoverPaused] = useState(false);
+  const effectivePlaying = isPlaying && !hoverPaused;
   const reducedMotion = usePrefersReducedMotion();
 
   const dragStartX = useRef<number | null>(null);
@@ -39,13 +44,13 @@ export function HeroCarousel({ items }: { items: Media[] }) {
   // cinematic zoom below, but it must not silently stop the slideshow: the
   // control still said "Pause", so the carousel just looked broken.
   useEffect(() => {
-    if (len < 2 || !isPlaying) return;
+    if (len < 2 || !effectivePlaying) return;
 
     // One timeout per slide: the countdown bar is a CSS animation, so nothing
     // re-renders while it runs.
     const timeoutId = setTimeout(next, AUTOPLAY_INTERVAL);
     return () => clearTimeout(timeoutId);
-  }, [current, isPlaying, len, next]);
+  }, [current, effectivePlaying, len, next]);
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
     if (event.key === "ArrowLeft") {
@@ -99,10 +104,14 @@ export function HeroCarousel({ items }: { items: Media[] }) {
       aria-label="Featured anime"
       tabIndex={0}
       onKeyDown={handleKeyDown}
+      onMouseEnter={() => setHoverPaused(true)}
       onMouseLeave={() => {
+        setHoverPaused(false);
         isDragging.current = false;
         dragStartX.current = null;
       }}
+      onFocus={() => setHoverPaused(true)}
+      onBlur={() => setHoverPaused(false)}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
       onMouseDown={handleMouseDown}
@@ -200,7 +209,7 @@ export function HeroCarousel({ items }: { items: Media[] }) {
                           ? { width: "100%" }
                           : {
                               animationDuration: `${AUTOPLAY_INTERVAL}ms`,
-                              animationPlayState: isPlaying ? "running" : "paused",
+                              animationPlayState: effectivePlaying ? "running" : "paused",
                             }
                       }
                     />
