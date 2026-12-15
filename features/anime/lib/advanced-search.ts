@@ -1,9 +1,30 @@
+import { ALL_FORMATS, FILTER_FORMATS, FILTER_STATUSES, MANGA_FILTER_FORMATS } from "./filter-core";
 import { MAX_SEARCH_CHARS } from "./filter-limits";
 import { isGenre } from "./genres";
 
+import type { MediaFormat, MediaStatus } from "../types/anime";
 import type { Route } from "next";
 
 export type SearchType = "all" | "anime" | "manga" | "characters" | "staff" | "studios" | "users";
+
+export type SearchSort = "score" | "popular" | "newest" | "favourites" | "title";
+
+export const SEARCH_SORT_OPTIONS: readonly { value: string; label: string }[] = [
+  { value: "", label: "Best match" },
+  { value: "score", label: "Top rated" },
+  { value: "popular", label: "Popular" },
+  { value: "newest", label: "Newest" },
+  { value: "favourites", label: "Most favourited" },
+  { value: "title", label: "Title A–Z" },
+];
+
+export const SEARCH_SORT_TO_API = {
+  score: "SCORE_DESC",
+  popular: "POPULARITY_DESC",
+  newest: "START_DATE_DESC",
+  favourites: "FAVOURITES_DESC",
+  title: "TITLE_ROMAJI",
+} as const satisfies Record<SearchSort, string>;
 
 export interface SearchParamsState {
   query: string;
@@ -12,6 +33,9 @@ export interface SearchParamsState {
   year?: number | undefined;
   score?: number | undefined;
   genre?: string | undefined;
+  format?: MediaFormat | undefined;
+  status?: MediaStatus | undefined;
+  sort?: SearchSort | undefined;
 }
 
 export const SEARCH_TYPE_TABS: readonly { value: SearchType; label: string }[] = [
@@ -30,6 +54,15 @@ function isSearchType(value: string): value is SearchType {
 
 function firstString(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
+}
+
+function canonicalEnum<T extends string>(
+  value: string | undefined,
+  allowed: readonly T[],
+): T | undefined {
+  const needle = value?.trim().toLowerCase();
+  if (!needle) return undefined;
+  return allowed.find((item) => item.toLowerCase() === needle);
 }
 
 export function parseSearchParams(
@@ -57,7 +90,15 @@ export function parseSearchParams(
   const rawGenre = firstString(searchParams["genre"]) ?? "";
   const genre = isGenre(rawGenre) ? rawGenre : undefined;
 
-  return { query, type, page, year, score, genre };
+  const allowedFormats =
+    type === "manga" ? MANGA_FILTER_FORMATS : type === "anime" ? FILTER_FORMATS : ALL_FORMATS;
+  const format = canonicalEnum(firstString(searchParams["format"]), allowedFormats);
+  const status = canonicalEnum(firstString(searchParams["status"]), FILTER_STATUSES);
+
+  const rawSort = (firstString(searchParams["sort"]) ?? "").trim().toLowerCase();
+  const sort = rawSort in SEARCH_SORT_TO_API ? (rawSort as SearchSort) : undefined;
+
+  return { query, type, page, year, score, genre, format, status, sort };
 }
 
 /** Defaults stay out of the URL; the query itself is always preserved. */
@@ -69,6 +110,9 @@ export function searchHref(params: SearchParamsState): Route<string> {
   if (params.year !== undefined) search.set("year", String(params.year));
   if (params.score !== undefined) search.set("score", String(params.score));
   if (params.genre) search.set("genre", params.genre);
+  if (params.format) search.set("format", params.format.toLowerCase());
+  if (params.status) search.set("status", params.status.toLowerCase());
+  if (params.sort) search.set("sort", params.sort);
   const query = search.toString();
   return `/search${query ? `?${query}` : ""}` as Route<string>;
 }

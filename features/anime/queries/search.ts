@@ -4,6 +4,7 @@ import { cacheTag, cacheLife } from "next/cache";
 import { anilistFetch } from "@/lib/anilist";
 
 import { ANIME_CACHE } from "../anime-cache";
+import { SEARCH_SORT_TO_API, type SearchParamsState } from "../lib/advanced-search";
 import { compact } from "../lib/anime-nodes";
 import {
   globalSearchResponseSchema,
@@ -16,7 +17,6 @@ import {
 import { MAX_SEARCH_CHARS } from "../lib/filter-limits";
 import { MEDIA_SUMMARY_FIELDS, MEDIA_CARD_FIELDS, trimCardList } from "./shared";
 
-import type { SearchParamsState } from "../lib/advanced-search";
 import type { AdvancedSearchResult, GlobalSearchResults } from "../types/anime";
 
 const SEARCH_USER_FIELDS = `
@@ -172,6 +172,7 @@ const ADVANCED_MEDIA_SEARCH_QUERY = `
   query AdvancedMediaSearch(
     $type: MediaType, $search: String, $page: Int, $perPage: Int,
     $genreIn: [String], $year: Int, $scoreGreater: Int,
+    $formatIn: [MediaFormat], $statusIn: [MediaStatus], $sort: [MediaSort],
     $startDateGreater: FuzzyDateInt, $startDateLesser: FuzzyDateInt
   ) {
     Page(page: $page, perPage: $perPage) {
@@ -179,10 +180,12 @@ const ADVANCED_MEDIA_SEARCH_QUERY = `
       media(
         type: $type
         search: $search
-        sort: [SEARCH_MATCH]
+        sort: $sort
         genre_in: $genreIn
         seasonYear: $year
         averageScore_greater: $scoreGreater
+        format_in: $formatIn
+        status_in: $statusIn
         startDate_greater: $startDateGreater
         startDate_lesser: $startDateLesser
         isAdult: false
@@ -250,7 +253,17 @@ export async function getAdvancedSearch(params: SearchParamsState): Promise<Adva
   "use cache: remote";
   if (params.type === "all") throw new Error("Advanced search requires a concrete type");
 
-  const hash = [params.type, params.query, params.page, params.year, params.score, params.genre]
+  const hash = [
+    params.type,
+    params.query,
+    params.page,
+    params.year,
+    params.score,
+    params.genre,
+    params.format,
+    params.status,
+    params.sort,
+  ]
     .map((value) => (value === undefined ? "" : encodeURIComponent(String(value))))
     .join(":");
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.search, ANIME_CACHE.searchQuery(hash));
@@ -264,6 +277,9 @@ export async function getAdvancedSearch(params: SearchParamsState): Promise<Adva
       page: params.page,
       perPage: 25,
       genreIn: params.genre ? [params.genre] : undefined,
+      formatIn: params.format ? [params.format] : undefined,
+      statusIn: params.status ? [params.status] : undefined,
+      sort: [params.sort ? SEARCH_SORT_TO_API[params.sort] : "SEARCH_MATCH"],
       year: isManga ? undefined : params.year,
       scoreGreater: params.score !== undefined ? Math.max(0, params.score - 1) : undefined,
       startDateGreater:

@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
-import { isMediaSearch, parseSearchParams, searchHref } from "@/features/anime/lib/advanced-search";
+import {
+  isMediaSearch,
+  parseSearchParams,
+  SEARCH_SORT_TO_API,
+  searchHref,
+} from "@/features/anime/lib/advanced-search";
 
 describe("advanced search params", () => {
   test("defaults to all types, page one", () => {
@@ -11,6 +16,9 @@ describe("advanced search params", () => {
       year: undefined,
       score: undefined,
       genre: undefined,
+      format: undefined,
+      status: undefined,
+      sort: undefined,
     });
   });
 
@@ -23,6 +31,9 @@ describe("advanced search params", () => {
         year: "2020",
         score: "80",
         genre: "Action",
+        format: "manhwa",
+        status: "releasing",
+        sort: "score",
       }),
     ).toEqual({
       query: "attack",
@@ -31,6 +42,9 @@ describe("advanced search params", () => {
       year: 2020,
       score: 80,
       genre: "Action",
+      format: undefined,
+      status: "RELEASING",
+      sort: "score",
     });
   });
 
@@ -42,6 +56,9 @@ describe("advanced search params", () => {
         year: "1200",
         score: "200",
         genre: "NotAGenre",
+        format: "nope",
+        status: "nope",
+        sort: "nope",
       }),
     ).toEqual({
       query: "",
@@ -50,6 +67,9 @@ describe("advanced search params", () => {
       year: undefined,
       score: undefined,
       genre: undefined,
+      format: undefined,
+      status: undefined,
+      sort: undefined,
     });
   });
 
@@ -58,6 +78,35 @@ describe("advanced search params", () => {
     expect(searchHref({ query: "one piece", type: "manga", page: 2, genre: "Action" })).toBe(
       "/search?q=one+piece&type=manga&page=2&genre=Action",
     );
+    expect(
+      searchHref({
+        query: "one piece",
+        type: "anime",
+        page: 1,
+        format: "TV_SHORT",
+        status: "FINISHED",
+        sort: "popular",
+      }),
+    ).toBe("/search?q=one+piece&type=anime&format=tv_short&status=finished&sort=popular");
+  });
+
+  test("validates media filters per type and accepts canonical lowercase params", () => {
+    expect(
+      parseSearchParams({
+        q: "one piece",
+        type: "anime",
+        format: "tv_short",
+        status: "not_yet_released",
+        sort: "newest",
+      }),
+    ).toMatchObject({
+      format: "TV_SHORT",
+      status: "NOT_YET_RELEASED",
+      sort: "newest",
+    });
+    expect(parseSearchParams({ type: "anime", format: "manga" }).format).toBeUndefined();
+    expect(parseSearchParams({ type: "manga", format: "MANGA" }).format).toBe("MANGA");
+    expect(parseSearchParams({ type: "manga", format: "tv" }).format).toBeUndefined();
   });
 
   test("parses the users type", () => {
@@ -65,6 +114,16 @@ describe("advanced search params", () => {
     expect(searchHref({ query: "kaizo", type: "users", page: 1 })).toBe(
       "/search?q=kaizo&type=users",
     );
+  });
+
+  test("maps search sort aliases to AniList MediaSort values", () => {
+    expect(SEARCH_SORT_TO_API).toEqual({
+      score: "SCORE_DESC",
+      popular: "POPULARITY_DESC",
+      newest: "START_DATE_DESC",
+      favourites: "FAVOURITES_DESC",
+      title: "TITLE_ROMAJI",
+    });
   });
 
   test("recognises media result types", () => {

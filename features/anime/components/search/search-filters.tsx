@@ -8,10 +8,17 @@ import { useState, useTransition } from "react";
 import { FilterChip, FilterOptionGrid } from "@/features/anime/components/browse/filter-button";
 import {
   isMediaSearch,
+  SEARCH_SORT_OPTIONS,
   searchHref,
   type SearchParamsState,
 } from "@/features/anime/lib/advanced-search";
-import { getYears } from "@/features/anime/lib/filter-constants";
+import {
+  FILTER_FORMATS,
+  FILTER_STATUSES,
+  formatFilterValue,
+  getYears,
+  MANGA_FILTER_FORMATS,
+} from "@/features/anime/lib/filter-constants";
 import { GENRES } from "@/features/anime/lib/genres";
 import { cn } from "@/lib/utils";
 
@@ -33,6 +40,23 @@ const GENRE_OPTIONS = [
   ...GENRES.map((genre) => ({ value: genre, label: genre })),
 ];
 
+const ANIME_FORMAT_OPTIONS = [
+  { value: "", label: "Any" },
+  ...FILTER_FORMATS.map((value) => ({ value, label: formatFilterValue(value) })),
+];
+
+const MANGA_FORMAT_OPTIONS = [
+  { value: "", label: "Any" },
+  ...MANGA_FILTER_FORMATS.map((value) => ({ value, label: formatFilterValue(value) })),
+];
+
+const STATUS_OPTIONS = [
+  { value: "", label: "Any" },
+  ...FILTER_STATUSES.map((value) => ({ value, label: formatFilterValue(value) })),
+];
+
+const SORT_LABEL = new Map(SEARCH_SORT_OPTIONS.map(({ value, label }) => [value, label]));
+
 /**
  * Instant facet chips (same flat subhead + grid language as the collection
  * sidebar's Refine group): every pick replaces the URL in a transition —
@@ -42,12 +66,17 @@ export function SearchFilters({ params }: { params: SearchParamsState }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
-  if (!isMediaSearch(params.type)) return null;
+  const mediaType = params.type;
+  if (!isMediaSearch(mediaType)) return null;
 
+  const formatOptions = mediaType === "manga" ? MANGA_FORMAT_OPTIONS : ANIME_FORMAT_OPTIONS;
   const activeCount =
     Number(Boolean(params.genre)) +
     Number(params.year !== undefined) +
-    Number(params.score !== undefined);
+    Number(params.score !== undefined) +
+    Number(Boolean(params.format)) +
+    Number(Boolean(params.status)) +
+    Number(Boolean(params.sort));
   const hasFilters = activeCount > 0;
   const navigate = (patch: Partial<SearchParamsState>) => {
     startTransition(() => {
@@ -109,12 +138,36 @@ export function SearchFilters({ params }: { params: SearchParamsState }) {
                 onRemove={() => navigate({ score: undefined })}
               />
             )}
+            {params.format && (
+              <FilterChip
+                label={formatFilterValue(params.format)}
+                disabled={isPending}
+                onRemove={() => navigate({ format: undefined })}
+              />
+            )}
+            {params.status && (
+              <FilterChip
+                label={formatFilterValue(params.status)}
+                disabled={isPending}
+                onRemove={() => navigate({ status: undefined })}
+              />
+            )}
+            {params.sort && (
+              <FilterChip
+                label={SORT_LABEL.get(params.sort) ?? params.sort}
+                disabled={isPending}
+                onRemove={() => navigate({ sort: undefined })}
+              />
+            )}
             <Link
               href={searchHref({
                 ...params,
                 year: undefined,
                 score: undefined,
                 genre: undefined,
+                format: undefined,
+                status: undefined,
+                sort: undefined,
                 page: 1,
               })}
               onClick={() => setOpen(false)}
@@ -171,6 +224,60 @@ export function SearchFilters({ params }: { params: SearchParamsState }) {
               onToggle={(value) =>
                 navigate({
                   score: value && Number(value) !== params.score ? Number(value) : undefined,
+                })
+              }
+              disabled={isPending}
+            />
+          </div>
+          <div>
+            <p className="mb-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-muted-foreground">
+              Format
+            </p>
+            <FilterOptionGrid
+              options={formatOptions}
+              selected={params.format ? [params.format] : []}
+              onToggle={(value) =>
+                navigate({
+                  format:
+                    value && value !== params.format
+                      ? (value as SearchParamsState["format"])
+                      : undefined,
+                })
+              }
+              disabled={isPending}
+            />
+          </div>
+          <div>
+            <p className="mb-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-muted-foreground">
+              Status
+            </p>
+            <FilterOptionGrid
+              options={STATUS_OPTIONS}
+              selected={params.status ? [params.status] : []}
+              onToggle={(value) =>
+                navigate({
+                  status:
+                    value && value !== params.status
+                      ? (value as SearchParamsState["status"])
+                      : undefined,
+                })
+              }
+              disabled={isPending}
+            />
+          </div>
+          <div>
+            <p className="mb-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-muted-foreground">
+              Sort
+            </p>
+            <FilterOptionGrid
+              options={SEARCH_SORT_OPTIONS}
+              selected={params.sort ? [params.sort] : []}
+              onToggle={(value) =>
+                navigate({
+                  sort:
+                    value && value !== params.sort
+                      ? (value as SearchParamsState["sort"])
+                      : undefined,
                 })
               }
               disabled={isPending}
