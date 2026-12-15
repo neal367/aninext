@@ -51,7 +51,6 @@ export function MediaCard({
     <Link
       href={mediaHref(media)}
       transitionTypes={["nav-forward"]}
-      aria-label={`Open ${title}`}
       className="group block min-w-0 focus-ring-wide"
     >
       <div className="card-frame" style={!cover && color ? { backgroundColor: color } : undefined}>

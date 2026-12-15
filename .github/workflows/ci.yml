@@ -33,3 +33,12 @@ jobs:
 
       - name: Verify build output
         run: bun run verify:build
+
+      - name: Install Playwright Chromium
+        run: bunx playwright install --with-deps chromium
+
+      - name: Browser smoke
+        run: bun run e2e:smoke
+
+      - name: Accessibility audit
+        run: bun run audit:a11y

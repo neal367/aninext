@@ -43,7 +43,6 @@ export function ScheduleRow({
     return (
       <Link
         href={animeHref(media.id, title)}
-        aria-label={`Open ${title}`}
         className="group flex items-center gap-3 rounded-[2px] px-1 py-1.5 opacity-65 transition-colors hover:bg-surface-1/40 hover:opacity-100"
       >
         <span className="w-12 shrink-0 font-mono text-[0.8125rem] tabular-nums text-muted-foreground">
@@ -81,11 +80,7 @@ export function ScheduleRow({
         isLive && "bg-signal/[0.045]",
       )}
     >
-      <Link
-        href={animeHref(media.id, title)}
-        aria-label={`Open ${title}`}
-        className="group flex items-center gap-4 py-3"
-      >
+      <Link href={animeHref(media.id, title)} className="group flex items-center gap-4 py-3">
         <div className="flex w-14 shrink-0 flex-col items-center gap-0.5">
           <LocalTime
             timestamp={item.airingAt}

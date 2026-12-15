@@ -91,7 +91,6 @@ export function AnimeRelations({ edges }: { edges: RelationEdge[] }) {
                 href={externalUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label={`Open ${title} on AniList`}
                 className="group flex items-center gap-3 rounded-[2px] px-1 py-2.5 transition-colors hover:bg-surface-1/40"
               >
                 {row}
