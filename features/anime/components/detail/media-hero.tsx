@@ -60,11 +60,12 @@ export function MediaHero({
   const description = stripHtml(media.description);
   const studio = media.studios?.nodes[0];
   const streamingLinks = getStreamingLinks(media.externalLinks);
-  // The banner is this page's LCP element. Next's image preload is skipped for
-  // unoptimized sources, so ask for it explicitly and let React hoist the hint
-  // into <head> before the markup streams.
+  // The banner is this page's LCP element and the cover is the shared-element
+  // morph target, so ask for both explicitly and let React hoist the hints into
+  // <head> before the markup streams.
   const heroImage = banner ?? cover;
   if (heroImage) preload(heroImage, { as: "image", fetchPriority: "high" });
+  if (cover && cover !== heroImage) preload(cover, { as: "image", fetchPriority: "high" });
 
   return (
     <section className="relative">

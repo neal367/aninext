@@ -117,24 +117,24 @@ const HERO_FIELDS = `
 const CHARACTERS_SUBFIELDS = `
   edges {
     role
-    vaJAPANESE: voiceActors(language: JAPANESE) { id name { full } image { medium } }
-    vaENGLISH: voiceActors(language: ENGLISH) { id name { full } image { medium } }
-    node { id name { full } image { medium } }
+    vaJAPANESE: voiceActors(language: JAPANESE) { id name { full } image { large medium } }
+    vaENGLISH: voiceActors(language: ENGLISH) { id name { full } image { large medium } }
+    node { id name { full } image { large medium } }
   }
 `;
 
 const CAST_CHARACTERS_SUBFIELDS = `
   edges {
     role
-    vaJAPANESE: voiceActors(language: JAPANESE) { id name { full } image { medium } }
-    vaENGLISH: voiceActors(language: ENGLISH) { id name { full } image { medium } }
-    vaKOREAN: voiceActors(language: KOREAN) { id name { full } image { medium } }
-    vaITALIAN: voiceActors(language: ITALIAN) { id name { full } image { medium } }
-    vaSPANISH: voiceActors(language: SPANISH) { id name { full } image { medium } }
-    vaPORTUGUESE: voiceActors(language: PORTUGUESE) { id name { full } image { medium } }
-    vaFRENCH: voiceActors(language: FRENCH) { id name { full } image { medium } }
-    vaGERMAN: voiceActors(language: GERMAN) { id name { full } image { medium } }
-    node { id name { full } image { medium } }
+    vaJAPANESE: voiceActors(language: JAPANESE) { id name { full } image { large medium } }
+    vaENGLISH: voiceActors(language: ENGLISH) { id name { full } image { large medium } }
+    vaKOREAN: voiceActors(language: KOREAN) { id name { full } image { large medium } }
+    vaITALIAN: voiceActors(language: ITALIAN) { id name { full } image { large medium } }
+    vaSPANISH: voiceActors(language: SPANISH) { id name { full } image { large medium } }
+    vaPORTUGUESE: voiceActors(language: PORTUGUESE) { id name { full } image { large medium } }
+    vaFRENCH: voiceActors(language: FRENCH) { id name { full } image { large medium } }
+    vaGERMAN: voiceActors(language: GERMAN) { id name { full } image { large medium } }
+    node { id name { full } image { large medium } }
   }
 `;
 
@@ -185,7 +185,7 @@ export async function getMediaCast(
 }
 
 const STAFF_SUBFIELDS = `
-  edges { role node { id name { full } image { medium } } }
+  edges { role node { id name { full } image { large medium } } }
 `;
 
 // Relations render as a compact list: cover, title, relation type. Shipping
@@ -203,7 +203,8 @@ const RELATION_MEDIA_FIELDS = `
   averageScore
   startDate { year month day }
   title { romaji english userPreferred }
-  coverImage { large medium color }
+  bannerImage
+  coverImage { extraLarge large medium color }
 `;
 
 const RELATIONS_SUBFIELDS = `

@@ -24,37 +24,40 @@ export function AnimeStaff({ edges }: { edges: StaffEdge[] }) {
   return (
     <div>
       <div className="space-y-0.5">
-        {visible.map((edge, index) => (
-          <div
-            key={`${edge.node.id}-${index}`}
-            className="flex items-center gap-3 rounded-[2px] px-1 py-2.5 transition-colors hover:bg-surface-1/40"
-          >
-            <div className="relative size-8 shrink-0 overflow-hidden rounded-full bg-surface-2">
-              {edge.node.image.medium ? (
-                <MediaImage
-                  src={edge.node.image.medium}
-                  alt={edge.node.name.full}
-                  fill
-                  sizes="32px"
-                  className="object-cover"
-                />
-              ) : (
-                <span className="flex size-full items-center justify-center font-mono text-[0.8125rem] text-muted-foreground">
-                  {edge.node.name.full.charAt(0)}
-                </span>
-              )}
+        {visible.map((edge, index) => {
+          const image = edge.node.image.large ?? edge.node.image.medium;
+          return (
+            <div
+              key={`${edge.node.id}-${index}`}
+              className="flex items-center gap-3 rounded-[2px] px-1 py-2.5 transition-colors hover:bg-surface-1/40"
+            >
+              <div className="relative size-10 shrink-0 overflow-hidden rounded-full bg-surface-2">
+                {image ? (
+                  <MediaImage
+                    src={image}
+                    alt={edge.node.name.full}
+                    fill
+                    sizes="40px"
+                    className="object-cover"
+                  />
+                ) : (
+                  <span className="flex size-full items-center justify-center font-mono text-[0.8125rem] text-muted-foreground">
+                    {edge.node.name.full.charAt(0)}
+                  </span>
+                )}
+              </div>
+              <div className="min-w-0">
+                <Link
+                  href={staffHref(edge.node.id, edge.node.name.full)}
+                  className="row-name block transition-colors hover:text-signal focus-ring"
+                >
+                  {edge.node.name.full}
+                </Link>
+                <p className="row-sub">{edge.role}</p>
+              </div>
             </div>
-            <div className="min-w-0">
-              <Link
-                href={staffHref(edge.node.id, edge.node.name.full)}
-                className="row-name block transition-colors hover:text-signal focus-ring"
-              >
-                {edge.node.name.full}
-              </Link>
-              <p className="row-sub">{edge.role}</p>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {!expanded && edges.length > INITIAL_ROWS && (
@@ -76,7 +79,7 @@ export function AnimeStaffSkeleton() {
     <div className="space-y-3">
       {Array.from({ length: 6 }).map((_, i) => (
         <div key={i} className="flex items-center gap-3">
-          <Skeleton className="size-8 rounded-full" />
+          <Skeleton className="size-10 rounded-full" />
           <div className="flex-1 space-y-1.5">
             <Skeleton className="h-3 w-3/4" />
             <Skeleton className="h-2.5 w-1/2" />

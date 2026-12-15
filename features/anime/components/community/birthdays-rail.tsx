@@ -55,20 +55,20 @@ function BirthdayCard({
   href: Route<string>;
   kind: string;
 }) {
-  const image = person.image.medium;
+  const image = person.image.large ?? person.image.medium;
 
   return (
     <Link
       href={href}
       className="group flex items-center gap-3 rounded-[2px] bg-surface-1/60 p-2.5 transition-colors hover:bg-surface-1 focus-ring"
     >
-      <div className="relative size-10 shrink-0 overflow-hidden rounded-full bg-surface-2">
+      <div className="relative size-12 shrink-0 overflow-hidden rounded-full bg-surface-2">
         {image ? (
           <MediaImage
             src={image}
             alt={person.name.full}
             fill
-            sizes="40px"
+            sizes="48px"
             className="object-cover"
           />
         ) : (
@@ -94,7 +94,7 @@ export function BirthdaysRailSkeleton() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {Array.from({ length: 4 }).map((_, index) => (
           <div key={index} className="flex items-center gap-3 rounded-[2px] bg-surface-1/40 p-2.5">
-            <Skeleton className="size-10 rounded-full" />
+            <Skeleton className="size-12 rounded-full" />
             <div className="flex-1 space-y-2">
               <Skeleton className="h-3 w-3/4" />
               <Skeleton className="h-2.5 w-1/2" />

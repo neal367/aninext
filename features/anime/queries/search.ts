@@ -44,14 +44,14 @@ const GLOBAL_SEARCH_QUERY = `  query GlobalSearch($search: String) {
       characters(search: $search) {
         id
         name { full }
-        image { medium }
+        image { large medium }
       }
     }
     staff: Page(page: 1, perPage: 12) {
       staff(search: $search) {
         id
         name { full }
-        image { medium }
+        image { large medium }
       }
     }
     studios: Page(page: 1, perPage: 12) {
@@ -90,14 +90,14 @@ const PALETTE_SEARCH_QUERY = `  query PaletteSearch($search: String) {
       characters(search: $search) {
         id
         name { full native }
-        image { medium }
+        image { large medium }
       }
     }
     staff: Page(page: 1, perPage: 3) {
       staff(search: $search) {
         id
         name { full native }
-        image { medium }
+        image { large medium }
       }
     }
     studios: Page(page: 1, perPage: 3) {

@@ -46,7 +46,7 @@ export const staffRoleEdge = type({
 export const staffVoiceCharacter = type({
   id: "number.integer",
   name: type({ full: "string" }),
-  "image?": type({ "medium?": optionalString })
+  "image?": type({ "medium?": optionalString, "large?": optionalString })
     .or("null")
     .pipe((value) => value ?? undefined),
 });
@@ -187,7 +187,7 @@ export const studioProfileResponseSchema = type({
 export const characterPerson = type({
   id: "number.integer",
   name: type({ full: "string" }),
-  image: type({ medium: "string" }),
+  image: type({ medium: "string", "large?": optionalString }),
 });
 
 export const voiceActorList = characterPerson

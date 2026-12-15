@@ -173,11 +173,11 @@ export function SearchPersonRow({
   href: Route<string>;
   transitionName?: string | undefined;
 }) {
-  const image = person.image.medium;
+  const image = person.image.large ?? person.image.medium;
   const avatar = (
-    <div className="relative size-10 shrink-0 overflow-hidden rounded-full bg-surface-2">
+    <div className="relative size-12 shrink-0 overflow-hidden rounded-full bg-surface-2">
       {image ? (
-        <MediaImage src={image} alt={person.name.full} fill sizes="40px" className="object-cover" />
+        <MediaImage src={image} alt={person.name.full} fill sizes="48px" className="object-cover" />
       ) : (
         <span className="flex size-full items-center justify-center font-mono text-[0.875rem] text-muted-foreground">
           {person.name.full.charAt(0)}

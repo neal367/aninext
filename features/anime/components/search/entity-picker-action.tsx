@@ -95,38 +95,41 @@ export async function renderCharacterOptions(
 
   return (
     <ul className="divide-y divide-border-soft">
-      {data.people.map((person) => (
-        <li key={person.id}>
-          <Link
-            href={`${pathname}?character=${person.id}` as Route<string>}
-            className="group flex items-center gap-2.5 py-2 focus-ring"
-          >
-            <span className="relative size-8 shrink-0 overflow-hidden rounded-full bg-surface-2">
-              {person.image.medium ? (
-                <MediaImage
-                  src={person.image.medium}
-                  alt={person.name.full}
-                  fill
-                  sizes="32px"
-                  className="object-cover"
-                />
-              ) : (
-                <span className="flex size-full items-center justify-center font-mono text-[0.75rem] text-muted-foreground">
-                  {person.name.full.charAt(0)}
-                </span>
-              )}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="row-name block truncate transition-colors group-hover:text-signal">
-                {person.name.full}
+      {data.people.map((person) => {
+        const image = person.image.large ?? person.image.medium;
+        return (
+          <li key={person.id}>
+            <Link
+              href={`${pathname}?character=${person.id}` as Route<string>}
+              className="group flex items-center gap-2.5 py-2 focus-ring"
+            >
+              <span className="relative size-10 shrink-0 overflow-hidden rounded-full bg-surface-2">
+                {image ? (
+                  <MediaImage
+                    src={image}
+                    alt={person.name.full}
+                    fill
+                    sizes="40px"
+                    className="object-cover"
+                  />
+                ) : (
+                  <span className="flex size-full items-center justify-center font-mono text-[0.75rem] text-muted-foreground">
+                    {person.name.full.charAt(0)}
+                  </span>
+                )}
               </span>
-              {person.name.native && (
-                <span className="row-sub block truncate">{person.name.native}</span>
-              )}
-            </span>
-          </Link>
-        </li>
-      ))}
+              <span className="min-w-0 flex-1">
+                <span className="row-name block truncate transition-colors group-hover:text-signal">
+                  {person.name.full}
+                </span>
+                {person.name.native && (
+                  <span className="row-sub block truncate">{person.name.native}</span>
+                )}
+              </span>
+            </Link>
+          </li>
+        );
+      })}
     </ul>
   );
 }

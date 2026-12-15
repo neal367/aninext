@@ -751,14 +751,14 @@ const BIRTHDAYS_QUERY = `
       characters(isBirthday: true) {
         id
         name { full }
-        image { medium }
+        image { large medium }
       }
     }
     staff: Page(page: 1, perPage: 8) {
       staff(isBirthday: true) {
         id
         name { full }
-        image { medium }
+        image { large medium }
       }
     }
   }

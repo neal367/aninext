@@ -9,6 +9,7 @@ import type {
 
 /** The subset of a media entry needed by the franchise timeline. */
 type FranchiseNode = Pick<Media, "id" | "title" | "coverImage"> & {
+  bannerImage?: string | undefined;
   format?: MediaFormat | undefined;
   seasonYear?: number | undefined;
   episodes?: number | undefined;

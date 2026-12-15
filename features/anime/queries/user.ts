@@ -105,8 +105,8 @@ const USER_PROFILE_QUERY = `
       favourites {
         anime(page: 1, perPage: 5) { nodes { ${MEDIA_CARD_FIELDS} } }
         manga(page: 1, perPage: 5) { nodes { ${MEDIA_CARD_FIELDS} } }
-        characters(page: 1, perPage: 6) { nodes { id name { full } image { medium } } }
-        staff(page: 1, perPage: 6) { nodes { id name { full } image { medium } } }
+        characters(page: 1, perPage: 6) { nodes { id name { full } image { large medium } } }
+        staff(page: 1, perPage: 6) { nodes { id name { full } image { large medium } } }
         studios(page: 1, perPage: 6) { nodes { id name isAnimationStudio favourites } }
       }
     }

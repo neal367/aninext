@@ -191,36 +191,39 @@ export function PeopleAmounts({
         {title}
       </p>
       <ul className="mt-2 space-y-1.5">
-        {entries.map((entry) => (
-          <li key={entry.value.id}>
-            <Link
-              href={staffHref(entry.value.id, entry.value.name.full)}
-              className="group flex items-center gap-2.5 focus-ring"
-            >
-              <div className="relative size-7 shrink-0 overflow-hidden rounded-full bg-surface-2">
-                {entry.value.image.medium ? (
-                  <MediaImage
-                    src={entry.value.image.medium}
-                    alt={entry.value.name.full}
-                    fill
-                    sizes="28px"
-                    className="object-cover"
-                  />
-                ) : (
-                  <span className="flex size-full items-center justify-center font-mono text-[0.625rem] text-muted-foreground">
-                    {entry.value.name.full.charAt(0)}
-                  </span>
-                )}
-              </div>
-              <span className="row-name truncate transition-colors group-hover:text-signal">
-                {entry.value.name.full}
-              </span>
-              <span className="ml-auto shrink-0 font-mono text-[0.6875rem] tabular-nums text-muted-foreground">
-                {formatCount(entry.amount)}
-              </span>
-            </Link>
-          </li>
-        ))}
+        {entries.map((entry) => {
+          const image = entry.value.image.large ?? entry.value.image.medium;
+          return (
+            <li key={entry.value.id}>
+              <Link
+                href={staffHref(entry.value.id, entry.value.name.full)}
+                className="group flex items-center gap-2.5 focus-ring"
+              >
+                <div className="relative size-9 shrink-0 overflow-hidden rounded-full bg-surface-2">
+                  {image ? (
+                    <MediaImage
+                      src={image}
+                      alt={entry.value.name.full}
+                      fill
+                      sizes="36px"
+                      className="object-cover"
+                    />
+                  ) : (
+                    <span className="flex size-full items-center justify-center font-mono text-[0.625rem] text-muted-foreground">
+                      {entry.value.name.full.charAt(0)}
+                    </span>
+                  )}
+                </div>
+                <span className="row-name truncate transition-colors group-hover:text-signal">
+                  {entry.value.name.full}
+                </span>
+                <span className="ml-auto shrink-0 font-mono text-[0.6875rem] tabular-nums text-muted-foreground">
+                  {formatCount(entry.amount)}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

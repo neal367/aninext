@@ -150,6 +150,250 @@ async function checkViewTransitionGuard(browser: Browser, baseUrl: string) {
   }
 }
 
+/**
+ * Back/forward must return to the offset the reader left, not the top of the
+ * page. A filtered collection also has to refill the pages it had loaded.
+ */
+async function checkScrollRestoration(browser: Browser, baseUrl: string) {
+  currentRoute = "scroll restoration";
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await context.newPage();
+  try {
+    await page.goto(`${baseUrl}/character/top`, {
+      waitUntil: "domcontentloaded",
+      timeout: 45_000,
+    });
+    await page.waitForSelector("main#main-content", { timeout: 20_000 });
+    await page
+      .waitForFunction(
+        () => document.querySelectorAll('main img[src*="/character/"]').length > 0,
+        undefined,
+        { timeout: 45_000 },
+      )
+      .catch(() => {});
+    await page
+      .waitForFunction(() => document.querySelectorAll("main .shimmer").length === 0, undefined, {
+        timeout: 20_000,
+      })
+      .catch(() => {});
+    await page.waitForTimeout(600);
+    const hasPeople = (await page.locator('main img[src*="/character/"]').count()) > 0;
+    if (!hasPeople) {
+      console.log("[scroll restoration] skipped: top people content unavailable");
+    }
+    if (hasPeople) {
+      await page.evaluate(() => {
+        const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        window.scrollTo({ top: Math.min(600, max), behavior: "instant" });
+      });
+      await page.waitForTimeout(400);
+      const saved = await page.evaluate(() => window.scrollY);
+      // The sticky primary nav is visible at every offset, so clicking it does
+      // not scroll the page before navigating away.
+      await page
+        .getByRole("navigation", { name: "Primary navigation" })
+        .getByRole("link", { name: "Community", exact: true })
+        .click();
+      await page.waitForURL((url) => url.pathname === "/activity", { timeout: 20_000 });
+      await page.waitForTimeout(300);
+      await page.goBack();
+      await page
+        .waitForURL((url) => url.pathname.startsWith("/character/top"), { timeout: 20_000 })
+        .catch(() => {});
+      await page
+        .waitForFunction((y) => Math.abs(window.scrollY - y) <= 20, saved, { timeout: 10_000 })
+        .catch(() => {});
+      const restored = await page.evaluate(() => window.scrollY);
+      check(saved > 0, "people page was too short to test scroll restoration");
+      check(
+        Math.abs(restored - saved) <= 20,
+        `back navigation lost scroll position: saved ${saved}, restored ${restored}`,
+      );
+    }
+
+    currentRoute = "scroll restoration (browse)";
+    await page.goto(`${baseUrl}/anime/trending`, {
+      waitUntil: "domcontentloaded",
+      timeout: 45_000,
+    });
+    await page.waitForSelector("main#main-content", { timeout: 20_000 });
+    await page
+      .waitForFunction(
+        () => document.querySelectorAll("main a:has(.card-frame)").length > 0,
+        undefined,
+        { timeout: 45_000 },
+      )
+      .catch(() => {});
+    await page
+      .waitForFunction(() => document.querySelectorAll("main .shimmer").length === 0, undefined, {
+        timeout: 20_000,
+      })
+      .catch(() => {});
+    await page.waitForTimeout(600);
+    const firstPageCards = await page.locator("main a:has(.card-frame)").count();
+    if (firstPageCards === 0) {
+      console.log("[scroll restoration] skipped: collection content unavailable");
+      return;
+    }
+    await page.evaluate(() => {
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
+    });
+    await page.waitForTimeout(2_000);
+    const loadedCards = await page.locator("main a:has(.card-frame)").count();
+    const target = page.locator("main a:has(.card-frame)").nth(Math.min(3, loadedCards - 1));
+    await target.evaluate((element) =>
+      element.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
+    await page.waitForTimeout(300);
+    const box = await target.boundingBox();
+    const browseSaved = await page.evaluate(() => window.scrollY);
+    if (!box) {
+      console.log("[scroll restoration] skipped collection click: card was not visible");
+      return;
+    }
+    await page.mouse.click(box.x + box.width / 2, box.y + Math.min(box.height / 2, 80));
+    await page.waitForURL((url) => !url.pathname.startsWith("/anime/trending"), {
+      timeout: 30_000,
+    });
+    await page.waitForTimeout(400);
+    await page.goBack();
+    await page
+      .waitForURL((url) => url.pathname.startsWith("/anime/trending"), { timeout: 20_000 })
+      .catch(() => {});
+    await page
+      .waitForFunction((y) => Math.abs(window.scrollY - y) <= 25, browseSaved, {
+        timeout: 12_000,
+      })
+      .catch(() => {});
+    const browseRestored = await page.evaluate(() => window.scrollY);
+    check(
+      Math.abs(browseRestored - browseSaved) <= 25,
+      `collection back navigation lost scroll position: saved ${browseSaved}, restored ${browseRestored}`,
+    );
+    if (loadedCards > firstPageCards) {
+      await page
+        .waitForFunction(
+          (count) => document.querySelectorAll("main a:has(.card-frame)").length >= count,
+          loadedCards,
+          { timeout: 10_000 },
+        )
+        .catch(() => {});
+      const restoredCards = await page.locator("main a:has(.card-frame)").count();
+      check(
+        restoredCards >= loadedCards,
+        `collection back navigation dropped loaded pages: had ${loadedCards} cards, restored ${restoredCards}`,
+      );
+    }
+  } finally {
+    await context.close();
+  }
+}
+
+/**
+ * Hovering a card must warm the destination hero artwork, and cast/staff lists
+ * must request the high-resolution portrait tier instead of `medium`.
+ */
+async function checkImages(browser: Browser, baseUrl: string) {
+  currentRoute = "image intent preload";
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await context.newPage();
+  try {
+    await page.goto(`${baseUrl}/anime/trending`, {
+      waitUntil: "domcontentloaded",
+      timeout: 45_000,
+    });
+    await page.waitForSelector("main#main-content", { timeout: 20_000 });
+    await page
+      .waitForFunction(
+        () => document.querySelectorAll("main a[data-preload-images]").length > 0,
+        undefined,
+        { timeout: 45_000 },
+      )
+      .catch(() => {});
+    await page.waitForTimeout(600);
+    const candidate = await page.locator("main a[data-preload-images]").evaluateAll((links) => {
+      const existing = new Set(
+        Array.from(document.querySelectorAll('link[rel="preload"][as="image"]')).map(
+          (element) => element.getAttribute("href") ?? "",
+        ),
+      );
+      return (
+        links
+          .map((element, index) => ({
+            index,
+            urls: (element.getAttribute("data-preload-images") ?? "").split(/\s+/).filter(Boolean),
+          }))
+          .find(({ urls }) => urls.some((url) => !existing.has(url))) ?? null
+      );
+    });
+    if (!candidate) {
+      console.log("[image intent preload] skipped: no un-warmed card link rendered");
+    } else {
+      await page.locator("main a[data-preload-images]").nth(candidate.index).hover();
+      await page
+        .waitForFunction(
+          (urls) => {
+            const hrefs = new Set(
+              Array.from(document.querySelectorAll('link[rel="preload"][as="image"]')).map(
+                (element) => element.getAttribute("href") ?? "",
+              ),
+            );
+            return urls.every((url) => hrefs.has(url));
+          },
+          candidate.urls,
+          { timeout: 3_000 },
+        )
+        .catch(() => {});
+      const warmed = await page.evaluate((urls) => {
+        const hrefs = new Set(
+          Array.from(document.querySelectorAll('link[rel="preload"][as="image"]')).map(
+            (element) => element.getAttribute("href") ?? "",
+          ),
+        );
+        return urls.every((url) => hrefs.has(url));
+      }, candidate.urls);
+      check(warmed, `hovering a card did not preload its hero artwork: ${candidate.urls[0]}`);
+    }
+
+    currentRoute = "people image resolution";
+    await page.goto(`${baseUrl}/character/top`, {
+      waitUntil: "domcontentloaded",
+      timeout: 45_000,
+    });
+    await page.waitForSelector("main#main-content", { timeout: 20_000 });
+    await page
+      .waitForFunction(
+        () => document.querySelectorAll('main img[src*="/character/"]').length > 0,
+        undefined,
+        { timeout: 45_000 },
+      )
+      .catch(() => {});
+    await page.waitForTimeout(500);
+    const peopleImages = await page
+      .locator('main img[src*="/character/"], main img[src*="/staff/"]')
+      .evaluateAll((images) =>
+        images.map((image) => ({
+          src: image.getAttribute("src") ?? "",
+          alt: image.getAttribute("alt") ?? "",
+        })),
+      );
+    if (peopleImages.length === 0) {
+      console.log("[people image resolution] skipped: cast not rendered");
+    } else {
+      const medium = peopleImages.filter((image) => image.src.includes("/medium/"));
+      check(
+        medium.length === 0,
+        `character/staff images still request the medium tier: ${medium
+          .map((image) => image.alt)
+          .slice(0, 3)
+          .join(", ")}`,
+      );
+    }
+  } finally {
+    await context.close();
+  }
+}
+
 async function main() {
   const server = await startLocalServer();
   const browser = await chromium.launch();
@@ -157,6 +401,8 @@ async function main() {
 
   try {
     await checkViewTransitionGuard(browser, server.baseUrl);
+    await checkScrollRestoration(browser, server.baseUrl);
+    await checkImages(browser, server.baseUrl);
 
     const desktop = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     // Keep the main flow exceptions reported alongside collected page errors.

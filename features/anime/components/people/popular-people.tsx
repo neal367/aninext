@@ -82,52 +82,55 @@ function PopularPeoplePage({
           </div>
         ) : (
           <div className="mt-8 grid grid-cols-1 gap-x-10 sm:grid-cols-2">
-            {data.people.map((person, index) => (
-              <Link
-                key={person.id}
-                href={meta.href(person.id, person.name.full)}
-                transitionTypes={["nav-forward"]}
-                className="group flex items-center gap-4 rounded-[2px] px-1.5 py-3 transition-colors hover:bg-surface-1/40 focus-ring"
-              >
-                <span className="w-7 shrink-0 text-right font-serif text-lg italic tabular-nums text-muted-foreground">
-                  {offset + index + 1}
-                </span>
-                <ViewTransition
-                  name={`${kind === "characters" ? "character" : "staff"}-image-${person.id}`}
-                  share="morph"
-                  default="none"
+            {data.people.map((person, index) => {
+              const image = person.image.large ?? person.image.medium;
+              return (
+                <Link
+                  key={person.id}
+                  href={meta.href(person.id, person.name.full)}
+                  transitionTypes={["nav-forward"]}
+                  className="group flex items-center gap-4 rounded-[2px] px-1.5 py-3 transition-colors hover:bg-surface-1/40 focus-ring"
                 >
-                  <div className="relative size-12 shrink-0 overflow-hidden rounded-full bg-surface-2">
-                    {person.image.medium ? (
-                      <MediaImage
-                        src={person.image.medium}
-                        alt={person.name.full}
-                        fill
-                        sizes="48px"
-                        className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none"
-                      />
-                    ) : (
-                      <span className="flex size-full items-center justify-center font-mono text-sm text-muted-foreground">
-                        {person.name.full.charAt(0)}
-                      </span>
-                    )}
-                  </div>
-                </ViewTransition>
-                <div className="min-w-0 flex-1">
-                  <p className="row-name transition-colors group-hover:text-signal">
-                    {person.name.full}
-                  </p>
-                  <p className="row-sub">
-                    {person.name.native ?? (kind === "characters" ? "Character" : "Staff")}
-                  </p>
-                </div>
-                {person.favourites !== undefined && (
-                  <span className="shrink-0 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-muted-foreground">
-                    {formatCount(person.favourites)} ♥
+                  <span className="w-7 shrink-0 text-right font-serif text-lg italic tabular-nums text-muted-foreground">
+                    {offset + index + 1}
                   </span>
-                )}
-              </Link>
-            ))}
+                  <ViewTransition
+                    name={`${kind === "characters" ? "character" : "staff"}-image-${person.id}`}
+                    share="morph"
+                    default="none"
+                  >
+                    <div className="relative size-16 shrink-0 overflow-hidden rounded-full bg-surface-2">
+                      {image ? (
+                        <MediaImage
+                          src={image}
+                          alt={person.name.full}
+                          fill
+                          sizes="64px"
+                          className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none"
+                        />
+                      ) : (
+                        <span className="flex size-full items-center justify-center font-mono text-sm text-muted-foreground">
+                          {person.name.full.charAt(0)}
+                        </span>
+                      )}
+                    </div>
+                  </ViewTransition>
+                  <div className="min-w-0 flex-1">
+                    <p className="row-name transition-colors group-hover:text-signal">
+                      {person.name.full}
+                    </p>
+                    <p className="row-sub">
+                      {person.name.native ?? (kind === "characters" ? "Character" : "Staff")}
+                    </p>
+                  </div>
+                  {person.favourites !== undefined && (
+                    <span className="shrink-0 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-muted-foreground">
+                      {formatCount(person.favourites)} ♥
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
           </div>
         )}
 
@@ -177,7 +180,7 @@ export function PopularPeopleSkeleton() {
         {Array.from({ length: 10 }).map((_, index) => (
           <div key={index} className="flex items-center gap-4 border-b border-border-soft py-3">
             <Skeleton className="h-5 w-7" />
-            <Skeleton className="size-12 rounded-full" />
+            <Skeleton className="size-16 rounded-full" />
             <div className="flex-1 space-y-2">
               <Skeleton className="h-3.5 w-2/3" />
               <Skeleton className="h-2.5 w-1/3" />

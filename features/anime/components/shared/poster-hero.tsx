@@ -40,6 +40,9 @@ export function PosterHero({
 }) {
   const title = getMediaTitle(media);
   const image = media.bannerImage ?? getMediaCover(media, "extraLarge");
+  const preloadImages = [media.bannerImage, getMediaCover(media, "extraLarge")]
+    .filter((src): src is string => Boolean(src))
+    .join(" ");
   const meta = getMediaMetaLine(media);
 
   const cover = image ? (
@@ -57,6 +60,7 @@ export function PosterHero({
     <Link
       href={mediaHref(media)}
       transitionTypes={["nav-forward"]}
+      data-preload-images={preloadImages || undefined}
       className={cn(
         "group relative block overflow-hidden rounded-[3px] bg-surface-1 focus-ring-wide",
         className,

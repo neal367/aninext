@@ -160,7 +160,13 @@ describe("AniList schemas", () => {
         characterMedia: {
           edges: [
             {
-              characters: [{ id: 40882, name: { full: "Eren Yeager" } }],
+              characters: [
+                {
+                  id: 40882,
+                  name: { full: "Eren Yeager" },
+                  image: { medium: "c.jpg", large: "cl.jpg" },
+                },
+              ],
               node: entityMedia,
             },
           ],
@@ -171,6 +177,7 @@ describe("AniList schemas", () => {
     expect(staff.Staff?.name.full).toBe("Yuuki Kaji");
     expect(staff.Staff?.staffMedia.edges[0]?.staffRole).toBe("Theme Song Performance");
     expect(staff.Staff?.characterMedia.edges[0]?.characters[0]?.name.full).toBe("Eren Yeager");
+    expect(staff.Staff?.characterMedia.edges[0]?.characters[0]?.image?.large).toBe("cl.jpg");
 
     const character = parseAniList(characterProfileResponseSchema, {
       Character: {
@@ -430,7 +437,11 @@ describe("AniList schemas", () => {
   });
 
   test("parses manga batches with chapters, volumes, authors, and typed reviews", () => {
-    const person = { id: 1, name: { full: "Eiichiro Oda" }, image: { medium: "x.jpg" } };
+    const person = {
+      id: 1,
+      name: { full: "Eiichiro Oda" },
+      image: { medium: "x.jpg", large: "xl.jpg" },
+    };
     const parsed = parseAniList(mangaPageBatchResponseSchema, {
       Media: {
         ...media,
@@ -444,7 +455,9 @@ describe("AniList schemas", () => {
           edges: [
             {
               role: "MAIN",
-              vaJAPANESE: [{ id: 2, name: { full: "VA" }, image: { medium: "va.jpg" } }],
+              vaJAPANESE: [
+                { id: 2, name: { full: "VA" }, image: { medium: "va.jpg", large: "va-large.jpg" } },
+              ],
               vaENGLISH: [],
               vaKOREAN: [],
               vaITALIAN: [],
@@ -480,6 +493,10 @@ describe("AniList schemas", () => {
     expect(
       parsed.Media?.characters.edges?.[0]?.voiceActorsByLanguage["JAPANESE"]?.[0]?.name.full,
     ).toBe("VA");
+    expect(parsed.Media?.characters.edges?.[0]?.node.image.large).toBe("xl.jpg");
+    expect(
+      parsed.Media?.characters.edges?.[0]?.voiceActorsByLanguage["JAPANESE"]?.[0]?.image.large,
+    ).toBe("va-large.jpg");
     expect(parsed.Media?.reviews.nodes[0]?.media?.type).toBe("MANGA");
   });
 

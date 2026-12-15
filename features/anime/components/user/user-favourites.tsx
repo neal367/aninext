@@ -149,35 +149,38 @@ function FavouritePeople({
         {title}
       </h3>
       <div className="mt-3 space-y-0.5">
-        {items.map((person) => (
-          <Link
-            key={person.id}
-            href={href(person.id, person.name.full)}
-            className="group flex items-center gap-3 py-2.5 focus-ring"
-          >
-            <div className="relative size-9 shrink-0 overflow-hidden rounded-full bg-surface-2">
-              {person.image.medium ? (
-                <MediaImage
-                  src={person.image.medium}
-                  alt={person.name.full}
-                  fill
-                  sizes="36px"
-                  className="object-cover"
-                />
-              ) : (
-                <span className="flex size-full items-center justify-center font-mono text-[0.8125rem] text-muted-foreground">
-                  {person.name.full.charAt(0)}
+        {items.map((person) => {
+          const image = person.image.large ?? person.image.medium;
+          return (
+            <Link
+              key={person.id}
+              href={href(person.id, person.name.full)}
+              className="group flex items-center gap-3 py-2.5 focus-ring"
+            >
+              <div className="relative size-11 shrink-0 overflow-hidden rounded-full bg-surface-2">
+                {image ? (
+                  <MediaImage
+                    src={image}
+                    alt={person.name.full}
+                    fill
+                    sizes="44px"
+                    className="object-cover"
+                  />
+                ) : (
+                  <span className="flex size-full items-center justify-center font-mono text-[0.8125rem] text-muted-foreground">
+                    {person.name.full.charAt(0)}
+                  </span>
+                )}
+              </div>
+              <p className="row-name">{person.name.full}</p>
+              {person.favourites !== undefined && (
+                <span className="ml-auto shrink-0 font-mono text-[0.6875rem] tabular-nums text-muted-foreground">
+                  {formatCount(person.favourites)} ♥
                 </span>
               )}
-            </div>
-            <p className="row-name">{person.name.full}</p>
-            {person.favourites !== undefined && (
-              <span className="ml-auto shrink-0 font-mono text-[0.6875rem] tabular-nums text-muted-foreground">
-                {formatCount(person.favourites)} ♥
-              </span>
-            )}
-          </Link>
-        ))}
+            </Link>
+          );
+        })}
       </div>
     </div>
   );
@@ -196,7 +199,7 @@ function FavouriteStudios({ items }: { items: SearchStudio[] }) {
             href={studioHref(studio.id, studio.name)}
             className="group flex items-center gap-3 py-2.5 focus-ring"
           >
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-[2px] bg-surface-2 font-serif text-base text-muted-foreground">
+            <div className="flex size-11 shrink-0 items-center justify-center rounded-[2px] bg-surface-2 font-serif text-base text-muted-foreground">
               {studio.name.charAt(0)}
             </div>
             <div className="min-w-0">

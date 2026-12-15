@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { scrollToInstant } from "@/lib/scroll-restore";
+
 const MAX_RESTORE_RETRIES = 5;
 const RESTORE_RETRY_DELAY_MS = 2500;
 /**
@@ -146,7 +148,7 @@ export function useBrowseRestore({
         return;
       }
 
-      if (Math.abs(window.scrollY - scrollY) > 8) window.scrollTo(0, scrollY);
+      if (Math.abs(window.scrollY - scrollY) > 8) scrollToInstant(scrollY);
       if (Math.abs(window.scrollY - scrollY) < 8) return;
       if (attempt >= MAX_SCROLL_RESTORE_FRAMES) return;
 

@@ -185,31 +185,28 @@ function VoiceCreditRow({ edge }: { edge: StaffVoiceEdge }) {
           {title}
         </Link>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-          {edge.characters.slice(0, 3).map((character) => (
-            <Link
-              key={character.id}
-              href={characterHref(character.id, character.name.full)}
-              transitionTypes={["nav-forward"]}
-              className="inline-flex min-h-7 items-center gap-1.5 rounded-[2px] font-mono text-[0.75rem] text-muted-foreground transition-colors hover:text-signal focus-ring"
-            >
-              <span className="relative size-5 shrink-0 overflow-hidden rounded-full bg-surface-2">
-                {character.image?.medium ? (
-                  <MediaImage
-                    src={character.image.medium}
-                    alt=""
-                    fill
-                    sizes="20px"
-                    className="object-cover"
-                  />
-                ) : (
-                  <span className="flex size-full items-center justify-center text-[0.625rem]">
-                    {character.name.full.charAt(0)}
-                  </span>
-                )}
-              </span>
-              <span className="max-w-36 truncate">{character.name.full}</span>
-            </Link>
-          ))}
+          {edge.characters.slice(0, 3).map((character) => {
+            const image = character.image?.large ?? character.image?.medium;
+            return (
+              <Link
+                key={character.id}
+                href={characterHref(character.id, character.name.full)}
+                transitionTypes={["nav-forward"]}
+                className="inline-flex min-h-8 items-center gap-2 rounded-[2px] font-mono text-[0.75rem] text-muted-foreground transition-colors hover:text-signal focus-ring"
+              >
+                <span className="relative size-8 shrink-0 overflow-hidden rounded-full bg-surface-2">
+                  {image ? (
+                    <MediaImage src={image} alt="" fill sizes="32px" className="object-cover" />
+                  ) : (
+                    <span className="flex size-full items-center justify-center text-[0.625rem]">
+                      {character.name.full.charAt(0)}
+                    </span>
+                  )}
+                </span>
+                <span className="max-w-36 truncate">{character.name.full}</span>
+              </Link>
+            );
+          })}
           {edge.characters.length > 3 && (
             <span className="font-mono text-[0.6875rem] text-muted-foreground">
               +{edge.characters.length - 3}

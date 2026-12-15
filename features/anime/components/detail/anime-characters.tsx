@@ -84,19 +84,23 @@ export function AnimeCharacters({
         {visible.map((edge, index) => {
           const voiceActors = edge.voiceActorsByLanguage[effectiveLanguage] ?? [];
           const voiceActor = voiceActors[0];
+          const characterImage = edge.node.image.large ?? edge.node.image.medium;
+          const voiceActorImage = voiceActor
+            ? (voiceActor.image.large ?? voiceActor.image.medium)
+            : undefined;
           return (
             <article
               key={`${edge.node.id}-${index}`}
               className="group flex items-center gap-3 rounded-[2px] px-1.5 py-3 transition-colors hover:bg-surface-1/40 sm:gap-4"
             >
               <ViewTransition name={`character-image-${edge.node.id}`} share="morph" default="none">
-                <div className="relative h-20 w-14 shrink-0 overflow-hidden rounded-[2px] bg-surface-2">
-                  {edge.node.image.medium ? (
+                <div className="relative h-20 w-14 shrink-0 overflow-hidden rounded-[2px] bg-surface-2 sm:h-24 sm:w-16">
+                  {characterImage ? (
                     <MediaImage
-                      src={edge.node.image.medium}
+                      src={characterImage}
                       alt={edge.node.name.full}
                       fill
-                      sizes="56px"
+                      sizes="(min-width: 640px) 64px, 56px"
                       className="object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transform-none"
                     />
                   ) : (
@@ -122,13 +126,13 @@ export function AnimeCharacters({
                 <span className="hidden font-mono text-[0.625rem] uppercase tracking-[0.14em] text-muted-foreground sm:inline">
                   VA
                 </span>
-                <div className="relative size-11 shrink-0 overflow-hidden rounded-full bg-surface-2">
-                  {voiceActor?.image.medium ? (
+                <div className="relative size-11 shrink-0 overflow-hidden rounded-full bg-surface-2 sm:size-12">
+                  {voiceActor && voiceActorImage ? (
                     <MediaImage
-                      src={voiceActor.image.medium}
+                      src={voiceActorImage}
                       alt={voiceActor.name.full}
                       fill
-                      sizes="44px"
+                      sizes="48px"
                       className="object-cover"
                     />
                   ) : voiceActor ? (
@@ -194,12 +198,12 @@ export function AnimeCharactersSkeleton() {
     <div className="grid grid-cols-1 gap-x-8 xl:grid-cols-2">
       {Array.from({ length: 8 }).map((_, i) => (
         <div key={i} className="flex items-center gap-4 px-1.5 py-3">
-          <div className="shimmer h-20 w-14 shrink-0 rounded-[2px]" />
+          <div className="shimmer h-20 w-14 shrink-0 rounded-[2px] sm:h-24 sm:w-16" />
           <div className="flex-1 space-y-2">
             <div className="shimmer h-3.5 w-3/4 rounded-[2px]" />
             <div className="shimmer h-2.5 w-1/3 rounded-[2px]" />
           </div>
-          <div className="shimmer size-11 shrink-0 rounded-full" />
+          <div className="shimmer size-11 shrink-0 rounded-full sm:size-12" />
         </div>
       ))}
     </div>
