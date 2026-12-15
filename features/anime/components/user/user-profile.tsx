@@ -25,8 +25,7 @@ import {
 import { DetailAnchorNav } from "../detail/detail-anchor-nav";
 import { MediaCard } from "../shared/media-card";
 import { SectionHeader } from "../shared/section-header";
-import { UserCustomListsSection, UserCustomListsSkeleton } from "./user-custom-lists";
-import { UserInsightsSection, UserInsightsSkeleton } from "./user-insights";
+import { ProfileInsights, UserInsightsSkeleton } from "./user-insights";
 import { UserListsSection, UserListsSkeleton } from "./user-lists";
 
 import type {
@@ -172,16 +171,10 @@ export function UserProfile({
         <StatCard title="Manga" stats={user.statistics.manga} kind="manga" />
       </section>
 
-      <RevealSuspense fallback={<UserInsightsSkeleton />}>
-        <UserInsightsSection name={user.name} />
-      </RevealSuspense>
+      <ProfileInsights insights={user.insights} stats={user.stats} />
 
       <RevealSuspense fallback={<UserListsSkeleton />}>
         <UserListsSection name={user.name} params={listParams} />
-      </RevealSuspense>
-
-      <RevealSuspense fallback={<UserCustomListsSkeleton />}>
-        <UserCustomListsSection name={user.name} />
       </RevealSuspense>
 
       <Favourites name={user.name} favourites={user.favourites} />

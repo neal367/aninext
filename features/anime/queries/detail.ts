@@ -307,7 +307,6 @@ export async function getAnimePageBatch(id: number): Promise<AnimePageBatch> {
     ANIME_CACHE.subSection(id, "stats"),
     ANIME_CACHE.subSection(id, "reviews"),
   );
-  cacheLife("detail");
 
   const empty: AnimePageBatch = {
     media: null,
@@ -323,7 +322,17 @@ export async function getAnimePageBatch(id: number): Promise<AnimePageBatch> {
     const data = await anilistFetch<unknown>(ANIME_PAGE_BATCH_QUERY, { id });
     const parsed = parseAniList(animePageBatchResponseSchema, data);
     const m = parsed.Media;
-    if (!m) return empty;
+    if (!m) {
+      cacheLife("detail");
+      return empty;
+    }
+    // Volatility-aware lifetime: finished/cancelled titles are long-tail and
+    // rarely change, so keep their batch for a week; airing titles keep 24h.
+    if (m.status === "FINISHED" || m.status === "CANCELLED") {
+      cacheLife("static");
+    } else {
+      cacheLife("detail");
+    }
     const media = withEpisodeLimit(withProgressionLimit(m));
     return {
       media,
@@ -339,7 +348,10 @@ export async function getAnimePageBatch(id: number): Promise<AnimePageBatch> {
       reviews: compact(m.reviews.nodes),
     };
   } catch (error) {
-    if (error instanceof AniListError && error.status === 404) return empty;
+    if (error instanceof AniListError && error.status === 404) {
+      cacheLife("detail");
+      return empty;
+    }
     throw error;
   }
 }
@@ -461,7 +473,6 @@ export async function getMangaPageBatch(id: number): Promise<MangaPageBatch> {
     ANIME_CACHE.subSection(id, "stats"),
     ANIME_CACHE.subSection(id, "reviews"),
   );
-  cacheLife("detail");
 
   const empty: MangaPageBatch = {
     media: null,
@@ -476,7 +487,15 @@ export async function getMangaPageBatch(id: number): Promise<MangaPageBatch> {
     const data = await anilistFetch<unknown>(MANGA_PAGE_BATCH_QUERY, { id });
     const parsed = parseAniList(mangaPageBatchResponseSchema, data);
     const m = parsed.Media;
-    if (!m) return empty;
+    if (!m) {
+      cacheLife("detail");
+      return empty;
+    }
+    if (m.status === "FINISHED" || m.status === "CANCELLED") {
+      cacheLife("static");
+    } else {
+      cacheLife("detail");
+    }
     return {
       media: withProgressionLimit(m),
       characters: compactEdges(m.characters.edges),
@@ -486,7 +505,10 @@ export async function getMangaPageBatch(id: number): Promise<MangaPageBatch> {
       reviews: compact(m.reviews.nodes),
     };
   } catch (error) {
-    if (error instanceof AniListError && error.status === 404) return empty;
+    if (error instanceof AniListError && error.status === 404) {
+      cacheLife("detail");
+      return empty;
+    }
     throw error;
   }
 }
@@ -522,10 +544,15 @@ export async function getMediaHeader(
 ): Promise<Media | null> {
   "use cache: remote";
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.detail(id));
-  cacheLife("detail");
 
   const data = await anilistFetch<unknown>(MEDIA_HEADER_QUERY, { id, type: mediaType });
-  return parseAniList(mediaHeaderResponseSchema, data).Media;
+  const media = parseAniList(mediaHeaderResponseSchema, data).Media;
+  if (media?.status === "FINISHED" || media?.status === "CANCELLED") {
+    cacheLife("static");
+  } else {
+    cacheLife("detail");
+  }
+  return media;
 }
 
 // The franchise view only needs the current title and its relation graph; the

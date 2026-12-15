@@ -35,6 +35,7 @@ import {
   userFavouritesPageResponseSchema,
   userIdResponseSchema,
   userInsightsResponseSchema,
+  userListBundleResponseSchema,
   userListResponseSchema,
   userProfileResponseSchema,
   userStatsInsightsResponseSchema,
@@ -773,6 +774,58 @@ describe("AniList schemas", () => {
     expect(list.Page.mediaList).toHaveLength(1);
     expect(list.Page.mediaList[0]?.score).toBe(7.5);
     expect(list.Page.mediaList[0]?.media?.type).toBe("ANIME");
+  });
+
+  test("parses the combined profile bundle with insights", () => {
+    const parsed = parseAniList(userProfileResponseSchema, {
+      User: {
+        id: 1,
+        name: "KaizokuOtaku",
+        avatar: {},
+        statistics: {
+          anime: {
+            count: 10,
+            meanScore: 80,
+            statuses: [{ status: "COMPLETED", count: 7 }],
+            releaseYears: [{ releaseYear: 2020, count: 2 }],
+          },
+          manga: { count: 0, meanScore: 0 },
+        },
+        stats: {
+          activityHistory: [],
+          favouredGenres: [{ genre: "Action", amount: 4 }],
+          favouredTags: [],
+          favouredActors: [],
+          favouredStaff: [],
+          favouredStudios: [],
+        },
+        favourites: {
+          anime: { nodes: [] },
+          manga: { nodes: [] },
+          characters: { nodes: [] },
+          staff: { nodes: [] },
+          studios: { nodes: [] },
+        },
+      },
+    });
+
+    expect(parsed.User?.statistics.anime.statuses?.[0]?.count).toBe(7);
+    expect(parsed.User?.stats?.favouredGenres[0]).toEqual({ value: "Action", amount: 4 });
+  });
+
+  test("parses a user list bundle with a custom-list chunk", () => {
+    const parsed = parseAniList(userListBundleResponseSchema, {
+      Page: { pageInfo: { total: 0, hasNextPage: false }, mediaList: [] },
+      anime: {
+        hasNextChunk: true,
+        lists: [{ name: "Favorites", isCustomList: true, entries: [] }],
+      },
+      manga: null,
+    });
+
+    expect(parsed.anime?.hasNextChunk).toBe(true);
+    expect(parsed.anime?.lists[0]?.name).toBe("Favorites");
+    expect(parsed.manga).toBeNull();
   });
 
   test("parses profile insights", () => {

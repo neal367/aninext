@@ -67,6 +67,7 @@ export {
   userIdResponseSchema,
   userFavouritesPageResponseSchema,
   userInsightsResponseSchema,
+  userListBundleResponseSchema,
   userListResponseSchema,
   userProfileResponseSchema,
   userStatsInsightsResponseSchema,

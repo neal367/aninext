@@ -1,6 +1,4 @@
 import { Skeleton } from "@/components/ui/skeleton";
-import { getUserInsights } from "@/features/anime/anime-queries";
-import { safeRead } from "@/features/anime/lib/safe-read";
 
 import { SectionHeader } from "../shared/section-header";
 import { StatsInsights } from "./user-stats-insights";
@@ -37,14 +35,7 @@ function statusOrder(status: string): number {
   return index === -1 ? STATUS_ORDER.length : index;
 }
 
-export async function UserInsightsSection({ name }: { name: string }) {
-  const result = await safeRead(() => getUserInsights(name));
-  if ("error" in result || !result.data) return null;
-
-  return <ProfileInsights insights={result.data.insights} stats={result.data.stats} />;
-}
-
-function ProfileInsights({
+export function ProfileInsights({
   insights,
   stats,
 }: {

@@ -86,6 +86,11 @@ describe("manga JSON-LD", () => {
         manga: { count: 0, meanScore: 0 },
       },
       favourites: { anime: [], manga: [], characters: [], staff: [], studios: [] },
+      insights: {
+        anime: { statuses: [], releaseYears: [] },
+        manga: { statuses: [], releaseYears: [] },
+      },
+      stats: null,
     };
 
     const data = userJsonLd(user);

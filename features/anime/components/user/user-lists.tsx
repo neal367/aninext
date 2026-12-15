@@ -5,7 +5,7 @@ import { Crossfade } from "@/components/ui/crossfade";
 import { ScrollActiveNav } from "@/components/ui/scroll-active-nav";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SourceErrorPanel } from "@/components/ui/source-error";
-import { getUserList } from "@/features/anime/anime-queries";
+import { getUserListBundle } from "@/features/anime/anime-queries";
 import { safeRead } from "@/features/anime/lib/safe-read";
 import {
   USER_LIST_SORT_TABS,
@@ -22,13 +22,14 @@ import { cn } from "@/lib/utils";
 
 import { EmptyState } from "../shared/empty-state";
 import { SectionHeader } from "../shared/section-header";
+import { UserCustomLists } from "./user-custom-lists";
 import { UserListRow } from "./user-list-row";
 
 import type { UserListPage } from "@/features/anime/types/anime";
 
 export async function UserListsSection({ name, params }: { name: string; params: UserListParams }) {
   const result = await safeRead(() =>
-    getUserList(
+    getUserListBundle(
       name,
       userListTypeToApi(params.type),
       userListStatusToApi(params.status),
@@ -39,7 +40,12 @@ export async function UserListsSection({ name, params }: { name: string; params:
   );
   if ("error" in result) return <SourceErrorPanel info={result.error} />;
 
-  return <UserLists name={name} params={params} data={result.data} />;
+  return (
+    <>
+      <UserLists name={name} params={params} data={result.data.list} />
+      <UserCustomLists custom={result.data.customLists} />
+    </>
+  );
 }
 
 function UserLists({

@@ -12,6 +12,7 @@ import {
   userFavouritesPageResponseSchema,
   userIdResponseSchema,
   userInsightsResponseSchema,
+  userListBundleResponseSchema,
   userListResponseSchema,
   userProfileResponseSchema,
 } from "../lib/anime-schemas";
@@ -24,16 +25,56 @@ import type {
   MediaType,
   SearchPerson,
   SearchStudio,
+  UserCustomLists,
   UserInsights,
   UserListGroup,
   UserListPage,
   UserProfile,
+  UserStats,
   UserStatsInsights,
 } from "../types/anime";
 
 function normalizeUserName(name: string): string {
   return name.trim().slice(0, 50);
 }
+
+const USER_STATS_INSIGHTS_FIELDS = `
+  activityHistory { date amount level }
+  favouredGenres { genre amount }
+  favouredTags { tag { id name } amount }
+  favouredActors { staff { id name { full native } image { medium large } favourites } amount }
+  favouredStaff { staff { id name { full native } image { medium large } favourites } amount }
+  favouredStudios { studio { id name isAnimationStudio favourites } amount }
+`;
+
+const CUSTOM_LIST_ENTRY_FIELDS = `
+  id
+  status
+  score(format: POINT_10_DECIMAL)
+  progress
+  repeat
+  startedAt { year month day }
+  completedAt { year month day }
+  media {
+    id
+    type
+    title { romaji english userPreferred }
+    coverImage { large medium color }
+    format
+    status
+    episodes
+    chapters
+    volumes
+    averageScore
+  }
+`;
+
+const CUSTOM_LIST_GROUP_FIELDS = `
+  name
+  isCustomList
+  status
+  entries { ${CUSTOM_LIST_ENTRY_FIELDS} }
+`;
 
 const USER_PROFILE_QUERY = `
   query UserProfile($name: String) {
@@ -46,9 +87,18 @@ const USER_PROFILE_QUERY = `
       createdAt
       siteUrl
       statistics {
-        anime { count meanScore minutesWatched episodesWatched }
-        manga { count meanScore chaptersRead volumesRead }
+        anime {
+          count meanScore minutesWatched episodesWatched
+          statuses { status count }
+          releaseYears { releaseYear count }
+        }
+        manga {
+          count meanScore chaptersRead volumesRead
+          statuses { status count }
+          releaseYears { releaseYear count }
+        }
       }
+      stats { ${USER_STATS_INSIGHTS_FIELDS} }
       # The profile only previews five media and six people per group; the full
       # favourites page is a separate cached read. Requesting every favourite
       # here inflated the hot profile query for large accounts.
@@ -63,11 +113,27 @@ const USER_PROFILE_QUERY = `
   }
 `;
 
+function toUserStats(stats: UserStats): UserStats {
+  return {
+    count: stats.count,
+    meanScore: stats.meanScore,
+    minutesWatched: stats.minutesWatched,
+    episodesWatched: stats.episodesWatched,
+    chaptersRead: stats.chaptersRead,
+    volumesRead: stats.volumesRead,
+  };
+}
+
 export async function getUserProfile(name: string): Promise<UserProfile | null> {
   "use cache: remote";
   const key = normalizeUserName(name);
   if (!key) return null;
-  cacheTag(ANIME_CACHE.all, ANIME_CACHE.user(key));
+  cacheTag(
+    ANIME_CACHE.all,
+    ANIME_CACHE.user(key),
+    ANIME_CACHE.userInsights(key),
+    ANIME_CACHE.userStats(key),
+  );
   cacheLife("detail");
 
   try {
@@ -78,6 +144,10 @@ export async function getUserProfile(name: string): Promise<UserProfile | null> 
 
     return {
       ...user,
+      statistics: {
+        anime: toUserStats(user.statistics.anime),
+        manga: toUserStats(user.statistics.manga),
+      },
       favourites: {
         anime: compact(user.favourites.anime.nodes),
         manga: compact(user.favourites.manga.nodes),
@@ -85,6 +155,17 @@ export async function getUserProfile(name: string): Promise<UserProfile | null> 
         staff: compact(user.favourites.staff.nodes),
         studios: compact(user.favourites.studios.nodes),
       },
+      insights: {
+        anime: {
+          statuses: compact(user.statistics.anime.statuses),
+          releaseYears: compact(user.statistics.anime.releaseYears),
+        },
+        manga: {
+          statuses: compact(user.statistics.manga.statuses),
+          releaseYears: compact(user.statistics.manga.releaseYears),
+        },
+      },
+      stats: user.stats ?? null,
     };
   } catch (error) {
     if (error instanceof AniListError && error.status === 404) return null;
@@ -131,14 +212,7 @@ const USER_INSIGHTS_QUERY = `
           releaseYears { releaseYear count }
         }
       }
-      stats {
-        activityHistory { date amount level }
-        favouredGenres { genre amount }
-        favouredTags { tag { id name } amount }
-        favouredActors { staff { id name { full native } image { medium large } favourites } amount }
-        favouredStaff { staff { id name { full native } image { medium large } favourites } amount }
-        favouredStudios { studio { id name isAnimationStudio favourites } amount }
-      }
+      stats { ${USER_STATS_INSIGHTS_FIELDS} }
     }
   }
 `;
@@ -185,10 +259,7 @@ export async function getUserInsights(name: string): Promise<UserProfileInsights
   }
 }
 
-const USER_LIST_QUERY = `  query UserList($name: String, $type: MediaType, $status: MediaListStatus, $page: Int, $perPage: Int, $sort: MediaListSort) {
-    Page(page: $page, perPage: $perPage) {
-      pageInfo { total hasNextPage }
-      mediaList(userName: $name, type: $type, status: $status, sort: [$sort]) {
+const USER_LIST_MEDIA_LIST_FIELDS = `
         id
         status
         progress
@@ -212,10 +283,47 @@ const USER_LIST_QUERY = `  query UserList($name: String, $type: MediaType, $stat
           volumes
           averageScore
         }
+`;
+
+const USER_LIST_QUERY = `  query UserList($name: String, $type: MediaType, $status: MediaListStatus, $page: Int, $perPage: Int, $sort: MediaListSort) {
+    Page(page: $page, perPage: $perPage) {
+      pageInfo { total hasNextPage }
+      mediaList(userName: $name, type: $type, status: $status, sort: [$sort]) {
+        ${USER_LIST_MEDIA_LIST_FIELDS}
       }
     }
   }
 `;
+
+// One profile list section bundle: the selected status page plus chunk 1 of
+// both custom-list collections. Kept separate from the profile header bundle
+// so switching list params does not re-fetch the profile or insights.
+const USER_LIST_BUNDLE_QUERY = `
+  query UserListBundle(
+    $name: String, $type: MediaType, $status: MediaListStatus,
+    $page: Int, $perPage: Int, $sort: MediaListSort
+  ) {
+    Page(page: $page, perPage: $perPage) {
+      pageInfo { total hasNextPage }
+      mediaList(userName: $name, type: $type, status: $status, sort: [$sort]) {
+        ${USER_LIST_MEDIA_LIST_FIELDS}
+      }
+    }
+    anime: MediaListCollection(userName: $name, type: ANIME, chunk: 1, perChunk: 500) {
+      hasNextChunk
+      lists { ${CUSTOM_LIST_GROUP_FIELDS} }
+    }
+    manga: MediaListCollection(userName: $name, type: MANGA, chunk: 1, perChunk: 500) {
+      hasNextChunk
+      lists { ${CUSTOM_LIST_GROUP_FIELDS} }
+    }
+  }
+`;
+
+export interface UserListBundle {
+  list: UserListPage;
+  customLists: UserCustomLists;
+}
 
 export async function getUserList(
   name: string,
@@ -256,34 +364,73 @@ export async function getUserList(
   }
 }
 
-const CUSTOM_LIST_ENTRY_FIELDS = `
-  id
-  status
-  score(format: POINT_10_DECIMAL)
-  progress
-  repeat
-  startedAt { year month day }
-  completedAt { year month day }
-  media {
-    id
-    type
-    title { romaji english userPreferred }
-    coverImage { large medium color }
-    format
-    status
-    episodes
-    chapters
-    volumes
-    averageScore
-  }
-`;
+export async function getUserListBundle(
+  name: string,
+  type: MediaType,
+  status: MediaListStatus,
+  page: number,
+  perPage = 25,
+  sort: MediaListSort = "UPDATED_TIME_DESC",
+): Promise<UserListBundle> {
+  "use cache: remote";
+  const key = normalizeUserName(name);
+  const empty: UserListBundle = {
+    list: { entries: [], pageInfo: { total: 0, hasNextPage: false } },
+    customLists: { anime: [], manga: [] },
+  };
+  if (!key) return empty;
+  cacheTag(
+    ANIME_CACHE.all,
+    ANIME_CACHE.user(key),
+    ANIME_CACHE.userList(key, type, status, page),
+    ANIME_CACHE.userCustomLists(key, "ANIME"),
+    ANIME_CACHE.userCustomLists(key, "MANGA"),
+  );
+  cacheLife("home");
 
-const CUSTOM_LIST_GROUP_FIELDS = `
-  name
-  isCustomList
-  status
-  entries { ${CUSTOM_LIST_ENTRY_FIELDS} }
-`;
+  try {
+    const data = await anilistFetch<unknown>(USER_LIST_BUNDLE_QUERY, {
+      name: key,
+      type,
+      status,
+      page,
+      perPage,
+      sort,
+    });
+    const parsed = parseAniList(userListBundleResponseSchema, data);
+    const customAnime = new Map<string, CustomListAccumulator>();
+    const customManga = new Map<string, CustomListAccumulator>();
+    mergeCustomGroups(parsed.anime ?? null, customAnime);
+    mergeCustomGroups(parsed.manga ?? null, customManga);
+    let hasMoreAnime = parsed.anime?.hasNextChunk ?? false;
+    let hasMoreManga = parsed.manga?.hasNextChunk ?? false;
+    for (let chunk = 2; chunk <= 3 && (hasMoreAnime || hasMoreManga); chunk += 1) {
+      const chunkData = await anilistFetch<unknown>(MEDIA_LIST_COLLECTION_BATCH_QUERY, {
+        name: key,
+        chunk,
+      });
+      const parsedChunk = parseAniList(mediaListCollectionBatchResponseSchema, chunkData);
+      mergeCustomGroups(parsedChunk.anime, customAnime);
+      mergeCustomGroups(parsedChunk.manga, customManga);
+      hasMoreAnime = parsedChunk.anime?.hasNextChunk ?? false;
+      hasMoreManga = parsedChunk.manga?.hasNextChunk ?? false;
+    }
+
+    return {
+      list: {
+        entries: compact(parsed.Page.mediaList),
+        pageInfo: parsed.Page.pageInfo,
+      },
+      customLists: {
+        anime: finalizeCustomGroups(customAnime),
+        manga: finalizeCustomGroups(customManga),
+      },
+    };
+  } catch (error) {
+    if (error instanceof AniListError && error.status === 404) return empty;
+    throw error;
+  }
+}
 
 // Both media types in one request per chunk. The profile page used to issue a
 // separate up-to-three-chunk walk for anime and manga (six paced calls worst
@@ -346,11 +493,6 @@ function finalizeCustomGroups(target: Map<string, CustomListAccumulator>): UserL
         (b.totalEntries ?? b.entries.length) - (a.totalEntries ?? a.entries.length) ||
         a.name.localeCompare(b.name),
     );
-}
-
-export interface UserCustomLists {
-  anime: UserListGroup[];
-  manga: UserListGroup[];
 }
 
 /**

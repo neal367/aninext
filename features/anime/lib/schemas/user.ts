@@ -37,114 +37,6 @@ export const mediaListStatus = type("string").pipe((value): MediaListStatus => {
   return MEDIA_LIST_STATUSES.includes(value) ? (value as MediaListStatus) : "CURRENT";
 });
 
-export const userStats = type({
-  count: "number.integer >= 0",
-  meanScore: type("number | null").pipe((value) => value ?? 0),
-  "minutesWatched?": optionalNumber,
-  "episodesWatched?": optionalNumber,
-  "chaptersRead?": optionalNumber,
-  "volumesRead?": optionalNumber,
-});
-
-export const favouriteMedia = type({
-  "nodes?": mediaSchema
-    .or("null")
-    .array()
-    .or("null")
-    .pipe((value) => compact(value)),
-})
-  .or("null")
-  .pipe((value) => value ?? { nodes: [] });
-
-export const favouritePeople = type({
-  "nodes?": searchPerson
-    .or("null")
-    .array()
-    .or("null")
-    .pipe((value) => compact(value)),
-})
-  .or("null")
-  .pipe((value) => value ?? { nodes: [] });
-
-export const favouriteStudios = type({
-  "nodes?": searchStudio
-    .or("null")
-    .array()
-    .or("null")
-    .pipe((value) => compact(value)),
-})
-  .or("null")
-  .pipe((value) => value ?? { nodes: [] });
-
-export const userProfile = type({
-  id: "number.integer",
-  name: "string",
-  "about?": optionalString,
-  avatar: type({
-    "large?": optionalString,
-    "medium?": optionalString,
-  })
-    .or("null")
-    .pipe((value) => value ?? {}),
-  "bannerImage?": optionalString,
-  "createdAt?": optionalNumber,
-  "siteUrl?": optionalString,
-  statistics: type({
-    anime: userStats,
-    manga: userStats,
-  }),
-  favourites: type({
-    anime: favouriteMedia,
-    manga: favouriteMedia,
-    characters: favouritePeople,
-    staff: favouritePeople,
-    studios: favouriteStudios,
-  }),
-});
-
-export const userProfileResponseSchema = type({
-  User: userProfile.or("null").pipe((value) => value ?? null),
-});
-
-export const userListMedia = type({
-  id: "number.integer",
-  "type?": mediaType,
-  title,
-  coverImage: cover,
-  "format?": mediaFormat,
-  "status?": mediaStatus,
-  "episodes?": optionalNumber,
-  "chapters?": optionalNumber,
-  "volumes?": optionalNumber,
-  "averageScore?": optionalNumber,
-});
-
-export const userListEntry = type({
-  id: "number.integer",
-  status: mediaListStatus,
-  progress: "number.integer >= 0",
-  "progressVolumes?": optionalNumber,
-  "score?": optionalNumber,
-  "updatedAt?": optionalNumber,
-  "notes?": optionalString,
-  "repeat?": optionalNumber,
-  "priority?": optionalNumber,
-  "startedAt?": fuzzyDate,
-  "completedAt?": fuzzyDate,
-  media: userListMedia.or("null").pipe((value): UserListEntry["media"] => value ?? undefined),
-});
-
-export const userListResponseSchema = type({
-  Page: type({
-    pageInfo,
-    mediaList: userListEntry
-      .or("null")
-      .array()
-      .or("null")
-      .pipe((value): UserListEntry[] => compact(value)),
-  }),
-});
-
 export const userStatusStat = type({
   status: "string",
   count: "number.integer >= 0",
@@ -153,19 +45,6 @@ export const userStatusStat = type({
 export const userReleaseYearStat = type({
   releaseYear: "number.integer",
   count: "number.integer >= 0",
-});
-
-export const userInsightsBucket = type({
-  "statuses?": userStatusStat
-    .or("null")
-    .array()
-    .or("null")
-    .pipe((value) => value ?? []),
-  "releaseYears?": userReleaseYearStat
-    .or("null")
-    .array()
-    .or("null")
-    .pipe((value) => value ?? []),
 });
 
 export const userStatsInsights = type({
@@ -248,6 +127,128 @@ export const userStatsInsights = type({
       : null,
   );
 
+export const userStats = type({
+  count: "number.integer >= 0",
+  meanScore: type("number | null").pipe((value) => value ?? 0),
+  "minutesWatched?": optionalNumber,
+  "episodesWatched?": optionalNumber,
+  "chaptersRead?": optionalNumber,
+  "volumesRead?": optionalNumber,
+  "statuses?": userStatusStat.or("null").array().or("null"),
+  "releaseYears?": userReleaseYearStat.or("null").array().or("null"),
+});
+
+export const favouriteMedia = type({
+  "nodes?": mediaSchema
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value) => compact(value)),
+})
+  .or("null")
+  .pipe((value) => value ?? { nodes: [] });
+
+export const favouritePeople = type({
+  "nodes?": searchPerson
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value) => compact(value)),
+})
+  .or("null")
+  .pipe((value) => value ?? { nodes: [] });
+
+export const favouriteStudios = type({
+  "nodes?": searchStudio
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value) => compact(value)),
+})
+  .or("null")
+  .pipe((value) => value ?? { nodes: [] });
+
+export const userProfile = type({
+  id: "number.integer",
+  name: "string",
+  "about?": optionalString,
+  avatar: type({
+    "large?": optionalString,
+    "medium?": optionalString,
+  })
+    .or("null")
+    .pipe((value) => value ?? {}),
+  "bannerImage?": optionalString,
+  "createdAt?": optionalNumber,
+  "siteUrl?": optionalString,
+  statistics: type({
+    anime: userStats,
+    manga: userStats,
+  }),
+  favourites: type({
+    anime: favouriteMedia,
+    manga: favouriteMedia,
+    characters: favouritePeople,
+    staff: favouritePeople,
+    studios: favouriteStudios,
+  }),
+  "stats?": userStatsInsights,
+});
+
+export const userListMedia = type({
+  id: "number.integer",
+  "type?": mediaType,
+  title,
+  coverImage: cover,
+  "format?": mediaFormat,
+  "status?": mediaStatus,
+  "episodes?": optionalNumber,
+  "chapters?": optionalNumber,
+  "volumes?": optionalNumber,
+  "averageScore?": optionalNumber,
+});
+
+export const userListEntry = type({
+  id: "number.integer",
+  status: mediaListStatus,
+  progress: "number.integer >= 0",
+  "progressVolumes?": optionalNumber,
+  "score?": optionalNumber,
+  "updatedAt?": optionalNumber,
+  "notes?": optionalString,
+  "repeat?": optionalNumber,
+  "priority?": optionalNumber,
+  "startedAt?": fuzzyDate,
+  "completedAt?": fuzzyDate,
+  media: userListMedia.or("null").pipe((value): UserListEntry["media"] => value ?? undefined),
+});
+
+const userListPageSchema = type({
+  pageInfo,
+  mediaList: userListEntry
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value): UserListEntry[] => compact(value)),
+});
+
+export const userListResponseSchema = type({
+  Page: userListPageSchema,
+});
+
+export const userInsightsBucket = type({
+  "statuses?": userStatusStat
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value) => value ?? []),
+  "releaseYears?": userReleaseYearStat
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value) => value ?? []),
+});
+
 export const userStatsInsightsResponseSchema = type({
   User: type({ stats: userStatsInsights })
     .or("null")
@@ -296,6 +297,11 @@ const mediaListCollection = type({
 
 const mediaListCollectionField = mediaListCollection.or("null").pipe((value) => value ?? null);
 
+// One profile request carries identity, statistics, insights, and favourites.
+export const userProfileResponseSchema = type({
+  User: userProfile.or("null").pipe((value) => value ?? null),
+});
+
 export const mediaListCollectionResponseSchema = type({
   MediaListCollection: mediaListCollectionField,
 });
@@ -303,6 +309,15 @@ export const mediaListCollectionResponseSchema = type({
 export const mediaListCollectionBatchResponseSchema = type({
   anime: mediaListCollectionField,
   manga: mediaListCollectionField,
+});
+
+// The profile list section fetches its paginated status page together with
+// chunk 1 of both custom-list collections; extra chunks are fetched only when
+// `hasNextChunk` says a large account needs them.
+export const userListBundleResponseSchema = type({
+  Page: userListPageSchema,
+  "anime?": mediaListCollectionField,
+  "manga?": mediaListCollectionField,
 });
 
 export const userFavouritesPageResponseSchema = type({

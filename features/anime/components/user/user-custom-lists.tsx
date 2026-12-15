@@ -3,24 +3,23 @@ import Link from "next/link";
 
 import { MediaImage } from "@/components/ui/media-image";
 import { Skeleton } from "@/components/ui/skeleton";
-import { SourceErrorPanel } from "@/components/ui/source-error";
-import { getUserCustomLists } from "@/features/anime/anime-queries";
 import { formatFuzzyDate } from "@/features/anime/lib/entity-format";
 import { formatFormat } from "@/features/anime/lib/labels";
 import { getCover, getTitle } from "@/features/anime/lib/media-helpers";
-import { safeRead } from "@/features/anime/lib/safe-read";
 import { mediaHref } from "@/lib/routes";
 
 import { MediaScore } from "../shared/media-score";
 import { SectionHeader } from "../shared/section-header";
 
-import type { MediaType, UserListEntry, UserListGroup } from "@/features/anime/types/anime";
+import type {
+  MediaType,
+  UserCustomLists as UserCustomListsData,
+  UserListEntry,
+  UserListGroup,
+} from "@/features/anime/types/anime";
 
-export async function UserCustomListsSection({ name }: { name: string }) {
-  const result = await safeRead(() => getUserCustomLists(name));
-  if ("error" in result) return <SourceErrorPanel info={result.error} />;
-
-  const { anime, manga } = result.data;
+export function UserCustomLists({ custom }: { custom: UserCustomListsData }) {
+  const { anime, manga } = custom;
   if (anime.length === 0 && manga.length === 0) return null;
 
   return (

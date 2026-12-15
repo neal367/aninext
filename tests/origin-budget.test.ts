@@ -46,8 +46,8 @@ const fixture = {
       studios: favouritesGroup,
     },
     statistics: {
-      anime: { statuses: [], releaseYears: [] },
-      manga: { statuses: [], releaseYears: [] },
+      anime: { count: 0, meanScore: 0, statuses: [], releaseYears: [] },
+      manga: { count: 0, meanScore: 0, statuses: [], releaseYears: [] },
     },
     stats: null,
   },
@@ -164,15 +164,14 @@ const budgets: OriginBudget[] = [
     run: () => search.getPaletteSearch("luffy"),
   },
   {
-    // Profile header + insights + list preview + custom lists. Each read is
-    // cached independently, so this is the current cold-render ceiling.
-    name: "user profile (header + insights + lists + custom lists)",
-    maxOriginCalls: 4,
+    // Header + statistics + insights + favourites share one cached User
+    // request; the paginated status list + custom-list previews share one
+    // cached bundle keyed by list params.
+    name: "user profile (header bundle + list bundle)",
+    maxOriginCalls: 2,
     run: async () => {
       await user.getUserProfile("budget");
-      await user.getUserInsights("budget");
-      await user.getUserList("budget", "ANIME", "CURRENT", 1);
-      await user.getUserCustomLists("budget");
+      await user.getUserListBundle("budget", "ANIME", "CURRENT", 1);
     },
   },
   {

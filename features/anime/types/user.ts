@@ -56,6 +56,10 @@ export interface UserProfile {
     manga: UserStats;
   };
   favourites: UserFavourites;
+  /** Status/release-year breakdowns fetched with the profile header. */
+  insights: UserInsights;
+  /** Favoured genres/tags/people/studios and activity history. */
+  stats: UserStatsInsights | null;
 }
 
 /** The slim media shape on a public list row. */
@@ -138,6 +142,11 @@ export interface UserInsights {
     statuses: UserStatusStat[];
     releaseYears: UserReleaseYearStat[];
   };
+}
+
+export interface UserCustomLists {
+  anime: UserListGroup[];
+  manga: UserListGroup[];
 }
 
 export interface UserListPage {

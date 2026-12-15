@@ -1120,7 +1120,7 @@ This is a deliberate degradation-mode tradeoff:
 
 ### 4.7 Cache Architecture
 
-One `getAnimePageBatch(id)` entry carries the union of these tags and uses the `detail` profile:
+One `getAnimePageBatch(id)` entry carries the union of these tags. Its lifetime is volatility-aware after fetch: `FINISHED` and `CANCELLED` titles use the `static` profile (weekly refresh) while airing/upcoming/hiatus titles use `detail` (24h refresh). The manga batch and `getMediaHeader` follow the same rule.
 
 | Section         | Logical cacheTag           |
 | --------------- | -------------------------- |
@@ -1247,12 +1247,17 @@ Action pagination. The media type is part of the route and of the cache key:
 
 Profiles are a read-only view over AniList's public user data:
 
-- `getUserProfile(name)` fetches the profile, statistics, and favourites in
-  one cached request. Aggregates are already computed by AniList, so the page
-  does not walk list entries to build them.
-- `getUserList(name, type, status, page)` uses `Page.mediaList` rather than
-  `MediaListCollection`: public lists can contain thousands of entries, and
-  pagination keeps one page (~25 rows) per cache entry.
+- `getUserProfile(name)` fetches the profile, statistics, insights (`stats`
+  and status/release-year buckets), and favourites in one cached `User`
+  request. Aggregates are already computed by AniList, so the page does not
+  walk list entries to build them.
+- `getUserListBundle(name, type, status, page)` uses `Page.mediaList` rather
+  than `MediaListCollection` for the status list—public lists can contain
+  thousands of entries, and pagination keeps one page (~25 rows) per cache
+  entry keyed by list params—and bundles it with chunk 1 of both custom-list
+  collections (extra chunks only if `hasNextChunk` says a large account needs
+  them). A cold profile therefore makes two origin calls: the profile bundle
+  and the list bundle; tab switches refresh only the list bundle.
 - URL params are `type=anime|manga`, `status=current|completed|planning|paused|dropped|repeating`,
   and `page`. Defaults stay out of the URL.
 - Private or missing lists render an empty state, not an error. Missing users
