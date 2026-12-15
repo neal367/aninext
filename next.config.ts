@@ -9,6 +9,9 @@ import type { NextConfig } from "next";
 // long enough to cut function/origin refreshes to a few times per day; the long
 // stale-while-revalidate tails keep serving cached pages while Vercel refreshes
 // in the background or while AniList is unavailable.
+// These headers cache only the static PPR shell: per-request dynamic holes
+// (including the season resolved from the visitor's tz_offset cookie) are
+// rendered by the function for each request, never shared through the CDN.
 const CDN_HOME_CACHE = "public, max-age=0, s-maxage=21600, stale-while-revalidate=2592000";
 const CDN_DETAIL_CACHE = "public, max-age=0, s-maxage=86400, stale-while-revalidate=7776000";
 const CDN_STATIC_CACHE = "public, max-age=0, s-maxage=604800, stale-while-revalidate=7776000";

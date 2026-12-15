@@ -66,7 +66,7 @@ bun run verify      # types, lint, ArkType, layers, unit tests, format
 bun run build && bun run verify:build  # production build + shell log checks
 bun run dev         # Request Insights is enabled for dev requests
 bun run e2e:smoke   # Playwright hydration/navigation/keyboard smoke (needs a build)
-bun run audit:a11y  # axe WCAG audit on home, browse, detail, and airing
+bun run audit:a11y  # axe WCAG audit across desktop + mobile routes (needs a build)
 ```
 
 `experimental.requestInsights` records per-request server timelines in the Next.js DevTools overlay; `bun run analyze` writes the bundle report from the same compilation as the production build.
@@ -78,7 +78,7 @@ bun run audit:a11y  # axe WCAG audit on home, browse, detail, and airing
   - `request.error` — captured server/route errors via `instrumentation.ts` (includes route path and error digest). Set `ERROR_REPORT_URL` (and optionally `ERROR_REPORT_TOKEN`) to also POST the payload to an external collector.
   - `anilist.origin.summary` — bounded to at most one line per 30 s or 50 origin requests per instance, with requests, dedup hits, stale fallback hits, retries, 429 retries, quota blocks/defers, priority blocks, failures, timeouts, circuit opens, latency, local/server limits, and per-operation counts/latency.
   - `anilist.rate_limited`, `anilist.request_failed`, `anilist.circuit_open` — immediate warn/error events for upstream pressure and breaker transitions.
-- Good alert candidates in Vercel logs: `anilist.circuit_open`, `anilist.rate_limited`, and `request.error`.
+- Good alert candidates in Vercel logs: `anilist.circuit_open`, `anilist.rate_limited`, and `request.error`. See [OPERATIONS.md](OPERATIONS.md) for the Firewall rate-limit rule, alert thresholds, and PPR cache invariants.
 - `"use cache: remote"` hit/miss accounting is provided by Vercel Runtime Cache; there is no self-hosted cache handler in this app. Origin calls logged above correspond to remote-cache misses or background refreshes.
 
 ## Stack

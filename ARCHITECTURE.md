@@ -4,7 +4,7 @@
 
 **Architecture target**: `next-beats` feature-sliced RSC pattern — pages compose, features own data, route props become plain values at the boundary.
 
-> **Status**: this is the original build plan, kept as design rationale. Where it and the code disagree, the code is authoritative; `README.md` describes the current app and `bun run verify` / `bun run build` are the executable checks. This document was reconciled with the implementation on 2026-12-11.
+> **Status**: this is the original build plan, kept as design rationale. Where it and the code disagree, the code is authoritative; `README.md` describes the current app and `bun run verify` / `bun run build` are the executable checks. This document was reconciled with the implementation on 2026-12-15.
 
 **Scope**: The full consumer-facing site — homepage, six browse collections, anime detail, airing schedule. **Read-only.** No auth, no user accounts, no favorites, no watchlist, no mutations of any kind. Every Server Function in this document exists to _render a page of results_, never to write data. If personalization is added later, it's a new phase with its own design, not a deferred stub living in this one.
 
@@ -21,7 +21,7 @@ One domain folder, not one folder per page section:
 | Anime (list, detail, search, airing)                         | `features/anime/`                                                                            |
 | Characters, Staff, Studios, Genres, Reviews, Recommendations | folded into `features/anime/` — they're all facets of one anime record, not separate domains |
 
-Everything anime-related — queries, cache tags, types, components — lives under `features/anime/`. There is no `anime-actions.ts`: with no mutations in scope, there's nothing to put in it. The `'use server'` functions in the codebase (browse pagination, §3.8; entity-picker type-ahead) are colocated next to the components that call them, following the same pattern AniList-adjacent reference apps use for render-only Server Functions.
+Everything anime-related — queries, cache tags, types, components — lives under `features/anime/`. There is no `anime-actions.ts`: with no mutations in scope, there's nothing to put in it. The `'use server'` functions in the codebase (browse pagination, §3.8; command-palette search; entity-picker type-ahead) are colocated next to the components that call them, following the same pattern AniList-adjacent reference apps use for render-only Server Functions.
 
 ### 0.1 Pyramid layers
 
@@ -34,7 +34,7 @@ Dependencies point up the pyramid only; each layer may import the layers below i
           ▲                community,home,airing,people,user,shared} over
     components/ (root)     queries/ + lib/schemas/ + types/   (data layer)
           ▲                shared UI primitives (ui/)
-    lib/                   foundation: AniList client, dates, typed routes
+    lib/                   foundation: AniList scheduler/admission/metrics, dates, typed routes
 ```
 
 The data layer (`features/anime/queries`, `lib/schemas`, `types`) sits below the UI slice: it may import `lib/` and its own pure helpers, never components or routes. Public barrels (`anime-queries.ts`, `lib/anime-schemas.ts`, `types/anime.ts`) are the only sanctioned entry points from outside their folder.
@@ -62,18 +62,18 @@ app/
       activity/  recommendations/  rankings/
     (people)/
       character/top/  staff/top/  studio/top/   # most-favourited rankings
-      character/[id]/  staff/[id]/  studio/[id]/ # entity profiles
+      character/[id]/[slug]/  staff/[id]/[slug]/  studio/[id]/[slug]/ # entity profiles (bare [id] also resolves)
     anime/
       collections/[collection]/page.tsx  # canonical /anime/{collection} via next.config rewrite
       [id]/
         page.tsx                    # /anime/[id] — detail page
-        [section]/page.tsx          # cast/episodes/franchise/reviews sub-pages
+        [slug]/page.tsx             # canonical /anime/[id]/[title-slug] + reserved subpages
         calendar.ics/route.ts       # /anime/[id]/calendar.ics — episode feed
         not-found.tsx
     manga/
       collections/[collection]/page.tsx
       [id]/
-        page.tsx  [section]/page.tsx
+        page.tsx  [slug]/page.tsx
         not-found.tsx
     airing/                         # page.tsx → redirect; [day]/page.tsx schedule
     search/page.tsx                 # /search — typed, filterable search
@@ -104,9 +104,15 @@ features/
       airing.ts                     # Day windows; delegates date math to lib/date
       anime-nodes.ts                # Null-edge compaction at the data boundary
       collection-config.ts          # Per-collection AniList variables + copy
+      facets.ts                     # Facet vocabulary + canonical metadata for /[facet]/[value]
+      media-subpages.ts             # Reserved cast/episodes/franchise/reviews parsing for slug routes
+      user-tabs.ts                  # Profile tab vocabulary
+      advanced-search.ts            # Search param parsing (type, query, filters, page)
+      allow-read-action.ts          # BotID guard for read-only Server Actions
       genres.ts                     # Closed AniList genre vocabulary (pure data)
       landings.ts                   # Country/format/source/year/decade param validation
-      labels.ts  season.ts  media-helpers.ts  entity-format.ts  review-format.ts …
+      ics.ts  json-ld.ts  safe-read.ts  studio.ts  tag.ts  season.ts  labels.ts
+      media-helpers.ts  entity-format.ts  review-format.ts  user-activity.ts  user-profile.ts …
     types/                          # Domain types, DAG: media → people → user →
       media.ts  people.ts  user.ts #   community → browse; anime.ts is the barrel
       community.ts  browse.ts
@@ -122,13 +128,24 @@ components/
                                     # browser-only.tsx, local-time.tsx, error-panel.tsx, source-error.tsx
 
 lib/
-  anilist.ts                        # GraphQL client: limits, retries, circuit breaker
+  anilist.ts                        # GraphQL scheduler: admission, pacing, retries, circuit, stale fallback
+  anilist-admission.ts              # Pure admission policy: quota gates, token bucket, priority reserve
+  anilist-metrics.ts                # Pure origin-metrics counters/window aggregation
   anilist-errors.ts                 # AniListError + kind union
+  metrics.ts                        # Structured one-line [metric] JSON emitter
+  env.ts                            # ArkType-validated runtime env
   source-error.ts                   # Failure → renderable value (no React; leaf layer)
   date.ts                           # The ONLY calendar-day / UTC-offset arithmetic
-  routes.ts                         # Typed link builders (animeHref, airingDayHref)
+  slug.ts                           # Readable detail-URL slugs + reserved media segments
+  collection-routes.ts              # Public collection ids shared by rewrites/headers/client chrome
+  routes.ts                         # Typed link builders (animeHref, airingDayHref, ...)
+  calendar-response.ts  content-security-policy.ts  page-params.ts
   utils.ts
   site.ts
+
+scripts/
+  check-layers.ts  check-build-log.ts  check-build-shell.ts
+  e2e-smoke.ts  a11y-audit.ts  local-server.ts
 ```
 
 ### 1.2 Global Configuration
@@ -434,16 +451,7 @@ Covered by §1.1 — no page-specific additions.
 | `/anime/alltimepopular` | All-Time Popular    | `[POPULARITY_DESC]` | `type: ANIME, isAdult: false`                                                   | —               |
 | `/anime/seasonal`       | Seasonal            | `[POPULARITY_DESC]` | `type: ANIME, isAdult: false` (redirects to `?season=<current>&year=<current>`) | —               |
 
-```tsx
-// app/(browse)/anime/page.tsx
-import { permanentRedirect } from "next/navigation";
-
-export default function AnimeIndexPage() {
-  permanentRedirect("/anime/trending");
-}
-```
-
-`permanentRedirect` (not `redirect`) because this is a static, always-the-same, SEO-relevant redirect — it issues a real 308, consolidating any inbound links/ranking signal onto `/anime/trending` rather than treating the hop as temporary. (`redirect()` would default to 307, which is right for a genuinely dynamic destination — e.g., "take me to the first item in a list that varies per request" — but wrong here, where the destination never changes.)
+The `/anime` → `/anime/trending` and `/manga` → `/manga/trending` redirects live in `next.config.ts` (`permanent: true`, a real 308, consolidating inbound links/ranking signal rather than a temporary hop). Clean collection URLs `/anime/{collection}` and `/manga/{collection}` are rewritten in `beforeFiles` onto the nested `collections/[collection]` route files; direct hits on those nested paths 308 back to the clean URL. The shared collection vocabulary is `lib/collection-routes.ts`.
 
 `sort` is always passed as a list — `[MediaSort]`, not a bare enum — per AniList's schema.
 
@@ -1397,6 +1405,8 @@ Covered by §1.1.
 
 ### 6.1 GraphQL Client (`lib/anilist.ts`)
 
+The original sketch below is illustrative. The live client has six error kinds (`rate_limited`, `outage`, `graphql`, `network`, `circuit_open`, `busy`) and the admission pipeline described after it.
+
 ```ts
 import "server-only";
 
@@ -1437,7 +1447,16 @@ export async function anilistFetch<T>(
 }
 ```
 
-AniList's public GraphQL endpoint has no API key. Its budget is currently degraded to **30 requests/minute** (the documented public ceiling was 90), and the docs warn that complex queries can consume more than one request's worth of quota plus a separate burst limiter. `lib/anilist.ts` therefore implements considerably more than the sketch above: request dedup by query+variables, a 3-slot concurrency queue split into FIFO `high`/`low` priority queues, 300 ms start pacing, a cost-weighted token bucket that refills at the live per-minute limit (30 → 10/min adaptive ceiling) with a small burst allowance, per-operation quota-cost estimates learned from `X-RateLimit-Remaining` drops across a reset window, rejection of low-priority/speculative work (palette type-ahead, sitemap regeneration) before it dips into a 20% quota reserve kept for page reads, a shared 429 gate, jittered retries inside a 15 s network budget, and a circuit breaker that still lets joiners ride an in-flight request. Admission policy is extracted into the pure module `lib/anilist-admission.ts` (`evaluateAdmission` returns admit/wait/reject with combined waits); the scheduler owns only queue selection, timers, metrics, and state commits. Within a priority queue the scheduler skips a waiting head for an eligible successor (no head-of-line blocking) while keeping strict high-over-low priority. Every read in `anime-queries.ts` is `"use cache: remote"`, so origin calls are bounded by cache misses across all users, not by traffic; the `rate_limited`/`outage` classification (§3.15) is the graceful-degradation path when the budget is still spent. Contract tests pin cold-render origin-call budgets by loader and guard that every fetch sits behind cache directives with bounded pagination. The code in `lib/anilist.ts` and `lib/anilist-admission.ts` is authoritative over this sketch.
+AniList's public GraphQL endpoint has no API key. Its budget is currently degraded to **30 requests/minute** (the documented public ceiling is 90), and complex queries can consume more than one unit plus a separate burst limiter. `lib/anilist.ts` therefore implements considerably more than the sketch above:
+
+- **Queueing & priority:** request dedup by query+variables; 3 concurrent slots; two strict FIFO queues — `high` for page data and `low` for speculative work (command-palette type-ahead, sitemap regeneration, and user-typed global/advanced search plus browse queries with a free-text search filter); 300 ms minimum start spacing; a token bucket refilled at the effective limit (default 30, floor 10, ceiling 120) with a 3-token burst.
+- **Adaptive limit:** adopt `X-RateLimit-Limit` when it drops (or before any 429), cut to 70% on a 429, recover +5 every two minutes after a success.
+- **Quota window & cost learning:** normal 200 responses carry `X-RateLimit-Limit` and `X-RateLimit-Remaining` only; `X-RateLimit-Reset` appears on 429s. If the reset header is missing, `noteQuotaHeaders` holds a local 60 s window from the first observation and starts a fresh one when Remaining rises (or a reset header arrives). Remaining drops within a window teach each operation's quota cost (clamped 1..6, smoothed); a 20% reserve (minimum 1) blocks low-priority work from dipping into the page-read tail.
+- **Rate-limit & failure handling:** a shared 429 gate honours `Retry-After` in-line up to 10 s (gates up to 120 s are held; longer waits fail fast as `rate_limited`), jittered retries stay inside a 15 s network budget (7 s per attempt), and a process-local 24 h stale-response cache (64 entries) serves the last good payload for transient failures — never GraphQL errors or 404s.
+- **Circuit breaker:** 12 ultimate failures in 30 s opens it for 12 s, doubling to 60 s; after expiry one half-open probe is admitted, and a success closes it. While open, queued requests are rejected with `circuit_open` rather than sent. Identical in-flight calls can still be joined.
+- **Observability:** `lib/anilist-metrics.ts` aggregates origin events; `lib/metrics.ts` emits one JSON line per event: sampled `anilist.origin.summary`, immediate `anilist.rate_limited` / `anilist.request_failed` / `anilist.circuit_open`, plus `request.error` from `instrumentation.ts`.
+
+Admission policy is extracted into the pure module `lib/anilist-admission.ts` (`evaluateAdmission` returns admit/wait/reject with combined waits); the scheduler owns only queue selection, timers, metrics, and state commits. Within a priority queue the scheduler skips a waiting head for an eligible successor (no head-of-line blocking) while keeping strict high-over-low priority. Every read in the query layer is `"use cache: remote"`, so origin calls are bounded by cache misses across all users, not by traffic; `rate_limited`/`outage` are converted to typed panels through `safeRead` + `SourceErrorPanel` (§3.15). Contract tests pin cold-render origin-call budgets by loader, query shapes, and the queue priority of speculative reads. The code in `lib/anilist.ts` and `lib/anilist-admission.ts` is authoritative over this sketch.
 
 ### 6.2 Fragment Definitions
 
@@ -1445,38 +1464,7 @@ A shared `MEDIA_CARD_FIELDS` constant (id, title, coverImage, bannerImage, avera
 
 ### 6.3 Cache Tag Contract (`features/anime/anime-cache.ts`)
 
-```ts
-export const ANIME_CACHE = {
-  all: "anime", // root tag: drops every anime read
-  browse: (collection: AnimeCollection) => `anime:browse:${collection}` as const,
-  browseCollection: (collection: AnimeCollection, hash: string) =>
-    `anime:browse:${collection}:${hash}` as const,
-  homeFeed: "anime:home:feed",
-  tags: "anime:tags",
-  search: "anime:search",
-  reviewsIndex: (page: number) => `anime:reviews:index:${page}` as const,
-  review: (id: number) => `anime:review:${id}` as const,
-  rankings: (season: string, year: number) => `anime:rankings:${season}:${year}` as const,
-  birthdays: "anime:birthdays",
-  detail: (id: number) => `anime:detail:${id}` as const,
-  characters: (id: number) => `anime:characters:${id}` as const,
-  staff: (id: number) => `anime:staff:${id}` as const,
-  staffProfile: (id: number) => `anime:staff:profile:${id}` as const,
-  characterProfile: (id: number) => `anime:character:${id}` as const,
-  studioProfile: (id: number) => `anime:studio:${id}` as const,
-  subSection: (
-    id: number,
-    section: "relations" | "recs" | "airing" | "tags" | "stats" | "reviews",
-  ) => `anime:sub:${id}:${section}` as const,
-  airingWeekItems: (windowStart: number) =>
-    `anime:airing:day:week:${windowStart}:${windowStart}` as const,
-  airingDayItems: (windowStart: number) => `anime:airing:day:full:${windowStart}` as const,
-  airingWeek: (day: string, offsetMinutes: number) =>
-    `anime:airing:day:week:${day}:${offsetMinutes}` as const,
-} as const;
-```
-
-No `favorites` / `watchlist` / `user-*` entries — there is nothing in this codebase that would ever call `updateTag()` on them, since there are no user mutations in scope at all. There is also no `genres` entry: AniList's genre list is a closed set of nineteen values served from the `GENRES` constant in `lib/genres.ts`, so it never costs an origin call and never needs expiring. The tag vocabulary is different: it is a live AniList collection, so it gets `anime:tags` and the `static` profile. `tests/anime-cache.test.ts` pins the exact strings, so renaming a tag is caught as the cache-contract change it is.
+`ANIME_CACHE` in `features/anime/anime-cache.ts` is the single place cache-tag strings are built. It now covers the full read surface: browse collections (namespaced per media type + filter hash), home, tags, external sources, genre/country/format/source/year/decade landings, recommendations, search and search queries, reviews and media reviews, activity/threads, cast/episodes/reviews pages, rankings, birthdays, popular people, public users (profile, insights, lists, stats, custom lists, favourites pages), detail/characters/staff/character profile/studio profile/studio media, sub-sections, and airing windows. `tests/anime-cache.test.ts` pins the literal strings, so renaming a tag is a cache-contract change, not a refactor. The app is read-only: tags exist for completeness and future writes, and expiry (`cacheLife`) is the only invalidation path today.
 
 ### 6.4 Type Definitions (`features/anime/types/anime.ts`)
 
@@ -1538,26 +1526,42 @@ export interface AnimeFilters {
 }
 ```
 
+### 6.5 URL model (`lib/slug.ts`, `lib/collection-routes.ts`, `features/anime/lib/facets.ts`)
+
+- Collection URLs stay public and clean: `/anime/{collection}` and `/manga/{collection}` are rewritten in `next.config.ts` `beforeFiles` onto `app/(browse)/{anime|manga}/collections/[collection]/page.tsx`; direct hits on the nested path 308 to the clean path. `/anime` and `/manga` 308 to `trending` via `next.config.ts`.
+- Ids are identity; slugs are cosmetic. `/anime/[id]/[slug]` and `/manga/[id]/[slug]` serve both the readable title slug (`/anime/21/one-piece`) and the reserved subpages `cast`, `episodes`, `franchise`, `reviews`; reserved-word/slug rules live in `lib/slug.ts` and `features/anime/lib/media-subpages.ts`. Bare `/{anime|manga}/[id]` still resolves; canonical metadata, links, and the sitemap use the slug. Entity profiles use `/character|staff|studio/[id]/[slug]` (bare `[id]` also resolves); user tabs use `/user/[name]/[tab]`.
+- Facet landings share one route: `app/(browse)/(landing)/[facet]/[value]/page.tsx` serves `genre`, `country`, `format`, `source`, `year`, `decade`, and `tag`, with vocabulary, parsing, and canonical metadata in `features/anime/lib/facets.ts`.
+- Route groups `(browse)`, `(community)`, `(people)`, `(landing)` are organizational only and do not affect URLs.
+
+---
+
 ---
 
 ## 7. Verification Checklist
 
 - [ ] `app/**/page.tsx` files import only feature components + `Suspense`/`ErrorBoundary` — never `anime-queries` directly
 - [ ] Every collection page is synchronous; `searchParams.then()`, never `await searchParams`
-- [ ] `FilterSidebar`, `SearchBar`, `CollectionNav` read the URL via `useSearchParams()`/`usePathname()` themselves — **none of them receive `searchParams` as a server-passed prop** (`ActiveFilters` receives already-parsed `AnimeFilters`, not the raw route prop)
+- [ ] `FilterPanel`, `SearchBar`, `CollectionNav` read the URL via `useSearchParams()`/`usePathname()` themselves — **none of them receive `searchParams` as a server-passed prop** (`ActiveFilters` receives already-parsed `AnimeFilters`, not the raw route prop)
 - [ ] `AnimeResults`/`MediaGrid`/`AnimeHero` etc. own their `*Skeleton` in the same file, defined last
 - [ ] `anime-queries.ts` starts with `import 'server-only'`
 - [ ] There is no `anime-actions.ts` and no `FavoriteButton` anywhere in the tree
 - [ ] Every `getBrowseCollection`/detail-section read is `"use cache: remote"` with global + collection/id-scoped `cacheTag`s and a named `cacheLife`
 - [ ] Every cache tag is built through `ANIME_CACHE`; `tests/anime-cache.test.ts` pins the exact strings
 - [ ] No `"use cache"` body reads the clock: `today`, the home bucket and the current season arrive as arguments, and `getCollectionConfig` rejects `popular` without a caller-resolved season
-- [ ] `studio` is intentionally **not** parsed (see §3.22); when the `Studio.media` branch is built it must be exercised by a `?studio=` test case, not silently dropped
-- [ ] `/anime` uses `permanentRedirect`, not `redirect`
+- [ ] Studio and character catalogs stay in catalog mode (`?studio=<id>` / `?character=<id>` via their `*.media` connections in `browse.ts`), not a direct `Media` filter arg; other filters pause in catalog mode
+- [ ] `/anime` and `/manga` 308 to `trending` via the `next.config.ts` redirects; direct hits on `/{anime|manga}/collections/[collection]` 308 to the clean public path
+- [ ] Detail routes keep the numeric id as identity and validate the trailing segment with `media-subpages.ts`/`slug.ts`; bare `[id]` URLs still resolve and canonical metadata uses the slug
 - [ ] `top100`'s sentinel disables itself at 100 loaded items
 - [ ] `renderBrowsePage` / `BrowsePaginator` return and accumulate rendered RSC nodes, not raw JSON re-rendered client-side
 - [ ] `cacheComponents: true` and `partialPrefetching: true` are both set in `next.config.ts`
 - [ ] Exactly one route sets `export const instant = false`: `/airing`, which renders nothing and always redirects. Everything else Streams or Caches.
 - [ ] Rate-limit/outage errors from AniList surface a distinct message from "no results" — this needs `safeRead` + `SourceErrorPanel`, **not** a `catchError` boundary alone (see §1.3)
+- [ ] AniList fetch priority: page data is high; speculative reads (palette search, sitemap, typed global/advanced search, browse free-text search) pass `"low"`; `tests/origin-budget.test.ts` pins this
+- [ ] Quota headers: normal 200 responses carry Limit + Remaining only, `X-RateLimit-Reset` appears on 429s; quota tests do not require a reset header on 200s (`tests/anilist.test.ts`)
+- [ ] When the circuit breaker opens, requests already in the queues are rejected with `circuit_open` rather than dispatched
+- [ ] Cookie-derived output (season from `tz_offset`) stays inside Suspense dynamic holes; the public `Vercel-CDN-Cache-Control` headers cache only the static PPR shell (see `OPERATIONS.md`)
+- [ ] Browser code never calls AniList directly; `connect-src` is self + Vercel vitals (`tests/content-security-policy.test.ts`)
+- [ ] `bun run verify` and `bun run build && bun run verify:build` pass; browser checks run in the scheduled `.github/workflows/browser.yml` or locally via `bun run e2e:smoke` / `bun run audit:a11y`
 
 ---
 
