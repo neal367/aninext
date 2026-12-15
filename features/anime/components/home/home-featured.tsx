@@ -25,7 +25,7 @@ export function HomeFeaturedShell({
   return (
     <div>
       {hero}
-      <div className="mx-auto flex w-full max-w-[1760px] flex-col gap-16 px-4 py-14 sm:gap-20 sm:px-7 sm:py-16 lg:gap-24 lg:px-10 lg:py-20">
+      <div className="mx-auto flex w-full max-w-[1760px] flex-col gap-12 px-4 py-12 sm:gap-16 sm:px-7 sm:py-14 lg:gap-20 lg:px-10 lg:py-16">
         {children}
       </div>
     </div>

@@ -3,10 +3,12 @@ import Link from "next/link";
 import { FILTER_ADULT_GENRES } from "@/features/anime/lib/filter-constants";
 import { genreHref } from "@/lib/routes";
 
+export function visibleGenres(genres: string[]): string[] {
+  return genres.filter((genre) => !FILTER_ADULT_GENRES.some((adultGenre) => adultGenre === genre));
+}
+
 export function GenreList({ genres }: { genres: string[] }) {
-  const visible = genres.filter(
-    (genre) => !FILTER_ADULT_GENRES.some((adultGenre) => adultGenre === genre),
-  );
+  const visible = visibleGenres(genres);
   if (visible.length === 0) return null;
 
   return (

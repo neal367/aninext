@@ -67,7 +67,7 @@ function SearchPagination({
   return (
     <nav
       aria-label="Search pages"
-      className="mt-10 flex items-center justify-between pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
+      className="mt-8 flex items-center justify-between pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
     >
       {params.page > 1 ? (
         <Link

@@ -8,7 +8,11 @@ import { SourceErrorPanel } from "@/components/ui/source-error";
 import { getMangaPageBatch } from "@/features/anime/anime-queries";
 import { mangaJsonLd } from "@/features/anime/lib/json-ld";
 import { getPrimaryAuthors } from "@/features/anime/lib/manga";
-import { getMediaCover, getMediaTitle } from "@/features/anime/lib/media-helpers";
+import {
+  getMediaCover,
+  getMediaTitle,
+  isSafeExternalUrl,
+} from "@/features/anime/lib/media-helpers";
 import { safeRead } from "@/features/anime/lib/safe-read";
 import {
   mangaHref,
@@ -18,7 +22,7 @@ import {
   recommendationsHref,
 } from "@/lib/routes";
 
-import { GenreList } from "../shared/genre-pills";
+import { GenreList, visibleGenres } from "../shared/genre-pills";
 import { SectionHeader } from "../shared/section-header";
 import { AnimeCharacters, AnimeCharactersSkeleton } from "./anime-characters";
 import { AnimeRecommendations, AnimeRecommendationsSkeleton } from "./anime-recommendations";
@@ -55,11 +59,22 @@ function MangaDetail({ batch }: { batch: MangaPageBatch }) {
     media.favourites !== undefined,
   );
   const hasTags = (media.tags ?? []).some((tag) => !tag.isAdult);
-  const hasLinks = (media.externalLinks ?? []).length > 0;
+  const hasLinks = (media.externalLinks ?? []).some((link) => isSafeExternalUrl(link.url));
+  const hasGenres = visibleGenres(media.genres).length > 0;
   const authors = getPrimaryAuthors(staff);
+  const hasAbout = Boolean(
+    media.description ||
+    authors.length > 0 ||
+    media.chapters ||
+    media.volumes ||
+    media.countryOfOrigin ||
+    media.source ||
+    media.startDate ||
+    media.endDate,
+  );
 
   const anchorItems = [
-    { id: "about", label: "About" },
+    ...(hasAbout ? [{ id: "about", label: "About" }] : []),
     { id: "characters", label: "Characters" },
     { id: "reviews", label: "Reviews" },
     { id: "more-like-this", label: "More like this" },
@@ -67,7 +82,7 @@ function MangaDetail({ batch }: { batch: MangaPageBatch }) {
     { id: "related", label: "Related" },
     { id: "staff", label: "Staff" },
     ...(hasTags ? [{ id: "tags", label: "Tags" }] : []),
-    { id: "genres", label: "Genres" },
+    ...(hasGenres ? [{ id: "genres", label: "Genres" }] : []),
     ...(hasLinks ? [{ id: "links", label: "Links" }] : []),
   ];
 
@@ -82,13 +97,15 @@ function MangaDetail({ batch }: { batch: MangaPageBatch }) {
         items={anchorItems}
       />
 
-      <section aria-labelledby="about" className="scroll-mt-36 py-10 sm:py-12">
-        <SectionHeader id="about" title="About" />
-        <MangaAbout media={media} authors={authors} />
-      </section>
+      {hasAbout && (
+        <section aria-labelledby="about" className="scroll-mt-36 py-10 sm:py-12">
+          <SectionHeader id="about" title="About" />
+          <MangaAbout media={media} authors={authors} />
+        </section>
+      )}
 
       <div className="grid grid-cols-1 gap-14 pb-16 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-16">
-        <div className="min-w-0 space-y-14">
+        <div className="min-w-0 space-y-12">
           <section aria-labelledby="characters" className="scroll-mt-36">
             <SectionHeader id="characters" title="Characters" />
             <ErrorBoundary title="Characters failed to load">
@@ -98,7 +115,7 @@ function MangaDetail({ batch }: { batch: MangaPageBatch }) {
             </ErrorBoundary>
           </section>
 
-          <section aria-labelledby="reviews" className="scroll-mt-36 pt-12">
+          <section aria-labelledby="reviews" className="scroll-mt-36">
             <SectionHeader
               id="reviews"
               title="Reviews"
@@ -119,7 +136,7 @@ function MangaDetail({ batch }: { batch: MangaPageBatch }) {
             </ErrorBoundary>
           </section>
 
-          <section aria-labelledby="more-like-this" className="scroll-mt-36 pt-12">
+          <section aria-labelledby="more-like-this" className="scroll-mt-36">
             <SectionHeader
               id="more-like-this"
               title="More like this"
@@ -186,10 +203,12 @@ function MangaDetail({ batch }: { batch: MangaPageBatch }) {
             </section>
           )}
 
-          <section aria-labelledby="genres" className="scroll-mt-36">
-            <SectionHeader id="genres" title="Genres" />
-            <GenreList genres={media.genres} />
-          </section>
+          {hasGenres && (
+            <section aria-labelledby="genres" className="scroll-mt-36">
+              <SectionHeader id="genres" title="Genres" />
+              <GenreList genres={media.genres} />
+            </section>
+          )}
 
           {hasLinks && (
             <section aria-labelledby="links" className="scroll-mt-36">
@@ -229,7 +248,7 @@ export function MangaDetailSkeleton() {
       </section>
 
       <div className="grid grid-cols-1 gap-14 pb-16 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-16">
-        <div className="min-w-0 space-y-14">
+        <div className="min-w-0 space-y-12">
           <section aria-label="Characters">
             <div className="mb-6">
               <div className="shimmer h-8 w-40 rounded-[2px]" />
@@ -237,14 +256,14 @@ export function MangaDetailSkeleton() {
             <AnimeCharactersSkeleton />
           </section>
 
-          <section aria-label="Reviews" className="pt-12">
+          <section aria-label="Reviews">
             <div className="mb-6">
               <div className="shimmer h-8 w-32 rounded-[2px]" />
             </div>
             <AnimeReviewsSkeleton />
           </section>
 
-          <section aria-label="More like this" className="pt-12">
+          <section aria-label="More like this">
             <div className="mb-6">
               <div className="shimmer h-8 w-48 rounded-[2px]" />
             </div>

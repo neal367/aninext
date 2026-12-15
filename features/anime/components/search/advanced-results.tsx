@@ -68,8 +68,8 @@ export function PeopleResults({ result }: { result: AdvancedPeopleSearch }) {
 export function MediaResults({ result }: { result: AdvancedMediaSearch }) {
   return (
     <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-      {result.media.map((media) => (
-        <MediaCard key={media.id} media={media} viewTransition />
+      {result.media.map((media, index) => (
+        <MediaCard key={media.id} media={media} viewTransition priority={index < 5} />
       ))}
     </div>
   );

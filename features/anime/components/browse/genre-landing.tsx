@@ -52,13 +52,13 @@ function GenreLandingPage({ data }: { data: GenreLanding }) {
         </div>
       </header>
 
-      <div className="mt-10 space-y-14">
+      <div className="mt-10 space-y-12">
         <section aria-label={`${data.genre} anime`}>
           <SectionHeader title="Anime" description={`${data.anime.length} picks`} />
           {data.anime.length > 0 ? (
             <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-              {data.anime.map((media) => (
-                <MediaCard key={media.id} media={media} viewTransition />
+              {data.anime.map((media, index) => (
+                <MediaCard key={media.id} media={media} viewTransition priority={index < 6} />
               ))}
             </div>
           ) : (
@@ -74,8 +74,13 @@ function GenreLandingPage({ data }: { data: GenreLanding }) {
           <SectionHeader title="Manga" description={`${data.manga.length} picks`} />
           {data.manga.length > 0 ? (
             <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-              {data.manga.map((media) => (
-                <MediaCard key={media.id} media={media} viewTransition />
+              {data.manga.map((media, index) => (
+                <MediaCard
+                  key={media.id}
+                  media={media}
+                  viewTransition
+                  priority={data.anime.length === 0 && index < 6}
+                />
               ))}
             </div>
           ) : (

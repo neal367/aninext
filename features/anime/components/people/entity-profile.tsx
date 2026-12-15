@@ -51,6 +51,7 @@ export function EntityHero({
             src={image}
             alt=""
             fill
+            loading="eager"
             sizes="100vw"
             className="scale-110 object-cover opacity-35 blur-3xl saturate-150"
           />

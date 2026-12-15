@@ -8,7 +8,7 @@ import { SourceErrorPanel } from "@/components/ui/source-error";
 import { getAnimePageBatch } from "@/features/anime/anime-queries";
 import { animeJsonLd } from "@/features/anime/lib/json-ld";
 import { getMediaCover, getMediaTitle } from "@/features/anime/lib/media-helpers";
-import { getStreamingLinks } from "@/features/anime/lib/media-helpers";
+import { getStreamingLinks, isSafeExternalUrl } from "@/features/anime/lib/media-helpers";
 import { safeRead } from "@/features/anime/lib/safe-read";
 import {
   animeHref,
@@ -18,7 +18,7 @@ import {
   recommendationsHref,
 } from "@/lib/routes";
 
-import { GenreList } from "../shared/genre-pills";
+import { GenreList, visibleGenres } from "../shared/genre-pills";
 import { SectionHeader } from "../shared/section-header";
 import { AnimeAiringSchedule, AnimeAiringScheduleSkeleton } from "./anime-airing-schedule";
 import { AnimeCharacters, AnimeCharactersSkeleton } from "./anime-characters";
@@ -61,7 +61,9 @@ function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAnimePageB
     media.favourites !== undefined,
   );
   const hasTags = (media.tags ?? []).some((tag) => !tag.isAdult);
-  const hasLinks = (media.externalLinks ?? []).length > 0;
+  const hasLinks = (media.externalLinks ?? []).some((link) => isSafeExternalUrl(link.url));
+  const hasGenres = visibleGenres(media.genres).length > 0;
+  const hasAiring = airingSchedule.length > 0;
 
   const hasWatch = Boolean(
     (media.trailer?.id && media.trailer.site === "youtube") ||
@@ -77,7 +79,7 @@ function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAnimePageB
     { id: "related", label: "Related" },
     { id: "staff", label: "Staff" },
     ...(hasTags ? [{ id: "tags", label: "Tags" }] : []),
-    { id: "genres", label: "Genres" },
+    ...(hasGenres ? [{ id: "genres", label: "Genres" }] : []),
     ...(hasLinks ? [{ id: "links", label: "Links" }] : []),
   ];
 
@@ -91,24 +93,26 @@ function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAnimePageB
         score={media.averageScore}
         items={anchorItems}
       />
-      <section aria-labelledby="watch" className="scroll-mt-36 py-10 sm:py-12">
-        <SectionHeader id="watch" title="Watch" />
-        <div
-          className={
-            media.trailer?.id && media.trailer.site === "youtube"
-              ? "grid gap-8 lg:grid-cols-[1.15fr_0.85fr]"
-              : "max-w-4xl"
-          }
-        >
-          {media.trailer?.id && media.trailer.site === "youtube" && (
-            <AnimeTrailer trailer={media.trailer} title={getMediaTitle(media)} />
-          )}
-          <AnimeStreamingEpisodes media={media} />
-        </div>
-      </section>
+      {hasWatch && (
+        <section aria-labelledby="watch" className="scroll-mt-36 py-10 sm:py-12">
+          <SectionHeader id="watch" title="Watch" />
+          <div
+            className={
+              media.trailer?.id && media.trailer.site === "youtube"
+                ? "grid gap-8 lg:grid-cols-[1.15fr_0.85fr]"
+                : "max-w-4xl"
+            }
+          >
+            {media.trailer?.id && media.trailer.site === "youtube" && (
+              <AnimeTrailer trailer={media.trailer} title={getMediaTitle(media)} />
+            )}
+            <AnimeStreamingEpisodes media={media} />
+          </div>
+        </section>
+      )}
 
       <div className="grid grid-cols-1 gap-14 pb-16 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-16">
-        <div className="min-w-0 space-y-14">
+        <div className="min-w-0 space-y-12">
           <section aria-labelledby="characters" className="scroll-mt-36">
             <SectionHeader id="characters" title="Characters and voices" />
             <ErrorBoundary title="Characters failed to load">
@@ -118,7 +122,7 @@ function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAnimePageB
             </ErrorBoundary>
           </section>
 
-          <section aria-labelledby="reviews" className="scroll-mt-36 pt-12">
+          <section aria-labelledby="reviews" className="scroll-mt-36">
             <SectionHeader
               id="reviews"
               title="Reviews"
@@ -139,7 +143,7 @@ function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAnimePageB
             </ErrorBoundary>
           </section>
 
-          <section aria-labelledby="more-like-this" className="scroll-mt-36 pt-12">
+          <section aria-labelledby="more-like-this" className="scroll-mt-36">
             <SectionHeader
               id="more-like-this"
               title="More like this"
@@ -162,13 +166,15 @@ function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAnimePageB
         </div>
 
         <aside className="min-w-0 space-y-12 lg:border-l lg:border-border-soft lg:pl-8">
-          <section aria-label="Airing schedule">
-            <ErrorBoundary title="Schedule failed to load">
-              <Suspense fallback={<AnimeAiringScheduleSkeleton />}>
-                <AnimeAiringSchedule nodes={airingSchedule} mediaId={media.id} />
-              </Suspense>
-            </ErrorBoundary>
-          </section>
+          {hasAiring && (
+            <section aria-label="Airing schedule">
+              <ErrorBoundary title="Schedule failed to load">
+                <Suspense fallback={<AnimeAiringScheduleSkeleton />}>
+                  <AnimeAiringSchedule nodes={airingSchedule} mediaId={media.id} />
+                </Suspense>
+              </ErrorBoundary>
+            </section>
+          )}
 
           {hasStats && (
             <section aria-labelledby="stats" className="scroll-mt-36">
@@ -214,10 +220,12 @@ function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAnimePageB
             </section>
           )}
 
-          <section aria-labelledby="genres" className="scroll-mt-36">
-            <SectionHeader id="genres" title="Genres" />
-            <GenreList genres={media.genres} />
-          </section>
+          {hasGenres && (
+            <section aria-labelledby="genres" className="scroll-mt-36">
+              <SectionHeader id="genres" title="Genres" />
+              <GenreList genres={media.genres} />
+            </section>
+          )}
 
           {hasLinks && (
             <section aria-labelledby="links" className="scroll-mt-36">
@@ -248,7 +256,7 @@ export function AnimeDetailSkeleton() {
       </section>
 
       <div className="grid grid-cols-1 gap-14 pb-16 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-16">
-        <div className="min-w-0 space-y-14">
+        <div className="min-w-0 space-y-12">
           <section aria-label="Characters">
             <div className="mb-6">
               <div className="shimmer h-8 w-64 rounded-[2px]" />
@@ -256,14 +264,14 @@ export function AnimeDetailSkeleton() {
             <AnimeCharactersSkeleton />
           </section>
 
-          <section aria-label="Reviews" className="pt-12">
+          <section aria-label="Reviews">
             <div className="mb-6">
               <div className="shimmer h-8 w-32 rounded-[2px]" />
             </div>
             <AnimeReviewsSkeleton />
           </section>
 
-          <section aria-label="More like this" className="pt-12">
+          <section aria-label="More like this">
             <div className="mb-6">
               <div className="shimmer h-8 w-48 rounded-[2px]" />
             </div>

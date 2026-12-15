@@ -26,7 +26,7 @@ export async function generateMetadata({
 
   return {
     title: params.query ? `Search: ${params.query}` : "Search",
-    description: "Search anime, manga, characters, staff, and studios.",
+    description: "Search anime, manga, characters, staff, studios, and users.",
     alternates: { canonical: "/search" },
     robots: { index: false, follow: true },
   };

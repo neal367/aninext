@@ -45,12 +45,22 @@ export function DetailStickyBar({
       setVisible(el.getBoundingClientRect().top < 56);
 
       // The section whose top has crossed just below the two sticky bars
-      // (56px site header + 56px bar) is the one being read.
+      // (56px site header + 56px bar) is the one being read. Main and sidebar
+      // sections share one vertical scroll, so pick the closest crossed top
+      // rather than the last item in the list — otherwise a sidebar section
+      // that is also above the line would always win over the main column.
+      // 176px leaves room for the 144px scroll-margin used by section anchors.
+      const activeLine = 176;
       let current: string | null = null;
+      let closestTop = Number.NEGATIVE_INFINITY;
       for (const item of items) {
         const section = document.getElementById(item.id);
         if (!section) continue;
-        if (section.getBoundingClientRect().top <= 132) current = item.id;
+        const top = section.getBoundingClientRect().top;
+        if (top <= activeLine && top > closestTop) {
+          closestTop = top;
+          current = item.id;
+        }
       }
       setActiveId(current);
     };

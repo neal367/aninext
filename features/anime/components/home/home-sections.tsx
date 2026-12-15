@@ -9,13 +9,6 @@ import { MediaCard } from "../shared/media-card";
 import { MediaScore } from "../shared/media-score";
 import { PosterHero } from "../shared/poster-hero";
 import { SectionHeader } from "../shared/section-header";
-import {
-  RankingList,
-  UpcomingStrip,
-  GenreIndex,
-  HomeSectionSkeleton,
-  SectionHeaderSkeleton,
-} from "./home-lists";
 
 import type { Media } from "@/features/anime/types/anime";
 import type { Route } from "next";

@@ -3,8 +3,6 @@
 import { Suspense, use } from "react";
 import { browser } from "react-dom";
 
-import { cn } from "@/lib/utils";
-
 import type { ReactNode } from "react";
 
 /**

@@ -1,9 +1,6 @@
 import {
-  FILTER_DECADES,
   FILTER_LENGTHS,
-  FILTER_SORTS,
   FILTER_SOURCES,
-  MANGA_FILTER_LENGTHS,
   MULTI_FILTER_KEYS,
   readFilters,
   type SearchParamSource,

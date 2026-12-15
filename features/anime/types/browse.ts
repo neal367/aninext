@@ -7,7 +7,6 @@ import type {
   MediaSource,
   MediaStatus,
   PageInfo,
-  Studio,
 } from "./media";
 import type { SearchPerson, SearchStudio } from "./people";
 

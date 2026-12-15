@@ -30,15 +30,21 @@ export async function SearchResults({ query }: { query: string }) {
   const total =
     anime.length + manga.length + characters.length + staff.length + studios.length + users.length;
   if (total === 0) return <SearchEmpty query={query} />;
+  const leadSection = anime.length > 0 ? "anime" : "manga";
 
   return (
-    <div className="mt-12 space-y-14">
+    <div className="mt-8 space-y-12">
       {anime.length > 0 && (
         <section aria-label="Anime results">
           <SectionHeader title="Anime" description={matchLabel(anime.length)} />
           <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-            {anime.map((media) => (
-              <MediaCard key={media.id} media={media} viewTransition />
+            {anime.map((media, index) => (
+              <MediaCard
+                key={media.id}
+                media={media}
+                viewTransition
+                priority={leadSection === "anime" && index < 5}
+              />
             ))}
           </div>
         </section>
@@ -48,8 +54,13 @@ export async function SearchResults({ query }: { query: string }) {
         <section aria-label="Manga results">
           <SectionHeader title="Manga" description={matchLabel(manga.length)} />
           <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-            {manga.map((media) => (
-              <MediaCard key={media.id} media={media} viewTransition />
+            {manga.map((media, index) => (
+              <MediaCard
+                key={media.id}
+                media={media}
+                viewTransition
+                priority={leadSection === "manga" && index < 5}
+              />
             ))}
           </div>
         </section>
@@ -228,7 +239,7 @@ const EMPTY_LINKS = [
 
 export function SearchEmpty({ query }: { query?: string | undefined }) {
   return (
-    <div className="mt-10 max-w-2xl">
+    <div className="mt-8 max-w-2xl">
       <EmptyState
         icon={SearchIcon}
         title={query ? `No results for “${query}”` : "Search AniNext"}
@@ -260,7 +271,7 @@ export function SearchEmpty({ query }: { query?: string | undefined }) {
 
 export function SearchResultsSkeleton() {
   return (
-    <div className="mt-10 space-y-12">
+    <div className="mt-8 space-y-12">
       <div>
         <div className="shimmer mb-6 h-8 w-32 rounded-[2px]" />
         <MediaGridSkeleton count={10} />

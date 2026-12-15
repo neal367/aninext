@@ -1,13 +1,13 @@
 import { type } from "arktype";
 
 import { compact } from "../anime-nodes";
-import { activityUser, reviewConnection, reviews } from "./community";
+import { activityUser, reviewConnection } from "./community";
 import { airingSchedule } from "./detail";
 import { mediaSchema } from "./media";
 import { pageInfo } from "./shared";
 import { userListMedia } from "./user";
 
-import type { RecommendationPair, Studio } from "../../types/anime";
+import type { RecommendationPair } from "../../types/anime";
 
 export const pageMedia = type({
   media: mediaSchema

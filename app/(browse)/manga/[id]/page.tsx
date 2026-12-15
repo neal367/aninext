@@ -1,4 +1,5 @@
-import { PageTransition, RevealSuspense } from "@/components/ui/crossfade";
+import { Suspense } from "react";
+
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { mediaMetadata } from "@/features/anime/anime-metadata";
 import {
@@ -20,21 +21,21 @@ export async function generateMetadata({
 
 export default function MangaDetailPage({ params }: PageProps<"/manga/[id]">) {
   return (
-    <PageTransition>
+    <>
       <ErrorBoundary title="Manga details failed to load">
-        <RevealSuspense fallback={<MangaHeroSkeleton />}>
+        <Suspense fallback={<MangaHeroSkeleton />}>
           {params.then(({ id }) => (
             <MangaHeroSection id={parseEntityId(id)} />
           ))}
-        </RevealSuspense>
+        </Suspense>
       </ErrorBoundary>
       <ErrorBoundary title="Manga sections failed to load">
-        <RevealSuspense fallback={<MangaDetailSkeleton />}>
+        <Suspense fallback={<MangaDetailSkeleton />}>
           {params.then(({ id }) => (
             <MangaDetailBot id={parseEntityId(id)} />
           ))}
-        </RevealSuspense>
+        </Suspense>
       </ErrorBoundary>
-    </PageTransition>
+    </>
   );
 }

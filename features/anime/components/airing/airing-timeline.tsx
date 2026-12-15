@@ -188,7 +188,7 @@ export function AiringTimeline({
                 </span>
                 <span className="h-px flex-1 bg-border-soft" />
                 <span className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-muted-foreground">
-                  {band.items.length}
+                  {band.items.length} {band.items.length === 1 ? "episode" : "episodes"}
                 </span>
               </div>
 

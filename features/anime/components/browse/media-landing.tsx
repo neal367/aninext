@@ -166,22 +166,35 @@ function FacetLandingPage({
         )}
       </header>
 
-      <div className="mt-10 space-y-14">
-        <LandingGrid label="Anime" items={data.anime} />
-        <LandingGrid label="Manga" items={data.manga} />
+      <div className="mt-10 space-y-12">
+        <LandingGrid label="Anime" items={data.anime} priority={data.anime.length > 0} />
+        <LandingGrid label="Manga" items={data.manga} priority={data.anime.length === 0} />
       </div>
     </div>
   );
 }
 
-function LandingGrid({ label, items }: { label: string; items: Media[] }) {
+function LandingGrid({
+  label,
+  items,
+  priority = false,
+}: {
+  label: string;
+  items: Media[];
+  priority?: boolean;
+}) {
   return (
     <section aria-label={`${label} picks`}>
       <SectionHeader title={label} description={`${items.length} picks`} />
       {items.length > 0 ? (
         <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-          {items.map((media) => (
-            <MediaCard key={media.id} media={media} viewTransition />
+          {items.map((media, index) => (
+            <MediaCard
+              key={media.id}
+              media={media}
+              viewTransition
+              priority={priority && index < 6}
+            />
           ))}
         </div>
       ) : (
