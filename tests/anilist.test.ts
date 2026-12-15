@@ -461,6 +461,91 @@ describe("anilistFetch — rate limiting", () => {
     expect(second.kind).toBe("rate_limited");
     expect(stub.count).toBe(before);
   });
+
+  test("refuses new work proactively when response headers report zero remaining", async () => {
+    const client = await freshClient();
+    const reset = Math.floor(Date.now() / 1000) + 120;
+    const stub = stubFetch([
+      () =>
+        new Response(JSON.stringify({ data: { ok: true } }), {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json",
+            "X-RateLimit-Remaining": "0",
+            "X-RateLimit-Reset": String(reset),
+          },
+        }),
+    ]);
+
+    expect(await settle(client.anilistFetch("quota-first", {}, 0))).toEqual({ ok: true });
+    const error = await captureError(settle(client.anilistFetch("quota-second", {}, 0)));
+
+    expect(error.kind).toBe("rate_limited");
+    expect(error.status).toBe(429);
+    expect(error.retryAfterSeconds).toBeGreaterThan(100);
+    expect(stub.count).toBe(1);
+  });
+
+  test("waits for a short reported reset window instead of issuing an early request", async () => {
+    const client = await freshClient();
+    const reset = Math.floor(Date.now() / 1000) + 3;
+    const stub = stubFetch([
+      () =>
+        new Response(JSON.stringify({ data: { first: true } }), {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json",
+            "X-RateLimit-Remaining": "0",
+            "X-RateLimit-Reset": String(reset),
+          },
+        }),
+      ok({ second: true }),
+    ]);
+
+    expect(await settle(client.anilistFetch("quota-wait-1", {}, 0))).toEqual({ first: true });
+    expect(await settle(client.anilistFetch("quota-wait-2", {}, 0), 120_000, 50)).toEqual({
+      second: true,
+    });
+
+    expect(stub.count).toBe(2);
+    expect((stub.callTimes[1] ?? 0) - (stub.callTimes[0] ?? 0)).toBeGreaterThanOrEqual(2_500);
+  });
+
+  test("reserves reported tokens locally so concurrent calls cannot overspend them", async () => {
+    const client = await freshClient();
+    const reset = Math.floor(Date.now() / 1000) + 120;
+    const stub = stubFetch([
+      () =>
+        new Response(JSON.stringify({ data: { first: true } }), {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json",
+            "X-RateLimit-Remaining": "1",
+            "X-RateLimit-Reset": String(reset),
+          },
+        }),
+      ok({ second: true }),
+    ]);
+
+    expect(await settle(client.anilistFetch("quota-token-first", {}, 0))).toEqual({
+      first: true,
+    });
+    const outcomes = await Promise.all(
+      ["quota-token-a", "quota-token-b"].map((query) =>
+        client.anilistFetch(query, {}, 0).then(
+          (value) => ({ ok: true as const, value }),
+          (error: unknown) => ({ ok: false as const, error }),
+        ),
+      ),
+    );
+    expect(stub.count).toBe(2);
+    expect(outcomes.filter((outcome) => outcome.ok)).toHaveLength(1);
+    const blocked = outcomes.find((outcome) => !outcome.ok);
+    expect(blocked && !blocked.ok ? blocked.error : null).toMatchObject({
+      kind: "rate_limited",
+      name: "AniListError",
+    });
+  });
 });
 
 describe("anilistFetch — circuit breaker", () => {

@@ -90,6 +90,9 @@ interface AniListRuntimeState {
   requestLog: number[];
   effectiveLimit: number;
   lastLimitAdjustMs: number;
+  /** Server-reported quota for the current reset window, when headers provide it. */
+  quotaResetAtMs: number;
+  quotaRemaining: number | null;
   failureTimestamps: number[];
   circuitOpenUntil: number;
   isHalfOpen: boolean;
@@ -118,6 +121,8 @@ const state = (globalForAniList.__aniNextAniListState ??= {
   requestLog: [],
   effectiveLimit: 30,
   lastLimitAdjustMs: 0,
+  quotaResetAtMs: 0,
+  quotaRemaining: null,
   failureTimestamps: [],
   circuitOpenUntil: 0,
   isHalfOpen: false,
@@ -172,6 +177,46 @@ function pruneRequestLog(now: number) {
   while (state.requestLog.length > 0 && now - (state.requestLog[0] ?? 0) > WINDOW_MS) {
     state.requestLog.shift();
   }
+}
+
+function rateLimitInteger(headers: Headers, name: string): number | null {
+  const raw = headers.get(name);
+  if (raw === null) return null;
+  const trimmed = raw.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const value = Number(trimmed);
+  return Number.isSafeInteger(value) ? value : null;
+}
+
+/**
+ * Track AniList's reported quota so we slow down *before* the next request is
+ * rejected with 429. `X-RateLimit-Remaining` is authoritative across instances;
+ * for the same reset window keep the lowest observed value (in-flight responses
+ * can arrive out of order), and reserve a token locally when admitting a start.
+ */
+function noteQuotaHeaders(headers: Headers) {
+  const remaining = rateLimitInteger(headers, "X-RateLimit-Remaining");
+  if (remaining === null) return;
+  const resetSeconds = rateLimitInteger(headers, "X-RateLimit-Reset");
+  const now = Date.now();
+  const reportedReset = resetSeconds !== null ? resetSeconds * 1000 : 0;
+  const resetAtMs =
+    reportedReset > now ? reportedReset : state.quotaResetAtMs > now ? state.quotaResetAtMs : 0;
+  if (resetAtMs <= now) return;
+
+  if (resetAtMs !== state.quotaResetAtMs) {
+    state.quotaResetAtMs = resetAtMs;
+    state.quotaRemaining = remaining;
+    return;
+  }
+  state.quotaRemaining =
+    state.quotaRemaining === null ? remaining : Math.min(state.quotaRemaining, remaining);
+}
+
+function quotaGateRemaining(now: number): number {
+  if (state.quotaRemaining === null || state.quotaRemaining > 0) return 0;
+  if (state.quotaResetAtMs <= now) return 0;
+  return state.quotaResetAtMs - now;
 }
 
 async function waitForRateLimitGate(): Promise<void> {
@@ -248,6 +293,26 @@ function pumpQueue() {
       return;
     }
 
+    const quotaWait = quotaGateRemaining(now);
+    if (quotaWait > 0) {
+      if (quotaWait > MAX_RATE_LIMIT_WAIT_MS) {
+        const error = new AniListError(
+          "AniList rate limit hit",
+          "rate_limited",
+          Math.ceil(quotaWait / 1000),
+          429,
+        );
+        for (const entry of state.requestQueue.splice(0)) {
+          if (entry.timer) clearTimeout(entry.timer);
+          entry.reject(error);
+        }
+        clearPumpTimer();
+        return;
+      }
+      schedulePump(quotaWait);
+      return;
+    }
+
     const sinceLastStart =
       state.lastRequestStartMs > 0 ? now - state.lastRequestStartMs : MIN_START_INTERVAL_MS;
     if (sinceLastStart < MIN_START_INTERVAL_MS) {
@@ -272,6 +337,9 @@ function pumpQueue() {
     state.activeRequestCount += 1;
     state.lastRequestStartMs = now;
     state.requestLog.push(now);
+    if (state.quotaResetAtMs > now && state.quotaRemaining !== null && state.quotaRemaining > 0) {
+      state.quotaRemaining -= 1;
+    }
     next.resolve();
   }
 }
@@ -594,6 +662,8 @@ export async function anilistFetch<T>(
         onUltimateFailure(operation, timedOut ? "timeout" : "network");
         throw toNetworkError(fetchError);
       }
+
+      noteQuotaHeaders(res.headers);
 
       if (res.status === 429) {
         const retryAfter = retryAfterSeconds(res.headers, 5);

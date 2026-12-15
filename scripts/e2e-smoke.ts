@@ -7,6 +7,44 @@ type SmokeWindow = Window & { __smokeMarker?: string };
 const failures: string[] = [];
 let currentRoute = "startup";
 
+const CDN_HEADER_CASES = [
+  {
+    path: "/",
+    expected: "public, max-age=0, s-maxage=21600, stale-while-revalidate=2592000",
+  },
+  {
+    path: "/anime/21/one-piece",
+    expected: "public, max-age=0, s-maxage=86400, stale-while-revalidate=7776000",
+  },
+  {
+    path: "/anime/21/cast",
+    expected: "public, max-age=0, s-maxage=86400, stale-while-revalidate=7776000",
+  },
+  {
+    path: "/character/40/monkey-d-luffy",
+    expected: "public, max-age=0, s-maxage=86400, stale-while-revalidate=7776000",
+  },
+  {
+    path: "/search",
+    expected: "public, max-age=0, s-maxage=604800, stale-while-revalidate=7776000",
+  },
+  {
+    path: "/genre/Action",
+    expected: "public, max-age=0, s-maxage=604800, stale-while-revalidate=7776000",
+  },
+] as const;
+
+async function checkCdnHeaders(baseUrl: string) {
+  currentRoute = "cdn headers";
+  for (const { path, expected } of CDN_HEADER_CASES) {
+    const response = await fetch(`${baseUrl}${path}`);
+    await response.body?.cancel();
+    check(response.ok, `${path}: expected 2xx, got ${response.status}`);
+    const actual = response.headers.get("vercel-cdn-cache-control");
+    check(actual === expected, `${path}: expected "${expected}", got "${actual}"`);
+  }
+}
+
 function check(condition: boolean, message: string) {
   if (!condition) failures.push(`[${currentRoute}] ${message}`);
 }
@@ -165,6 +203,7 @@ async function main() {
     );
     check(focusReturned, "focus did not return to the Filters trigger after closing the drawer");
     await mobile.close();
+    await checkCdnHeaders(server.baseUrl);
   } catch (error) {
     failures.push(
       `[${currentRoute}] unexpected failure: ${error instanceof Error ? error.message : String(error)}`,
