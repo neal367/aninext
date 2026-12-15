@@ -1,19 +1,11 @@
 import { CalendarIcon, FilterIcon, SearchIcon } from "lucide-react";
-import Link from "next/link";
 
-import { EmptyState } from "./empty-state";
+import { EmptyActionLink, EmptyState } from "./empty-state";
 
 import type { Route } from "next";
 
 function ClearLink({ href, label }: { href: Route<string>; label: string }) {
-  return (
-    <Link
-      href={href}
-      className="inline-flex min-h-10 items-center rounded-[2px] border border-border-soft px-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:border-signal/60 hover:text-foreground focus-ring"
-    >
-      {label}
-    </Link>
-  );
+  return <EmptyActionLink href={href}>{label}</EmptyActionLink>;
 }
 
 export function EmptySearch({ clearHref }: { clearHref?: Route<string> | undefined }) {

@@ -83,7 +83,7 @@ export function DetailStickyBar({
       <div
         aria-hidden={!visible}
         className={cn(
-          "fixed inset-x-0 top-14 z-40 bg-background/85 backdrop-blur-2xl transition-all duration-300 motion-reduce:transition-none",
+          "fixed inset-x-0 top-14 z-40 border-b border-border-soft bg-background/85 backdrop-blur-2xl transition-all duration-300 motion-reduce:transition-none",
           visible ? "visible translate-y-0 opacity-100" : "invisible -translate-y-2 opacity-0",
         )}
       >

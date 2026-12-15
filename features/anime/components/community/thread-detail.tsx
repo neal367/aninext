@@ -130,36 +130,38 @@ export async function ThreadDetailSection({ id, page }: { id: number | null; pag
           </div>
         )}
 
-        <nav
-          aria-label="Comment pages"
-          className="mt-8 flex items-center justify-between pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
-        >
-          {page > 1 ? (
-            <Link
-              href={threadHref(thread.id, page - 1)}
-              transitionTypes={["nav-back"]}
-              className={linkClass}
-            >
-              Previous
-            </Link>
-          ) : (
-            <span />
-          )}
-          <span>
-            Page {page} of {totalPages}
-          </span>
-          {pageInfo.hasNextPage ? (
-            <Link
-              href={threadHref(thread.id, page + 1)}
-              transitionTypes={["nav-forward"]}
-              className={linkClass}
-            >
-              Next
-            </Link>
-          ) : (
-            <span />
-          )}
-        </nav>
+        {!(page <= 1 && !pageInfo.hasNextPage) && (
+          <nav
+            aria-label="Comment pages"
+            className="mt-8 flex items-center justify-between pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
+          >
+            {page > 1 ? (
+              <Link
+                href={threadHref(thread.id, page - 1)}
+                transitionTypes={["nav-back"]}
+                className={linkClass}
+              >
+                Previous
+              </Link>
+            ) : (
+              <span />
+            )}
+            <span>
+              Page {page} of {totalPages}
+            </span>
+            {pageInfo.hasNextPage ? (
+              <Link
+                href={threadHref(thread.id, page + 1)}
+                transitionTypes={["nav-forward"]}
+                className={linkClass}
+              >
+                Next
+              </Link>
+            ) : (
+              <span />
+            )}
+          </nav>
+        )}
       </section>
     </div>
   );

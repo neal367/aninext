@@ -35,36 +35,38 @@ export async function ReviewsIndex({ page }: { page: number }) {
         ))}
       </div>
 
-      <nav
-        aria-label="Review pages"
-        className="mt-8 flex items-center justify-between pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
-      >
-        {page > 1 ? (
-          <Link
-            href={reviewsHref(page - 1)}
-            transitionTypes={["nav-back"]}
-            className="inline-flex min-h-9 items-center rounded-[2px] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
-          >
-            Previous
-          </Link>
-        ) : (
-          <span />
-        )}
-        <span>
-          Page {page} of {totalPages}
-        </span>
-        {pageInfo.hasNextPage ? (
-          <Link
-            href={reviewsHref(page + 1)}
-            transitionTypes={["nav-forward"]}
-            className="inline-flex min-h-9 items-center rounded-[2px] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
-          >
-            Next
-          </Link>
-        ) : (
-          <span />
-        )}
-      </nav>
+      {!(page <= 1 && !pageInfo.hasNextPage) && (
+        <nav
+          aria-label="Review pages"
+          className="mt-8 flex items-center justify-between pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
+        >
+          {page > 1 ? (
+            <Link
+              href={reviewsHref(page - 1)}
+              transitionTypes={["nav-back"]}
+              className="inline-flex min-h-9 items-center rounded-[2px] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+            >
+              Previous
+            </Link>
+          ) : (
+            <span />
+          )}
+          <span>
+            Page {page} of {totalPages}
+          </span>
+          {pageInfo.hasNextPage ? (
+            <Link
+              href={reviewsHref(page + 1)}
+              transitionTypes={["nav-forward"]}
+              className="inline-flex min-h-9 items-center rounded-[2px] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+            >
+              Next
+            </Link>
+          ) : (
+            <span />
+          )}
+        </nav>
+      )}
     </Crossfade>
   );
 }

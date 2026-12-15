@@ -3,7 +3,13 @@ import { type } from "arktype";
 
 import { compact } from "../anime-nodes";
 import { review, reviews } from "./community";
-import { mediaDefinition, mediaSchema, nextAiringEpisode, streamingEpisodes } from "./media";
+import {
+  externalLinks,
+  mediaDefinition,
+  mediaSchema,
+  nextAiringEpisode,
+  streamingEpisodes,
+} from "./media";
 import { characterEdge, staffEdge } from "./people";
 import {
   cover,
@@ -244,6 +250,7 @@ export const mediaEpisodesResponseSchema = type({
     "episodes?": optionalNumber,
     "nextAiringEpisode?": nextAiringEpisode,
     streamingEpisodes,
+    "externalLinks?": externalLinks,
     airingSchedule: type({
       "pageInfo?": pageInfo,
       "nodes?": airingSchedule

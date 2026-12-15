@@ -92,6 +92,13 @@ export function FranchisePage({
         <Crossfade key={includeAll ? "all" : "one"} name="franchise-timeline">
           <FranchiseTimeline entries={entries} truncated={truncated} mediaType={mediaType} />
         </Crossfade>
+        {entries.length <= 1 && (
+          <p className="mt-6 max-w-xl rounded-[2px] border border-border-soft bg-surface-1/40 p-4 text-sm leading-6 text-muted-foreground">
+            AniList doesn&rsquo;t list any connected sequels, prequels, or side stories for this
+            title yet.
+            {!includeAll && " Switch to Anime + manga to include the other medium."}
+          </p>
+        )}
       </div>
     </div>
   );

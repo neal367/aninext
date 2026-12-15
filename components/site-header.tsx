@@ -133,7 +133,7 @@ function SiteHeaderContent() {
             type="button"
             onClick={() => document.dispatchEvent(new CustomEvent("open-search"))}
             aria-keyshortcuts="Control+K Meta+K /"
-            className="group flex h-10 items-center gap-2 rounded-[2px] px-1 text-muted-foreground transition-colors hover:text-foreground focus-ring md:px-0"
+            className="group flex h-11 w-11 items-center justify-center gap-2 rounded-[2px] text-muted-foreground transition-colors hover:text-foreground focus-ring md:h-10 md:w-auto md:justify-start md:px-0"
           >
             <SearchIcon aria-hidden="true" className="size-4 md:hidden" strokeWidth={1.5} />
             <span className="hidden h-9 items-center gap-2 rounded-full border border-border-soft bg-surface-1/60 px-3 text-[0.8125rem] text-muted-foreground transition-colors group-hover:border-signal/60 group-hover:text-foreground md:inline-flex md:w-44 lg:w-56 xl:w-64">
@@ -191,7 +191,7 @@ export function SiteHeaderFallback() {
           <Link
             href="/search"
             aria-label="Search anime, manga, people, and studios"
-            className="flex h-10 items-center gap-2 rounded-[2px] px-1 text-muted-foreground transition-colors hover:text-foreground focus-ring md:px-0"
+            className="flex h-11 w-11 items-center justify-center gap-2 rounded-[2px] text-muted-foreground transition-colors hover:text-foreground focus-ring md:h-10 md:w-auto md:justify-start md:px-0"
           >
             <SearchIcon aria-hidden="true" className="size-4 md:hidden" strokeWidth={1.5} />
             <span className="hidden h-9 items-center gap-2 rounded-full border border-border-soft bg-surface-1/60 px-3 text-[0.8125rem] text-muted-foreground md:inline-flex md:w-44 lg:w-56 xl:w-64">

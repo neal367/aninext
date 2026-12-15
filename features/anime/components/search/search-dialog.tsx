@@ -349,14 +349,14 @@ export function SearchDialog({
             </>
           )}
         </CommandList>
-        <div className="flex shrink-0 items-center justify-between gap-3 bg-surface-1/30 px-4 py-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground">
+        <div className="flex shrink-0 items-center justify-center gap-3 bg-surface-1/30 px-4 py-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground sm:justify-between">
           <span className="hidden items-center gap-3 sm:flex">
             <span>↑↓ select</span>
             <span>↵ open</span>
             <span>esc close</span>
           </span>
           <span className="sm:hidden">Tap a result</span>
-          <span className="flex items-center gap-1.5">
+          <span className="hidden items-center gap-1.5 sm:flex">
             <ShortcutKey className="text-foreground/70" /> toggle · / open
           </span>
         </div>

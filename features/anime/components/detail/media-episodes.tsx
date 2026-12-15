@@ -1,18 +1,18 @@
 import { ExternalLinkIcon, PlayIcon } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { LocalTime } from "@/components/ui/local-time";
-import { MediaImage } from "@/components/ui/media-image";
 import { SourceErrorPanel } from "@/components/ui/source-error";
 import { getMediaEpisodes } from "@/features/anime/anime-queries";
-import { getCover, getTitle, isSafeExternalUrl } from "@/features/anime/lib/media-helpers";
+import { getStreamingLinks, isSafeExternalUrl } from "@/features/anime/lib/media-helpers";
 import { safeRead } from "@/features/anime/lib/safe-read";
-import { animeHref } from "@/lib/routes";
+import { mediaHref } from "@/lib/routes";
 
-import { EmptyState } from "../shared/empty-state";
+import { EmptyActionLink, EmptyState } from "../shared/empty-state";
 import { SectionHeader } from "../shared/section-header";
+import { StreamingSiteList } from "./anime-streaming-episodes";
+import { MediaSubpageHeader } from "./media-subpage-header";
 
 export async function MediaEpisodesSection({ id }: { id: number | null }) {
   if (id === null) notFound();
@@ -22,47 +22,21 @@ export async function MediaEpisodesSection({ id }: { id: number | null }) {
   if (!result.data) notFound();
 
   const media = result.data;
-  const title = getTitle(media.title);
-  const cover = getCover(media.coverImage, "medium");
   const episodes = (media.streamingEpisodes ?? []).filter((episode) =>
     isSafeExternalUrl(episode.url),
+  );
+  const sites = getStreamingLinks(media.externalLinks).filter((link) =>
+    isSafeExternalUrl(link.url),
   );
   const upcoming = media.airingSchedule.nodes;
 
   return (
     <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
-      <Link
-        href={animeHref(media.id, title)}
-        transitionTypes={["nav-back"]}
-        className="group flex items-center gap-4 focus-ring"
-      >
-        <div className="relative h-20 w-14 shrink-0 overflow-hidden rounded-[2px] bg-surface-2">
-          {cover ? (
-            <MediaImage
-              src={cover}
-              alt={`${title} cover`}
-              fill
-              sizes="56px"
-              className="object-cover"
-            />
-          ) : (
-            <div className="flex h-full items-center justify-center p-1 text-center font-mono text-[0.625rem] uppercase text-muted-foreground">
-              {title}
-            </div>
-          )}
-        </div>
-        <div className="min-w-0">
-          <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-signal">
-            Episodes
-          </p>
-          <h1 className="display mt-1 line-clamp-2 text-[clamp(1.8rem,4vw,3rem)]">{title}</h1>
-          {media.episodes !== undefined && (
-            <p className="mt-1 font-mono text-[0.8125rem] uppercase tracking-[0.1em] text-muted-foreground">
-              {media.episodes} episodes
-            </p>
-          )}
-        </div>
-      </Link>
+      <MediaSubpageHeader
+        media={media}
+        label="Episodes"
+        meta={media.episodes !== undefined ? `${media.episodes} episodes` : undefined}
+      />
 
       {upcoming.length > 0 && (
         <section aria-label="Upcoming episodes" className="mt-12">
@@ -89,8 +63,17 @@ export async function MediaEpisodesSection({ id }: { id: number | null }) {
 
       <section aria-label="Streaming episodes" className="mt-12">
         <SectionHeader title="Watch" />
-        {episodes.length === 0 ? (
-          <EmptyState icon={PlayIcon} title="No streams indexed" />
+        {episodes.length === 0 && sites.length > 0 ? (
+          <div className="max-w-md">
+            <StreamingSiteList sites={sites} />
+          </div>
+        ) : episodes.length === 0 ? (
+          <EmptyState
+            icon={PlayIcon}
+            title="No streams indexed"
+            description="AniList doesn't list streaming sites or per-episode links for this title yet."
+            action={<EmptyActionLink href={mediaHref(media)}>Back to overview</EmptyActionLink>}
+          />
         ) : (
           <div className="grid grid-cols-1 gap-x-10 xl:grid-cols-2">
             {episodes.map((episode, index) => (

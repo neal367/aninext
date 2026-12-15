@@ -123,8 +123,8 @@ export function ScheduleRow({
         </div>
 
         <div className="min-w-0 flex-1">
-          <div className="flex items-baseline justify-between gap-3">
-            <p className="line-clamp-1 font-serif text-base leading-snug text-foreground transition-colors group-hover:text-signal sm:text-lg">
+          <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
+            <p className="line-clamp-2 font-serif text-base leading-snug text-foreground transition-colors group-hover:text-signal sm:line-clamp-1 sm:text-lg">
               {title}
             </p>
             {isUpcoming && countdown && (

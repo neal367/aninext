@@ -69,36 +69,38 @@ export async function ThreadListSection({ sort, page }: { sort: ThreadSortParam;
         </div>
       )}
 
-      <nav
-        aria-label="Thread pages"
-        className="mt-8 flex items-center justify-between pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
-      >
-        {page > 1 ? (
-          <Link
-            href={threadsHref({ sort, page: page - 1 })}
-            transitionTypes={["nav-back"]}
-            className={linkClass}
-          >
-            Previous
-          </Link>
-        ) : (
-          <span />
-        )}
-        <span>
-          Page {page} of {totalPages}
-        </span>
-        {pageInfo.hasNextPage ? (
-          <Link
-            href={threadsHref({ sort, page: page + 1 })}
-            transitionTypes={["nav-forward"]}
-            className={linkClass}
-          >
-            Next
-          </Link>
-        ) : (
-          <span />
-        )}
-      </nav>
+      {!(page <= 1 && !pageInfo.hasNextPage) && (
+        <nav
+          aria-label="Thread pages"
+          className="mt-8 flex items-center justify-between pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
+        >
+          {page > 1 ? (
+            <Link
+              href={threadsHref({ sort, page: page - 1 })}
+              transitionTypes={["nav-back"]}
+              className={linkClass}
+            >
+              Previous
+            </Link>
+          ) : (
+            <span />
+          )}
+          <span>
+            Page {page} of {totalPages}
+          </span>
+          {pageInfo.hasNextPage ? (
+            <Link
+              href={threadsHref({ sort, page: page + 1 })}
+              transitionTypes={["nav-forward"]}
+              className={linkClass}
+            >
+              Next
+            </Link>
+          ) : (
+            <span />
+          )}
+        </nav>
+      )}
     </Crossfade>
   );
 }

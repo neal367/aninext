@@ -1,6 +1,7 @@
 "use client";
 
 import { HoverPrefetchLink } from "@/components/ui/hover-prefetch-link";
+import { ScrollActiveNav } from "@/components/ui/scroll-active-nav";
 import {
   COLLECTION_NAV_ITEMS,
   MANGA_COLLECTION_NAV_ITEMS,
@@ -22,7 +23,7 @@ export function CollectionNav({
   const items = mediaType === "MANGA" ? MANGA_COLLECTION_NAV_ITEMS : COLLECTION_NAV_ITEMS;
 
   return (
-    <nav
+    <ScrollActiveNav
       className="no-scrollbar flex items-center gap-6 overflow-x-auto max-sm:[mask-image:linear-gradient(to_right,black_86%,transparent)]"
       aria-label={`${mediaType === "MANGA" ? "Manga" : "Anime"} collections`}
     >
@@ -46,6 +47,6 @@ export function CollectionNav({
           </HoverPrefetchLink>
         );
       })}
-    </nav>
+    </ScrollActiveNav>
   );
 }

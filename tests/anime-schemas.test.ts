@@ -44,6 +44,7 @@ import {
   browseByStudioResponseSchema,
   browseVocabularyResponseSchema,
   mediaCastResponseSchema,
+  mediaEpisodesResponseSchema,
   mediaReviewsResponseSchema,
   threadDetailResponseSchema,
   threadsResponseSchema,
@@ -86,6 +87,30 @@ describe("AniList schemas", () => {
     expect(parsed.status).toBeUndefined();
     expect(parsed.season).toBeUndefined();
     expect(parsed.studios).toBeUndefined();
+  });
+
+  test("parses the episodes subpage payload including streaming links", () => {
+    const parsed = parseAniList(mediaEpisodesResponseSchema, {
+      Media: {
+        id: 21,
+        title: { romaji: "ONE PIECE" },
+        coverImage: { medium: "https://example.com/cover.jpg" },
+        episodes: 1100,
+        streamingEpisodes: [],
+        externalLinks: [
+          {
+            url: "https://www.crunchyroll.com/one-piece",
+            site: "Crunchyroll",
+            type: "STREAMING",
+          },
+        ],
+        airingSchedule: { nodes: [] },
+      },
+    });
+
+    expect(parsed.Media?.externalLinks?.[0]?.site).toBe("Crunchyroll");
+    expect(parsed.Media?.externalLinks?.[0]?.type).toBe("STREAMING");
+    expect(parsed.Media?.airingSchedule.nodes).toEqual([]);
   });
 
   test("parses a browse page with page info", () => {

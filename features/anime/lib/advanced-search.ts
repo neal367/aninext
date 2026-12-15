@@ -75,6 +75,23 @@ export function parseSearchParams(
   const pageValue = firstString(searchParams["page"]) ?? "";
   const page = /^\d+$/.test(pageValue) ? Math.min(100, Math.max(1, Number(pageValue))) : 1;
 
+  // Media facets belong to the anime/manga searches; the people, studio and
+  // user searches have no filter vocabulary, so drop stale params instead of
+  // carrying chips/flags that never affect the result list.
+  if (!isMediaSearch(type)) {
+    return {
+      query,
+      type,
+      page,
+      year: undefined,
+      score: undefined,
+      genre: undefined,
+      format: undefined,
+      status: undefined,
+      sort: undefined,
+    };
+  }
+
   const yearValue = firstString(searchParams["year"]) ?? "";
   const year =
     /^\d{4}$/.test(yearValue) && Number(yearValue) >= 1900 && Number(yearValue) <= 2100

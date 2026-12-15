@@ -2,12 +2,13 @@ import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 
 import { ErrorBoundary, InlineErrorBoundary } from "@/components/ui/error-boundary";
 import { CollectionNav } from "@/features/anime/components/browse/collection-nav";
+import { AnimeCharacters } from "@/features/anime/components/detail/anime-characters";
 import { StaffCredits } from "@/features/anime/components/people/staff-credits";
 import { AniListError } from "@/lib/anilist-errors";
 
 import { installDom } from "./dom";
 
-import type { StaffVoiceEdge } from "@/features/anime/types/anime";
+import type { CharacterEdge, StaffVoiceEdge } from "@/features/anime/types/anime";
 
 let rtl: typeof import("@testing-library/react/pure");
 
@@ -36,6 +37,32 @@ describe("CollectionNav", () => {
     const { getByRole } = rtl.render(<CollectionNav activeCollection="newest" mediaType="MANGA" />);
     expect(getByRole("navigation", { name: "Manga collections" })).toBeTruthy();
     expect(getByRole("link", { name: "Newest" }).getAttribute("aria-current")).toBe("page");
+  });
+});
+
+describe("AnimeCharacters", () => {
+  const edges: CharacterEdge[] = Array.from({ length: 12 }, (_, index) => ({
+    role: "MAIN",
+    voiceActorsByLanguage: {},
+    node: {
+      id: index + 1,
+      name: { full: `Character ${index + 1}` },
+      image: { medium: "" },
+    },
+  }));
+
+  test("collapses long detail lists behind Show all", () => {
+    const { container, getByRole } = rtl.render(<AnimeCharacters edges={edges} />);
+    expect(container.querySelectorAll("article")).toHaveLength(8);
+    expect(getByRole("button", { name: /Show all 12 characters/ })).toBeTruthy();
+  });
+
+  test("shows every row on the dedicated cast page", () => {
+    const { container, queryByRole } = rtl.render(
+      <AnimeCharacters edges={edges} defaultExpanded />,
+    );
+    expect(container.querySelectorAll("article")).toHaveLength(12);
+    expect(queryByRole("button", { name: /Show all/ })).toBeNull();
   });
 });
 

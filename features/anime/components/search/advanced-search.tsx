@@ -10,7 +10,7 @@ import {
 } from "@/features/anime/lib/advanced-search";
 import { safeRead } from "@/features/anime/lib/safe-read";
 
-import { EmptyState } from "../shared/empty-state";
+import { EmptyActionLink, EmptyState } from "../shared/empty-state";
 import { MediaGridSkeleton } from "../shared/media-grid";
 import { SectionHeader } from "../shared/section-header";
 import { Results, resultCount } from "./advanced-results";
@@ -33,6 +33,25 @@ function AdvancedSearchView({
 }) {
   const label = SEARCH_TYPE_TABS.find((tab) => tab.value === result.type)?.label ?? result.type;
   const count = resultCount(result);
+  const hasFilters = Boolean(
+    params.genre ||
+    params.year !== undefined ||
+    params.score !== undefined ||
+    params.format ||
+    params.status ||
+    params.sort,
+  );
+  const clearFiltersHref = searchHref({
+    ...params,
+    genre: undefined,
+    year: undefined,
+    score: undefined,
+    format: undefined,
+    status: undefined,
+    sort: undefined,
+    page: 1,
+  });
+  const allTypesHref = searchHref({ query: params.query, type: "all", page: 1 });
 
   return (
     <div className="mt-8">
@@ -44,6 +63,14 @@ function AdvancedSearchView({
             icon={SearchIcon}
             title={`No ${label.toLowerCase()} found`}
             description="Try a shorter name, another spelling, or fewer filters."
+            action={
+              <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+                {hasFilters && (
+                  <EmptyActionLink href={clearFiltersHref}>Clear filters</EmptyActionLink>
+                )}
+                <EmptyActionLink href={allTypesHref}>Search all types</EmptyActionLink>
+              </div>
+            }
           />
         </div>
       ) : (

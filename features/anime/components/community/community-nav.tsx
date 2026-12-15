@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { ScrollActiveNav } from "@/components/ui/scroll-active-nav";
 import { activityHref, reviewsHref, threadsHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
@@ -12,7 +13,7 @@ const TABS = [
 /** Shared section tabs for the three community index routes. */
 export function CommunityNav({ active }: { active: "activity" | "reviews" | "threads" }) {
   return (
-    <nav
+    <ScrollActiveNav
       aria-label="Community sections"
       className="no-scrollbar flex gap-5 overflow-x-auto max-sm:[mask-image:linear-gradient(to_right,black_88%,transparent)]"
     >
@@ -35,6 +36,6 @@ export function CommunityNav({ active }: { active: "activity" | "reviews" | "thr
           </Link>
         );
       })}
-    </nav>
+    </ScrollActiveNav>
   );
 }

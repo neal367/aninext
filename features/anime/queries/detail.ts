@@ -765,6 +765,7 @@ const MEDIA_EPISODES_QUERY = `
       episodes
       nextAiringEpisode { episode airingAt timeUntilAiring }
       streamingEpisodes { title thumbnail url site }
+      externalLinks { url site type icon color }
       airingSchedule(notYetAired: true, page: 1, perPage: 50) {
         pageInfo { total hasNextPage }
         nodes { episode airingAt }

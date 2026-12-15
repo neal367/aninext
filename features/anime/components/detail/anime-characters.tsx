@@ -24,14 +24,17 @@ const INITIAL_ROWS = 8;
 export function AnimeCharacters({
   edges,
   castHref,
+  defaultExpanded = false,
 }: {
   edges: CharacterEdge[];
   /** Full paginated cast page; shown whenever the batch cap might hide rows. */
   castHref?: Route<string> | undefined;
+  /** The dedicated full-cast page already promises every row on the page. */
+  defaultExpanded?: boolean | undefined;
 }) {
   "use memo";
   const [language, setLanguage] = useState<StaffLanguage>("JAPANESE");
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(defaultExpanded);
 
   if (edges.length === 0) {
     return <EmptyState icon={UsersIcon} title="No characters" />;
@@ -159,9 +162,9 @@ export function AnimeCharacters({
         })}
       </div>
 
-      {(castHref || (!expanded && edges.length > INITIAL_ROWS)) && (
+      {(castHref || (!defaultExpanded && !expanded && edges.length > INITIAL_ROWS)) && (
         <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">
-          {!expanded && edges.length > INITIAL_ROWS && (
+          {!defaultExpanded && !expanded && edges.length > INITIAL_ROWS && (
             <button
               type="button"
               onClick={() => setExpanded(true)}

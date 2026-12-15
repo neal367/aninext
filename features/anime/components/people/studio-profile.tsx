@@ -144,34 +144,44 @@ export function StudioProfile({
             </div>
           )}
 
-          <nav
-            aria-label="Production pages"
-            className="mt-6 flex items-center justify-between pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
-          >
-            {params.page > 1 ? (
-              <Link
-                href={studioPageHref(studio.id, { ...params, page: params.page - 1 }, studio.name)}
-                transitionTypes={["nav-back"]}
-                className="inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
-              >
-                Previous
-              </Link>
-            ) : (
-              <span />
-            )}
-            <span>Page {params.page}</span>
-            {studio.productionPageInfo.hasNextPage ? (
-              <Link
-                href={studioPageHref(studio.id, { ...params, page: params.page + 1 }, studio.name)}
-                transitionTypes={["nav-forward"]}
-                className="inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
-              >
-                Next
-              </Link>
-            ) : (
-              <span />
-            )}
-          </nav>
+          {!(params.page <= 1 && !studio.productionPageInfo.hasNextPage) && (
+            <nav
+              aria-label="Production pages"
+              className="mt-6 flex items-center justify-between pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
+            >
+              {params.page > 1 ? (
+                <Link
+                  href={studioPageHref(
+                    studio.id,
+                    { ...params, page: params.page - 1 },
+                    studio.name,
+                  )}
+                  transitionTypes={["nav-back"]}
+                  className="inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+                >
+                  Previous
+                </Link>
+              ) : (
+                <span />
+              )}
+              <span>Page {params.page}</span>
+              {studio.productionPageInfo.hasNextPage ? (
+                <Link
+                  href={studioPageHref(
+                    studio.id,
+                    { ...params, page: params.page + 1 },
+                    studio.name,
+                  )}
+                  transitionTypes={["nav-forward"]}
+                  className="inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+                >
+                  Next
+                </Link>
+              ) : (
+                <span />
+              )}
+            </nav>
+          )}
         </Crossfade>
       </section>
     </div>

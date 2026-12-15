@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { ScrollActiveNav } from "@/components/ui/scroll-active-nav";
 import {
   isMediaSearch,
   SEARCH_TYPE_TABS,
@@ -12,7 +13,7 @@ import { cn } from "@/lib/utils";
 /** Lateral search-type tabs. Active state lives in the URL, so it is linkable. */
 export function SearchTypeTabs({ params }: { params: SearchParamsState }) {
   return (
-    <nav
+    <ScrollActiveNav
       aria-label="Search result types"
       className="no-scrollbar mt-5 flex gap-5 overflow-x-auto max-sm:[mask-image:linear-gradient(to_right,black_88%,transparent)]"
     >
@@ -49,6 +50,6 @@ export function SearchTypeTabs({ params }: { params: SearchParamsState }) {
           </Link>
         );
       })}
-    </nav>
+    </ScrollActiveNav>
   );
 }

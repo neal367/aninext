@@ -100,34 +100,36 @@ function UserFavouritesPage({
         </>
       )}
 
-      <nav
-        aria-label="Favourites pages"
-        className="mt-10 flex items-center justify-between pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
-      >
-        {page > 1 ? (
-          <Link
-            href={userFavouritesHref(name, page - 1)}
-            transitionTypes={["nav-back"]}
-            className={linkClass}
-          >
-            Previous
-          </Link>
-        ) : (
-          <span />
-        )}
-        <span>Page {page}</span>
-        {data.hasNextPage ? (
-          <Link
-            href={userFavouritesHref(name, page + 1)}
-            transitionTypes={["nav-forward"]}
-            className={linkClass}
-          >
-            Next
-          </Link>
-        ) : (
-          <span />
-        )}
-      </nav>
+      {!(page <= 1 && !data.hasNextPage) && (
+        <nav
+          aria-label="Favourites pages"
+          className="mt-10 flex items-center justify-between pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
+        >
+          {page > 1 ? (
+            <Link
+              href={userFavouritesHref(name, page - 1)}
+              transitionTypes={["nav-back"]}
+              className={linkClass}
+            >
+              Previous
+            </Link>
+          ) : (
+            <span />
+          )}
+          <span>Page {page}</span>
+          {data.hasNextPage ? (
+            <Link
+              href={userFavouritesHref(name, page + 1)}
+              transitionTypes={["nav-forward"]}
+              className={linkClass}
+            >
+              Next
+            </Link>
+          ) : (
+            <span />
+          )}
+        </nav>
+      )}
     </div>
   );
 }

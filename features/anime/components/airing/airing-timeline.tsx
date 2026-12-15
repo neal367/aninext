@@ -2,6 +2,7 @@ import { CalendarIcon, CalendarPlusIcon } from "lucide-react";
 import Link from "next/link";
 
 import { LocalTime } from "@/components/ui/local-time";
+import { ScrollActiveNav } from "@/components/ui/scroll-active-nav";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   AIRING_FORMAT_FILTERS,
@@ -110,7 +111,7 @@ export function AiringTimeline({
             Calendar
           </a>
 
-          <div
+          <ScrollActiveNav
             className="no-scrollbar flex items-center gap-4 overflow-x-auto max-sm:[mask-image:linear-gradient(to_right,black_88%,transparent)]"
             role="group"
             aria-label="Filter by format"
@@ -130,7 +131,7 @@ export function AiringTimeline({
                 {formatFilterLabel(filter)}
               </Link>
             ))}
-          </div>
+          </ScrollActiveNav>
         </div>
       </div>
 

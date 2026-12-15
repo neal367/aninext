@@ -109,8 +109,30 @@ describe("advanced search params", () => {
     expect(parseSearchParams({ type: "manga", format: "tv" }).format).toBeUndefined();
   });
 
-  test("parses the users type", () => {
+  test("parses the users type and drops media-only facets from it", () => {
     expect(parseSearchParams({ q: "kaizo", type: "users" }).type).toBe("users");
+    expect(
+      parseSearchParams({
+        q: "kaizo",
+        type: "users",
+        genre: "Action",
+        year: "2020",
+        score: "80",
+        format: "tv",
+        status: "finished",
+        sort: "popular",
+      }),
+    ).toEqual({
+      query: "kaizo",
+      type: "users",
+      page: 1,
+      year: undefined,
+      score: undefined,
+      genre: undefined,
+      format: undefined,
+      status: undefined,
+      sort: undefined,
+    });
     expect(searchHref({ query: "kaizo", type: "users", page: 1 })).toBe(
       "/search?q=kaizo&type=users",
     );

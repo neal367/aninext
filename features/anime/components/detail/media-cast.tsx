@@ -1,14 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { MediaImage } from "@/components/ui/media-image";
 import { SourceErrorPanel } from "@/components/ui/source-error";
 import { getMediaCast } from "@/features/anime/anime-queries";
-import { getMediaCover, getMediaTitle } from "@/features/anime/lib/media-helpers";
 import { safeRead } from "@/features/anime/lib/safe-read";
-import { mediaCastHref, mediaHref } from "@/lib/routes";
+import { mediaCastHref } from "@/lib/routes";
 
 import { AnimeCharacters } from "./anime-characters";
+import { MediaSubpageHeader } from "./media-subpage-header";
 
 import type { MediaType } from "@/features/anime/types/anime";
 
@@ -27,76 +26,50 @@ export async function MediaCastSection({
   if ("error" in result) return <SourceErrorPanel info={result.error} />;
   const { media, edges, pageInfo } = result.data;
   if (!media) notFound();
-  const title = getMediaTitle(media);
-  const cover = getMediaCover(media, "medium");
   const totalPages = Math.max(1, Math.ceil(pageInfo.total / 50));
   const linkClass =
     "inline-flex min-h-9 items-center rounded-[2px] font-mono text-[0.75rem] uppercase tracking-[0.12em] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring text-muted-foreground";
 
   return (
     <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
-      <Link
-        href={mediaHref(media)}
-        transitionTypes={["nav-back"]}
-        className="group flex items-center gap-4 focus-ring"
-      >
-        <div className="relative h-24 w-16 shrink-0 overflow-hidden rounded-[2px] bg-surface-2">
-          {cover ? (
-            <MediaImage
-              src={cover}
-              alt={`${title} cover`}
-              fill
-              sizes="56px"
-              className="object-cover"
-            />
-          ) : (
-            <div className="flex h-full items-center justify-center p-1 text-center font-mono text-[0.625rem] uppercase text-muted-foreground">
-              {title}
-            </div>
-          )}
-        </div>
-        <div className="min-w-0">
-          <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-signal">
-            Full cast
-          </p>
-          <h1 className="display mt-1 line-clamp-2 text-[clamp(1.8rem,4vw,3rem)]">{title}</h1>
-        </div>
-      </Link>
+      <MediaSubpageHeader media={media} label="Full cast" />
 
       <div className="mt-10">
-        <AnimeCharacters edges={edges} />
+        <AnimeCharacters edges={edges} defaultExpanded />
       </div>
 
-      <nav
-        aria-label="Cast pages"
-        className="mt-8 flex items-center justify-between font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
-      >
-        {page > 1 ? (
-          <Link
-            href={mediaCastHref(media, page - 1)}
-            transitionTypes={["nav-back"]}
-            className={linkClass}
-          >
-            Previous
-          </Link>
-        ) : (
-          <span />
-        )}
-        <span>
-          Page {page} of {totalPages}
-        </span>
-        {pageInfo.hasNextPage ? (
-          <Link
-            href={mediaCastHref(media, page + 1)}
-            transitionTypes={["nav-forward"]}
-            className={linkClass}
-          >
-            Next
-          </Link>
-        ) : (
-          <span />
-        )}
-      </nav>
+      {!(page <= 1 && !pageInfo.hasNextPage) && (
+        <nav
+          aria-label="Cast pages"
+          className="mt-8 flex items-center justify-between font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
+        >
+          {page > 1 ? (
+            <Link
+              href={mediaCastHref(media, page - 1)}
+              transitionTypes={["nav-back"]}
+              className={linkClass}
+            >
+              Previous
+            </Link>
+          ) : (
+            <span />
+          )}
+          <span>
+            Page {page} of {totalPages}
+          </span>
+          {pageInfo.hasNextPage ? (
+            <Link
+              href={mediaCastHref(media, page + 1)}
+              transitionTypes={["nav-forward"]}
+              className={linkClass}
+            >
+              Next
+            </Link>
+          ) : (
+            <span />
+          )}
+        </nav>
+      )}
     </div>
   );
 }

@@ -26,7 +26,7 @@ export function AnimeStreamingEpisodes({ media }: { media: Media }) {
   const sites = getStreamingLinks(media.externalLinks).filter((link) =>
     isSafeExternalUrl(link.url),
   );
-  if (sites.length > 0) return <SiteList sites={sites} />;
+  if (sites.length > 0) return <StreamingSiteList sites={sites} />;
 
   return <EmptyState icon={PlayIcon} title="No streams" />;
 }
@@ -41,57 +41,60 @@ function EpisodeList({
   mediaId: number;
 }) {
   return (
-    <div className="max-h-[420px] overflow-y-auto scrollbar-thin">
-      <div className="space-y-0.5">
-        {episodes.map((ep, i) => (
-          <a
-            key={`${ep.url}-${i}`}
-            href={ep.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group row-link"
-          >
-            {ep.thumbnail ? (
-              <div className="row-thumb">
-                <Image
-                  src={ep.thumbnail}
-                  alt=""
-                  fill
-                  sizes="96px"
-                  unoptimized
-                  className="object-cover transition-transform duration-300 group-hover:scale-105 transform-gpu"
-                />
-              </div>
-            ) : (
-              <span className="flex size-[54px] shrink-0 items-center justify-center rounded border border-border-soft font-mono text-sm text-muted-foreground bg-surface-1">
-                {String(i + 1).padStart(2, "0")}
-              </span>
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="row-title font-semibold">{ep.title || `Episode ${i + 1}`}</p>
-              {ep.site && (
-                <p className="mt-0.5 font-mono text-[0.8125rem] uppercase tracking-[0.06em] text-muted-foreground">
-                  {ep.site}
-                </p>
+    <div>
+      <div className="max-h-[420px] overflow-y-auto scrollbar-thin">
+        <div className="space-y-0.5">
+          {episodes.map((ep, i) => (
+            <a
+              key={`${ep.url}-${i}`}
+              href={ep.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group row-link"
+            >
+              {ep.thumbnail ? (
+                <div className="row-thumb">
+                  <Image
+                    src={ep.thumbnail}
+                    alt=""
+                    fill
+                    sizes="96px"
+                    unoptimized
+                    className="object-cover transition-transform duration-300 group-hover:scale-105 transform-gpu"
+                  />
+                </div>
+              ) : (
+                <span className="flex size-[54px] shrink-0 items-center justify-center rounded border border-border-soft font-mono text-sm text-muted-foreground bg-surface-1">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
               )}
-            </div>
-            <ExternalLinkIcon className="size-3.5 shrink-0 text-muted-foreground group-hover:text-signal transition-colors" />
-          </a>
-        ))}
+              <div className="min-w-0 flex-1">
+                <p className="row-title font-semibold">{ep.title || `Episode ${i + 1}`}</p>
+                {ep.site && (
+                  <p className="mt-0.5 font-mono text-[0.8125rem] uppercase tracking-[0.06em] text-muted-foreground">
+                    {ep.site}
+                  </p>
+                )}
+              </div>
+              <ExternalLinkIcon className="size-3.5 shrink-0 text-muted-foreground group-hover:text-signal transition-colors" />
+            </a>
+          ))}
+        </div>
       </div>
       {totalEpisodes !== undefined && totalEpisodes > episodes.length && (
         <Link
           href={episodesHref(mediaId)}
-          className="inline-flex min-h-10 items-center px-1 pt-3 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+          className="mt-2 inline-flex min-h-10 items-center px-1 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
         >
-          All {totalEpisodes} episodes
+          All {totalEpisodes} episodes →
         </Link>
       )}
     </div>
   );
 }
 
-function SiteList({ sites }: { sites: MediaExternalLink[] }) {
+/** Streaming-site fallback shared by the detail watch shelf and the episodes subpage. */
+export function StreamingSiteList({ sites }: { sites: MediaExternalLink[] }) {
   return (
     <div className="max-h-[420px] overflow-y-auto scrollbar-thin">
       <div className="space-y-0.5">

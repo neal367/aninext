@@ -61,6 +61,9 @@ export default function SearchPage({ searchParams }: PageProps<"/search">) {
                 params.genre ?? "",
                 params.year ?? "",
                 params.score ?? "",
+                params.format ?? "",
+                params.status ?? "",
+                params.sort ?? "",
               ].join(":");
 
               return (

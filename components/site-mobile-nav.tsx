@@ -108,6 +108,8 @@ function SiteMobileNavContent() {
     return pathname === href || pathname.startsWith(`${href}/`);
   };
 
+  const searchActive = pathname.startsWith("/search");
+
   return (
     <MobileNavShell>
       {items.map(({ href, label, icon: Icon, prefetch }) => {
@@ -134,9 +136,14 @@ function SiteMobileNavContent() {
         onClick={() => document.dispatchEvent(new CustomEvent("open-search"))}
         aria-label="Search anime, manga, people, and studios"
         aria-keyshortcuts="Control+K Meta+K /"
-        className="flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[2px] font-mono text-[0.625rem] uppercase tracking-[0.08em] text-muted-foreground transition-colors hover:text-foreground focus-ring"
+        {...(searchActive ? { "aria-current": "page" as const } : {})}
+        className={cn(
+          "relative flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[2px] font-mono text-[0.625rem] uppercase tracking-[0.08em] transition-colors focus-ring",
+          searchActive ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+        )}
       >
-        <SearchIcon aria-hidden="true" className="size-4" strokeWidth={1.4} />
+        {searchActive && <span aria-hidden="true" className="absolute top-0 h-px w-7 bg-signal" />}
+        <SearchIcon aria-hidden="true" className="size-4" strokeWidth={searchActive ? 1.8 : 1.4} />
         Search
       </button>
     </MobileNavShell>

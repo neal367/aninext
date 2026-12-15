@@ -8,9 +8,8 @@ import { getGlobalSearch } from "@/features/anime/anime-queries";
 import { formatCount } from "@/features/anime/lib/entity-format";
 import { safeRead } from "@/features/anime/lib/safe-read";
 import { characterHref, collectionHref, staffHref, studioHref, userHref } from "@/lib/routes";
-import { cn } from "@/lib/utils";
 
-import { EmptyState } from "../shared/empty-state";
+import { EmptyActionLink, EmptyState } from "../shared/empty-state";
 import { MediaCard } from "../shared/media-card";
 import { MediaGridSkeleton } from "../shared/media-grid";
 import { SectionHeader } from "../shared/section-header";
@@ -239,7 +238,7 @@ const EMPTY_LINKS: ReadonlyArray<{ href: Route<string>; label: string }> = [
 
 export function SearchEmpty({ query }: { query?: string | undefined }) {
   return (
-    <div className="mt-8 max-w-2xl">
+    <div className="mx-auto mt-8 max-w-2xl">
       <EmptyState
         icon={SearchIcon}
         title={query ? `No results for “${query}”` : "Search AniNext"}
@@ -249,18 +248,11 @@ export function SearchEmpty({ query }: { query?: string | undefined }) {
             : "Find anime, manga, characters, staff, studios, and users — or start from a collection."
         }
         action={
-          <div className="mt-2 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 font-mono text-[0.75rem] uppercase tracking-[0.12em]">
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
             {EMPTY_LINKS.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className={cn(
-                  "inline-flex min-h-9 items-center rounded-[2px] text-muted-foreground underline-offset-4",
-                  "transition-colors hover:text-foreground hover:underline focus-ring",
-                )}
-              >
+              <EmptyActionLink key={link.href} href={link.href}>
                 {link.label}
-              </Link>
+              </EmptyActionLink>
             ))}
           </div>
         }

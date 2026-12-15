@@ -226,14 +226,18 @@ export function AiringNow({
                   href={animeHref(itemMedia.id, itemTitle)}
                   className="group flex items-center gap-3 rounded-[2px] px-1 py-2.5 transition-colors hover:bg-surface-1/40"
                 >
-                  <span className="w-12 shrink-0 font-mono text-[0.8125rem] tabular-nums text-foreground">
-                    <LocalTime timestamp={item.airingAt} offsetMinutes={offsetMinutes} />
+                  <span className="flex w-12 shrink-0 flex-col gap-0.5 font-mono">
+                    <LocalTime
+                      timestamp={item.airingAt}
+                      offsetMinutes={offsetMinutes}
+                      className="text-[0.8125rem] tabular-nums text-foreground"
+                    />
+                    <span className="text-[0.625rem] uppercase tracking-[0.1em] text-muted-foreground">
+                      Ep {item.episode}
+                    </span>
                   </span>
-                  <span className="min-w-0 flex-1 truncate font-serif text-sm text-foreground transition-colors group-hover:text-signal">
+                  <span className="line-clamp-2 min-w-0 flex-1 font-serif text-sm leading-snug text-foreground transition-colors group-hover:text-signal sm:line-clamp-1">
                     {itemTitle}
-                  </span>
-                  <span className="shrink-0 font-mono text-[0.75rem] text-muted-foreground">
-                    Ep {item.episode}
                   </span>
                   {itemCountdown && (
                     <span className="w-16 shrink-0 text-right font-mono text-[0.75rem] tabular-nums text-signal">

@@ -82,8 +82,16 @@ export function EntityHero({
             />
           )
         ) : (
-          <div className="flex h-full items-center justify-center p-4 text-center">
-            <span className="font-serif text-lg leading-tight text-muted-foreground">{name}</span>
+          <div
+            aria-hidden="true"
+            className="flex h-full flex-col items-center justify-center gap-2 border border-border-soft bg-[radial-gradient(circle_at_30%_20%,var(--surface-3),var(--surface-1)_68%)]"
+          >
+            <span className="font-serif text-6xl italic leading-none text-foreground/75">
+              {name.charAt(0).toUpperCase()}
+            </span>
+            <span className="font-mono text-[0.625rem] uppercase tracking-[0.18em] text-muted-foreground">
+              {kind}
+            </span>
           </div>
         )}
       </div>

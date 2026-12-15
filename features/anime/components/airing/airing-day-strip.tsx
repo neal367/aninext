@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { ScrollActiveNav } from "@/components/ui/scroll-active-nav";
 import { calendarDayToUtc } from "@/lib/date";
 import { cn } from "@/lib/utils";
 
@@ -30,7 +31,7 @@ export function AiringDayStrip({
   return (
     <div className="sticky top-14 z-40 -mx-4 bg-background/85 backdrop-blur-2xl sm:-mx-7 lg:-mx-10">
       <div className="mx-auto w-full max-w-[1760px] px-4 sm:px-7 lg:px-10">
-        <nav
+        <ScrollActiveNav
           className="no-scrollbar flex items-end gap-1 overflow-x-auto max-sm:[mask-image:linear-gradient(to_right,black_90%,transparent)]"
           aria-label="Airing days"
         >
@@ -84,7 +85,7 @@ export function AiringDayStrip({
               </Link>
             );
           })}
-        </nav>
+        </ScrollActiveNav>
 
         {bandHours.length > 0 && (
           <nav

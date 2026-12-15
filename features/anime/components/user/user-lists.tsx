@@ -2,6 +2,7 @@ import { ListIcon } from "lucide-react";
 import Link from "next/link";
 
 import { Crossfade } from "@/components/ui/crossfade";
+import { ScrollActiveNav } from "@/components/ui/scroll-active-nav";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SourceErrorPanel } from "@/components/ui/source-error";
 import { getUserList } from "@/features/anime/anime-queries";
@@ -86,7 +87,7 @@ function UserLists({
         </div>
       </div>
 
-      <div
+      <ScrollActiveNav
         role="group"
         aria-label="List status"
         className="no-scrollbar mt-4 flex gap-4 overflow-x-auto max-sm:[mask-image:linear-gradient(to_right,black_88%,transparent)]"
@@ -102,7 +103,7 @@ function UserLists({
             active={params.status === value}
           />
         ))}
-      </div>
+      </ScrollActiveNav>
 
       <div
         role="group"
@@ -148,34 +149,36 @@ function UserLists({
         </Crossfade>
       )}
 
-      <nav
-        aria-label="List pages"
-        className="mt-8 flex items-center justify-between pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
-      >
-        {params.page > 1 ? (
-          <Link
-            href={userListHref(name, { ...params, page: params.page - 1 })}
-            transitionTypes={["nav-back"]}
-            className="inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
-          >
-            Previous
-          </Link>
-        ) : (
-          <span />
-        )}
-        <span>Page {params.page}</span>
-        {data.pageInfo.hasNextPage ? (
-          <Link
-            href={userListHref(name, { ...params, page: params.page + 1 })}
-            transitionTypes={["nav-forward"]}
-            className="inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
-          >
-            Next
-          </Link>
-        ) : (
-          <span />
-        )}
-      </nav>
+      {!(params.page <= 1 && !data.pageInfo.hasNextPage) && (
+        <nav
+          aria-label="List pages"
+          className="mt-8 flex items-center justify-between pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
+        >
+          {params.page > 1 ? (
+            <Link
+              href={userListHref(name, { ...params, page: params.page - 1 })}
+              transitionTypes={["nav-back"]}
+              className="inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+            >
+              Previous
+            </Link>
+          ) : (
+            <span />
+          )}
+          <span>Page {params.page}</span>
+          {data.pageInfo.hasNextPage ? (
+            <Link
+              href={userListHref(name, { ...params, page: params.page + 1 })}
+              transitionTypes={["nav-forward"]}
+              className="inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+            >
+              Next
+            </Link>
+          ) : (
+            <span />
+          )}
+        </nav>
+      )}
     </section>
   );
 }
