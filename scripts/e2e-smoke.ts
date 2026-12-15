@@ -83,9 +83,14 @@ async function main() {
       "/",
       "/anime/trending",
       "/manga/newest",
+      "/manga/trending",
+      "/manga/105778",
       `/airing/${today}`,
       "/anime/21",
       "/anime/21/one-piece",
+      "/search?q=luffy&type=anime",
+      "/reviews",
+      "/genre/Action",
     ];
     for (const path of routes) {
       currentRoute = path;
@@ -157,6 +162,53 @@ async function main() {
     check(inputValue === "", `"/" shortcut typed into the palette input (got "${inputValue}")`);
     await page.keyboard.press("Escape");
     await palette.waitFor({ state: "hidden", timeout: 10_000 });
+
+    currentRoute = "airing day navigation";
+    await page.goto(`${server.baseUrl}/airing/${today}`, {
+      waitUntil: "domcontentloaded",
+      timeout: 45_000,
+    });
+    await page.waitForSelector("main#main-content", { timeout: 15_000 });
+    const dayNav = page.getByRole("navigation", { name: "Airing days" });
+    const airingUnavailable = page.getByText("Airing schedule failed to load");
+    // AniList's airing query can be slow enough to hit the source timeout; the
+    // route then shows its typed error panel. Skip this interaction for that
+    // upstream condition instead of reporting a navigation failure.
+    const airingOutcome = await Promise.race([
+      dayNav
+        .waitFor({ state: "visible", timeout: 30_000 })
+        .then(() => "ready" as const)
+        .catch(() => "timeout" as const),
+      airingUnavailable
+        .waitFor({ state: "visible", timeout: 30_000 })
+        .then(() => "unavailable" as const)
+        .catch(() => "timeout" as const),
+    ]);
+    if (airingOutcome === "unavailable") {
+      console.log("[airing day navigation] skipped: airing source unavailable");
+    } else {
+      check(airingOutcome === "ready", "airing day rail did not render");
+    }
+    if (airingOutcome === "ready") {
+      const selectedDay = dayNav.locator('a[aria-current="date"]');
+      await selectedDay.waitFor({ state: "visible", timeout: 30_000 });
+      const selectedHref = await selectedDay.getAttribute("href");
+      const dayHrefs = await dayNav
+        .locator("a")
+        .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+      const selectedIndex = selectedHref === null ? -1 : dayHrefs.indexOf(selectedHref);
+      const nextDayHref = selectedIndex >= 0 ? dayHrefs[selectedIndex + 1] : undefined;
+      check(nextDayHref !== undefined, "could not find the next airing day link");
+      if (nextDayHref) {
+        await dayNav.locator(`a[href="${nextDayHref}"]`).click();
+        await page.waitForURL(`**${nextDayHref}`, { timeout: 15_000 });
+        await page.waitForFunction(
+          (href) => document.querySelector('a[aria-current="date"]')?.getAttribute("href") === href,
+          nextDayHref,
+          { timeout: 15_000 },
+        );
+      }
+    }
     await desktop.close();
 
     const mobile = await browser.newContext({ viewport: { width: 390, height: 844 } });
