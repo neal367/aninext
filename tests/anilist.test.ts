@@ -597,6 +597,48 @@ describe("anilistFetch — rate limiting", () => {
     expect(stub.count).toBe(4);
   });
 
+  test("learns operation costs from the headers a normal 200 actually carries", async () => {
+    const client = await freshClient();
+    const query = "query HeavySearch { a }";
+    const stub = stubFetch([
+      withHeaders({ n: 1 }, { "X-RateLimit-Limit": "30", "X-RateLimit-Remaining": "10" }),
+      withHeaders({ n: 2 }, { "X-RateLimit-Limit": "30", "X-RateLimit-Remaining": "7" }),
+      withHeaders({ n: 3 }, { "X-RateLimit-Limit": "30", "X-RateLimit-Remaining": "4" }),
+      withHeaders({ n: 4 }, { "X-RateLimit-Limit": "30", "X-RateLimit-Remaining": "1" }),
+    ]);
+
+    for (let i = 0; i < 4; i += 1) {
+      await settle(client.anilistFetch(query, {}, 0));
+    }
+    expect(stub.count).toBe(4);
+
+    // AniList sends X-RateLimit-Reset only on 429 responses. The local minute
+    // window must still turn the learned cost plus the 1 unit left into a block.
+    const error = await captureError(
+      settle(client.anilistFetch(query, { fresh: true }, 0), 120_000, 50),
+    );
+    expect(error.kind).toBe("rate_limited");
+    expect(stub.count).toBe(4);
+  });
+
+  test("assumes a one-minute quota window when the response has no reset header", async () => {
+    const client = await freshClient();
+    const stub = stubFetch([
+      withHeaders({ first: true }, { "X-RateLimit-Limit": "30", "X-RateLimit-Remaining": "0" }),
+      withHeaders({ second: true }, { "X-RateLimit-Limit": "30", "X-RateLimit-Remaining": "29" }),
+    ]);
+
+    expect(await settle(client.anilistFetch("quota-exhausted", {}, 0))).toEqual({ first: true });
+    const error = await captureError(settle(client.anilistFetch("quota-blocked", {}, 0)));
+    expect(error.kind).toBe("rate_limited");
+    expect(stub.count).toBe(1);
+
+    // Once the assumed minute has passed, the next response starts a new window.
+    jest.advanceTimersByTime(61_000);
+    expect(await settle(client.anilistFetch("quota-resumed", {}, 0))).toEqual({ second: true });
+    expect(stub.count).toBe(2);
+  });
+
   test("rejects low-priority work before spending the reserved quota tail", async () => {
     const client = await freshClient();
     const reset = Math.floor(Date.now() / 1000) + 60;
@@ -725,6 +767,34 @@ describe("anilistFetch — circuit breaker", () => {
 
     expect(a).toEqual(b);
     expect(stub.count).toBe(1);
+  });
+
+  test("rejects queued work when the circuit opens instead of sending it", async () => {
+    const client = await freshClient();
+    const stub = stubFetch([() => new Response("boom", { status: 500 })]);
+
+    for (let i = 0; i < 11; i += 1) {
+      await captureError(settle(client.anilistFetch(`fail-${i}`, {}, 0)));
+    }
+
+    const [twelfth, queued] = await settleAll([
+      client.anilistFetch("fail-12", {}, 0).then(
+        (value) => ({ ok: true as const, value }),
+        (error: unknown) => ({ ok: false as const, error }),
+      ),
+      client.anilistFetch("queued-after-open", {}, 0).then(
+        (value) => ({ ok: true as const, value }),
+        (error: unknown) => ({ ok: false as const, error }),
+      ),
+    ]);
+
+    expect(twelfth?.ok).toBe(false);
+    expect(queued?.ok).toBe(false);
+    if (queued && !queued.ok) {
+      expect(queued.error).toMatchObject({ kind: "circuit_open", name: "AniListError" });
+    }
+    // The twelfth failure opened the breaker; the waiting request never left.
+    expect(stub.count).toBe(12);
   });
 });
 

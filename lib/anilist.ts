@@ -4,6 +4,7 @@ import {
   MAX_OPERATION_COST,
   MAX_RATE_LIMIT_WAIT_MS,
   TOKEN_BURST_CAPACITY,
+  WINDOW_MS,
   evaluateAdmission,
   nextOperationCost,
   syncTokens,
@@ -256,11 +257,20 @@ function noteQuotaHeaders(headers: Headers, operation: string) {
   const resetSeconds = rateLimitInteger(headers, "X-RateLimit-Reset");
   const now = Date.now();
   const reportedReset = resetSeconds !== null ? resetSeconds * 1000 : 0;
-  const resetAtMs =
-    reportedReset > now ? reportedReset : state.quotaResetAtMs > now ? state.quotaResetAtMs : 0;
-  if (resetAtMs <= now) return;
+  const hasReportedReset = reportedReset > now;
+  // Normal 200s carry no reset header (AniList sends it only on 429), so the
+  // window end is unknown: hold each observed window for one minute and start
+  // a fresh one as soon as the server reports more remaining.
+  const previousObserved = state.lastObservedRemaining;
+  const windowStale =
+    state.quotaResetAtMs <= now || (previousObserved !== null && remaining > previousObserved);
+  const resetAtMs = hasReportedReset
+    ? reportedReset
+    : windowStale
+      ? now + WINDOW_MS
+      : state.quotaResetAtMs;
 
-  if (resetAtMs !== state.quotaResetAtMs) {
+  if (resetAtMs !== state.quotaResetAtMs || windowStale) {
     state.quotaResetAtMs = resetAtMs;
     state.quotaRemaining = remaining;
     state.lastObservedRemaining = remaining;
@@ -271,7 +281,6 @@ function noteQuotaHeaders(headers: Headers, operation: string) {
   // estimate of what this operation consumed. Sequential reads learn exact
   // costs; concurrent responses can smear a batch drop across operations, so
   // the observation is clamped and smoothed instead of trusted raw.
-  const previousObserved = state.lastObservedRemaining;
   if (previousObserved !== null && remaining < previousObserved) {
     const observedCost = previousObserved - remaining;
     if (observedCost >= 1 && observedCost <= MAX_OPERATION_COST) {
@@ -431,6 +440,14 @@ function tryAdmitNext(now: number): "admitted" | "empty" | number {
 function pumpQueue() {
   if (queueDepth() === 0) {
     clearPumpTimer();
+    return;
+  }
+
+  const circuitNow = Date.now();
+  if (state.circuitOpenUntil > circuitNow) {
+    // A request already in a queue passed the entry check before the breaker
+    // opened; it must not spend a slot during the pause either.
+    rejectAllQueued(circuitOpenError(circuitNow));
     return;
   }
 
@@ -662,12 +679,17 @@ function staleResponse(key: string): unknown | undefined {
   return entry.data;
 }
 
+function circuitOpenError(now = Date.now()): AniListError {
+  return new AniListError(
+    "AniList is temporarily unavailable",
+    "circuit_open",
+    Math.ceil((state.circuitOpenUntil - now) / 1000),
+  );
+}
+
 function checkCircuitBreaker() {
   const now = Date.now();
-  if (state.circuitOpenUntil > now) {
-    const remainingSec = Math.ceil((state.circuitOpenUntil - now) / 1000);
-    throw new AniListError("AniList is temporarily unavailable", "circuit_open", remainingSec);
-  }
+  if (state.circuitOpenUntil > now) throw circuitOpenError(now);
   if (state.circuitOpenUntil > 0) {
     state.circuitOpenUntil = 0;
     state.isHalfOpen = true;
