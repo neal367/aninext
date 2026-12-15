@@ -1,0 +1,206 @@
+import { afterAll, describe, expect, mock, test } from "bun:test";
+
+/**
+ * Cold-render origin-call budgets for the primary page data loaders.
+ *
+ * This runs the real query modules with the transport (`anilistFetch`), Next's
+ * cache runtime, and schema parsing mocked to identity. It answers the one
+ * question unit tests of the scheduler cannot: how many AniList requests does a
+ * page's data layer ask for when every cache is empty?
+ *
+ * The budgets are upper bounds. If a future change batches two reads into one
+ * request, the test keeps passing; if a feature adds an N+1 fetch, it fails.
+ */
+void mock.module("server-only", () => ({}));
+void mock.module("next/cache", () => ({
+  cacheLife: () => {},
+  cacheTag: () => {},
+}));
+
+const pageInfo = { total: 0, hasNextPage: false };
+const favouritesGroup = { nodes: [], pageInfo };
+
+// A permissive identity fixture: schema transforms are bypassed, so every
+// loader sees the fields it post-processes without pulling in real payloads.
+const fixture = {
+  Page: {
+    media: [],
+    characters: [],
+    staff: [],
+    studios: [],
+    users: [],
+    mediaList: [],
+    activities: [],
+    reviews: [],
+    pageInfo,
+  },
+  Media: null,
+  User: {
+    id: 1,
+    name: "budget",
+    favourites: {
+      anime: favouritesGroup,
+      manga: favouritesGroup,
+      characters: favouritesGroup,
+      staff: favouritesGroup,
+      studios: favouritesGroup,
+    },
+    statistics: {
+      anime: { statuses: [], releaseYears: [] },
+      manga: { statuses: [], releaseYears: [] },
+    },
+    stats: null,
+  },
+  trending: { media: [] },
+  popular: { media: [] },
+  upcoming: { media: [] },
+  top100: { media: [] },
+  mangaTrending: { media: [] },
+  reviews: { reviews: [] },
+  airing: { airingSchedules: [] },
+  anime: { media: [], lists: [], hasNextChunk: false },
+  manga: { media: [], lists: [], hasNextChunk: false },
+  characters: { characters: [] },
+  staff: { staff: [] },
+  studios: { studios: [] },
+  users: { users: [] },
+  p0: { pageInfo, airingSchedules: [] },
+  p1: { pageInfo, airingSchedules: [] },
+  p2: { pageInfo, airingSchedules: [] },
+  MediaTagCollection: [],
+  ExternalLinkSourceCollection: [],
+};
+
+let originCalls = 0;
+let operations: string[] = [];
+
+void mock.module("@/lib/anilist", () => ({
+  anilistFetch: async (query: string) => {
+    originCalls += 1;
+    operations.push(/query\s+([A-Za-z_][A-Za-z0-9_]*)/.exec(query)?.[1] ?? "anonymous");
+    return fixture;
+  },
+}));
+
+const actualSchemas = await import("@/features/anime/lib/anime-schemas");
+void mock.module("@/features/anime/lib/anime-schemas", () => ({
+  ...actualSchemas,
+  parseAniList: (_schema: unknown, data: unknown) => data,
+}));
+
+// Import the query modules directly rather than through the `anime-queries`
+// barrel: another test file mocks that barrel, and Bun shares module mocks
+// across files in one worker.
+const home = await import("@/features/anime/queries/home");
+const detail = await import("@/features/anime/queries/detail");
+const airing = await import("@/features/anime/queries/airing");
+const browse = await import("@/features/anime/queries/browse");
+const search = await import("@/features/anime/queries/search");
+const user = await import("@/features/anime/queries/user");
+const community = await import("@/features/anime/queries/community");
+
+afterAll(() => {
+  mock.restore();
+});
+
+interface OriginBudget {
+  name: string;
+  maxOriginCalls: number;
+  run: () => Promise<unknown>;
+}
+
+const budgets: OriginBudget[] = [
+  {
+    name: "homepage feed (shared across all sections)",
+    maxOriginCalls: 1,
+    run: () => home.getHomeFeed(0, { season: "FALL", seasonYear: 2026 }),
+  },
+  {
+    name: "anime detail batch (hero + every section)",
+    maxOriginCalls: 1,
+    run: () => detail.getAnimePageBatch(21),
+  },
+  {
+    name: "manga detail batch",
+    maxOriginCalls: 1,
+    run: () => detail.getMangaPageBatch(1),
+  },
+  {
+    name: "airing day on a normal week",
+    maxOriginCalls: 1,
+    run: () => airing.getAiringWeek("2026-12-15", 0, "2026-12-15"),
+  },
+  {
+    name: "browse collection + filter vocabulary",
+    maxOriginCalls: 2,
+    run: async () => {
+      await browse.getBrowseCollection("trending", {}, 1, 25, undefined, "ANIME");
+      await browse.getBrowseVocabulary();
+    },
+  },
+  {
+    name: "search all types",
+    maxOriginCalls: 1,
+    run: () => search.getGlobalSearch("luffy"),
+  },
+  {
+    name: "search typed media",
+    maxOriginCalls: 1,
+    run: () => search.getAdvancedSearch({ query: "luffy", type: "anime", page: 1 }),
+  },
+  {
+    name: "search typed characters",
+    maxOriginCalls: 1,
+    run: () => search.getAdvancedSearch({ query: "luffy", type: "characters", page: 1 }),
+  },
+  {
+    name: "search typed users",
+    maxOriginCalls: 1,
+    run: () => search.getAdvancedSearch({ query: "luffy", type: "users", page: 1 }),
+  },
+  {
+    name: "palette type-ahead",
+    maxOriginCalls: 1,
+    run: () => search.getPaletteSearch("luffy"),
+  },
+  {
+    // Profile header + insights + list preview + custom lists. Each read is
+    // cached independently, so this is the current cold-render ceiling.
+    name: "user profile (header + insights + lists + custom lists)",
+    maxOriginCalls: 4,
+    run: async () => {
+      await user.getUserProfile("budget");
+      await user.getUserInsights("budget");
+      await user.getUserList("budget", "ANIME", "CURRENT", 1);
+      await user.getUserCustomLists("budget");
+    },
+  },
+  {
+    name: "user activity tab (id lookup + activity)",
+    maxOriginCalls: 2,
+    run: async () => {
+      await user.getUserId("budget");
+      await community.getActivityFeed({ userId: 1, type: "all", page: 1 });
+    },
+  },
+  {
+    name: "user favourites tab",
+    maxOriginCalls: 1,
+    run: () => user.getUserFavouritesPage("budget", 1),
+  },
+];
+
+describe("cold-render origin budgets", () => {
+  for (const budget of budgets) {
+    test(`${budget.name} ≤ ${budget.maxOriginCalls} origin call(s)`, async () => {
+      originCalls = 0;
+      operations = [];
+      await budget.run();
+      expect(originCalls).toBeGreaterThan(0);
+      expect(originCalls).toBeLessThanOrEqual(budget.maxOriginCalls);
+      // None of these cold paths should repeat the same operation with
+      // different arguments (the tell-tale sign of an N+1 loop).
+      expect(new Set(operations).size).toBe(operations.length);
+    });
+  }
+});

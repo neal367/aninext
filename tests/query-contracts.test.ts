@@ -1,0 +1,153 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
+/**
+ * Static guardrails for the query layer. They complement the runtime origin
+ * budget tests: any new GraphQL operation must stay named, uniquely keyed,
+ * bounded, and behind an explicit remote-cache profile (or a helper whose
+ * callers are cached).
+ */
+const QUERY_DIR = join(process.cwd(), "features/anime/queries");
+const files = readdirSync(QUERY_DIR)
+  .filter((file) => file.endsWith(".ts"))
+  .sort();
+
+/** Private helpers that fetch on behalf of one or more cached callers. */
+const UNCACHED_HELPERS = new Set(["fetchAiringPage", "fetchAiringBatch", "getDateWindowLanding"]);
+
+interface FunctionStart {
+  name: string;
+  index: number;
+}
+
+function functionStarts(source: string): FunctionStart[] {
+  const starts: FunctionStart[] = [];
+  const re = /\bfunction\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/g;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(source))) {
+    const name = match[1];
+    if (name) starts.push({ name, index: match.index });
+  }
+  return starts;
+}
+
+function nearestFunctionBefore(starts: FunctionStart[], index: number): FunctionStart | null {
+  let nearest: FunctionStart | null = null;
+  for (const start of starts) {
+    if (start.index < index) nearest = start;
+    else break;
+  }
+  return nearest;
+}
+
+function allQuerySources(): { file: string; source: string }[] {
+  return files.map((file) => ({
+    file,
+    source: readFileSync(join(QUERY_DIR, file), "utf8"),
+  }));
+}
+
+describe("GraphQL query contracts", () => {
+  test("every operation is named and operation names are unique", () => {
+    const seen = new Map<string, string>();
+    let count = 0;
+
+    for (const { file, source } of allQuerySources()) {
+      const re = /const\s+[A-Z0-9_]+_QUERY\s*=\s*`([\s\S]*?)`;/g;
+      let match: RegExpExecArray | null;
+      while ((match = re.exec(source))) {
+        // GraphQL comments can contain prose ("…query for large accounts");
+        // strip them before looking for operation declarations.
+        const text = (match[1] ?? "").replace(/#[^\n]*/g, "");
+        expect(text).not.toMatch(/\bquery\s*[({]/);
+        const operations = [...text.matchAll(/\bquery\s+([A-Za-z_][A-Za-z0-9_]*)/g)];
+        expect(operations).toHaveLength(1);
+        const name = operations[0]?.[1];
+        if (!name) continue;
+        count += 1;
+        const owner = seen.get(name);
+        if (owner) throw new Error(`duplicate GraphQL operation ${name} in ${owner} and ${file}`);
+        seen.set(name, file);
+      }
+    }
+
+    expect(count).toBeGreaterThanOrEqual(40);
+  });
+
+  test("literal pagination stays within AniList's 50-per-page ceiling", () => {
+    let boundedValues = 0;
+    for (const { file, source } of allQuerySources()) {
+      for (const match of source.matchAll(/\b(?:perPage|first):\s*(\d+)/g)) {
+        boundedValues += 1;
+        const value = Number(match[1]);
+        if (value > 50) {
+          throw new Error(`${file} requests ${value} items per page (max 50)`);
+        }
+      }
+    }
+    expect(boundedValues).toBeGreaterThan(20);
+  });
+
+  test("every origin fetch sits behind a cached function with tags and a profile", () => {
+    const missing: string[] = [];
+
+    for (const { file, source } of allQuerySources()) {
+      const starts = functionStarts(source);
+      for (const match of source.matchAll(/\banilistFetch\s*</g)) {
+        const index = match.index ?? 0;
+        const owner = nearestFunctionBefore(starts, index);
+        if (!owner) {
+          missing.push(`${file}: anilistFetch outside any function`);
+          continue;
+        }
+        if (UNCACHED_HELPERS.has(owner.name)) continue;
+        const next = starts.find((start) => start.index > owner.index);
+        const segment = source.slice(owner.index, next?.index ?? source.length);
+        if (
+          !segment.includes('"use cache: remote"') ||
+          !segment.includes("cacheTag(") ||
+          !segment.includes("cacheLife(")
+        ) {
+          missing.push(`${file}: ${owner.name} calls anilistFetch without cache directives`);
+        }
+      }
+    }
+
+    expect(missing).toEqual([]);
+  });
+
+  test("uncached fetch helpers are only called from cached functions", () => {
+    const violations: string[] = [];
+
+    for (const { file, source } of allQuerySources()) {
+      const starts = functionStarts(source);
+      for (const helper of UNCACHED_HELPERS) {
+        const callRe = new RegExp(`\\b${helper}\\s*\\(`, "g");
+        for (const match of source.matchAll(callRe)) {
+          const index = match.index ?? 0;
+          const before = source.slice(Math.max(0, index - 12), index);
+          if (/function\s+$/.test(before)) continue;
+          const owner = nearestFunctionBefore(starts, index);
+          if (!owner) continue;
+          const prefix = source.slice(owner.index, index);
+          if (!prefix.includes('"use cache: remote"')) {
+            violations.push(`${file}: ${owner.name} calls ${helper} without cache`);
+          }
+        }
+      }
+    }
+
+    expect(violations).toEqual([]);
+  });
+
+  test("airing pagination loops stay bounded", () => {
+    const source = readFileSync(join(QUERY_DIR, "airing.ts"), "utf8");
+    const maxWeek = Number(/const MAX_AIRING_PAGES = (\d+)/.exec(source)?.[1]);
+    const maxDay = Number(/const MAX_AIRING_DAY_PAGES = (\d+)/.exec(source)?.[1]);
+    expect(maxWeek).toBeGreaterThan(0);
+    expect(maxWeek).toBeLessThanOrEqual(12);
+    expect(maxDay).toBeGreaterThan(0);
+    expect(maxDay).toBeLessThanOrEqual(12);
+  });
+});

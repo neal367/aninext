@@ -17,6 +17,7 @@ export type OriginEvent =
   | "rateLimited"
   | "quotaBlocked"
   | "quotaDeferred"
+  | "priorityBlocked"
   | "queueFull"
   | "failure"
   | "timeout";
@@ -29,6 +30,7 @@ export interface OriginOperationStats {
   retries429: number;
   quotaBlocked: number;
   quotaDeferred: number;
+  priorityBlocked: number;
   failures: number;
   timeouts: number;
   latencySamples: number;
@@ -45,6 +47,7 @@ export interface OriginStats {
   rateLimited: number;
   quotaBlocked: number;
   quotaDeferred: number;
+  priorityBlocked: number;
   queueFull: number;
   failures: number;
   timeouts: number;
@@ -64,6 +67,7 @@ function emptyOperationStats(): OriginOperationStats {
     retries429: 0,
     quotaBlocked: 0,
     quotaDeferred: 0,
+    priorityBlocked: 0,
     failures: 0,
     timeouts: 0,
     latencySamples: 0,
@@ -82,6 +86,7 @@ export function emptyOriginStats(): OriginStats {
     rateLimited: 0,
     quotaBlocked: 0,
     quotaDeferred: 0,
+    priorityBlocked: 0,
     queueFull: 0,
     failures: 0,
     timeouts: 0,
@@ -133,6 +138,10 @@ export function recordOriginEvent(stats: OriginStats, event: OriginEvent, operat
       stats.quotaDeferred += 1;
       operationStats(stats, operation).quotaDeferred += 1;
       break;
+    case "priorityBlocked":
+      stats.priorityBlocked += 1;
+      operationStats(stats, operation).priorityBlocked += 1;
+      break;
     case "queueFull":
       stats.queueFull += 1;
       break;
@@ -167,6 +176,7 @@ export function hasOriginActivity(stats: OriginStats): boolean {
     stats.rateLimited > 0 ||
     stats.quotaBlocked > 0 ||
     stats.quotaDeferred > 0 ||
+    stats.priorityBlocked > 0 ||
     stats.queueFull > 0 ||
     stats.failures > 0 ||
     stats.timeouts > 0 ||
@@ -188,6 +198,7 @@ export function summarizeOriginStats(stats: OriginStats) {
     rateLimited: stats.rateLimited,
     quotaBlocked: stats.quotaBlocked,
     quotaDeferred: stats.quotaDeferred,
+    priorityBlocked: stats.priorityBlocked,
     queueFull: stats.queueFull,
     failures: stats.failures,
     timeouts: stats.timeouts,
@@ -205,6 +216,7 @@ export function summarizeOriginStats(stats: OriginStats) {
           retries429: op.retries429,
           quotaBlocked: op.quotaBlocked,
           quotaDeferred: op.quotaDeferred,
+          priorityBlocked: op.priorityBlocked,
           failures: op.failures,
           timeouts: op.timeouts,
           avgLatencyMs: averageLatency(op.latencyMs, op.latencySamples),

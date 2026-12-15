@@ -4,8 +4,9 @@ import { afterEach, beforeEach, describe, expect, jest, mock, test } from "bun:t
  * Behavioural tests for the AniList client.
  *
  * This module is the app's only outbound dependency and it holds a lot of
- * stateful machinery — a start-rate pacer, a sliding-window limiter, an adaptive
- * limit, a circuit breaker, request dedup, retries and a network budget. None of
+ * stateful machinery — a start-rate pacer, a cost-weighted token-bucket limiter,
+ * an adaptive limit, a circuit breaker, request dedup, retries and a network
+ * budget. None of
  * that has an external observable except "did it call fetch, and what did it do
  * with the answer", so every test drives a stubbed fetch and asserts on the
  * request count plus the typed error.
@@ -27,6 +28,7 @@ type AnilistFetch = (
   query: string,
   variables: Record<string, unknown>,
   retries?: number,
+  priority?: "high" | "low",
 ) => Promise<unknown>;
 
 interface AnilistModule {
@@ -179,6 +181,13 @@ const ok = (data: unknown) => () =>
   new Response(JSON.stringify({ data }), {
     status: 200,
     headers: { "Content-Type": "application/json" },
+  });
+
+/** Successful JSON response carrying AniList quota headers. */
+const withHeaders = (data: unknown, headers: Record<string, string>) => () =>
+  new Response(JSON.stringify({ data }), {
+    status: 200,
+    headers: { "Content-Type": "application/json", ...headers },
   });
 
 /** Read the typed error a rejected fetch produced. */
@@ -532,6 +541,91 @@ describe("anilistFetch — rate limiting", () => {
     const error = await captureError(settle(client.anilistFetch("limit-2", {}, 0), 120_000, 100));
     expect(error.kind).toBe("busy");
     expect(stub.count).toBe(1);
+  });
+
+  test("smooths sustained traffic with a token bucket instead of bursting the whole minute", async () => {
+    const client = await freshClient();
+    const stub = stubFetch([ok({ a: 1 })]);
+
+    await settleAll(
+      Array.from({ length: 4 }, (_, i) => client.anilistFetch(`smooth-${i}`, {}, 0)),
+      120_000,
+      25,
+    );
+
+    expect(stub.callTimes).toHaveLength(4);
+    const gaps = stub.callTimes.slice(1).map((time, i) => time - (stub.callTimes[i] ?? time));
+    // The small burst allowance keeps the first starts at the pacing floor…
+    expect(gaps[0]).toBeGreaterThanOrEqual(300);
+    expect(gaps[1]).toBeGreaterThanOrEqual(300);
+    // …then the bucket refills at limit/60s (~2s per token at 30/min) instead
+    // of letting all 30 starts fire inside the first few seconds.
+    expect(gaps[2]).toBeGreaterThanOrEqual(1_000);
+    expect(gaps[2]).toBeLessThan(5_000);
+  });
+
+  test("learns weighted per-operation costs from quota header drops", async () => {
+    const client = await freshClient();
+    const reset = Math.floor(Date.now() / 1000) + 60;
+    const query = "query HeavySearch { a }";
+    const stub = stubFetch([
+      withHeaders(
+        { n: 1 },
+        {
+          "X-RateLimit-Limit": "30",
+          "X-RateLimit-Remaining": "10",
+          "X-RateLimit-Reset": String(reset),
+        },
+      ),
+      withHeaders({ n: 2 }, { "X-RateLimit-Remaining": "7", "X-RateLimit-Reset": String(reset) }),
+      withHeaders({ n: 3 }, { "X-RateLimit-Remaining": "4", "X-RateLimit-Reset": String(reset) }),
+      withHeaders({ n: 4 }, { "X-RateLimit-Remaining": "1", "X-RateLimit-Reset": String(reset) }),
+    ]);
+
+    for (let i = 0; i < 4; i += 1) {
+      await settle(client.anilistFetch(query, {}, 0));
+    }
+    expect(stub.count).toBe(4);
+
+    // The two 3-unit drops teach the limiter this operation costs 3; with one
+    // unit left locally, the next call is blocked before it can overspend.
+    // A fresh variables key keeps the stale fallback from masking the block.
+    const error = await captureError(
+      settle(client.anilistFetch(query, { fresh: true }, 0), 120_000, 50),
+    );
+    expect(error.kind).toBe("rate_limited");
+    expect(stub.count).toBe(4);
+  });
+
+  test("rejects low-priority work before spending the reserved quota tail", async () => {
+    const client = await freshClient();
+    const reset = Math.floor(Date.now() / 1000) + 60;
+    const stub = stubFetch([
+      withHeaders(
+        { prime: true },
+        {
+          "X-RateLimit-Limit": "30",
+          "X-RateLimit-Remaining": "6",
+          "X-RateLimit-Reset": String(reset),
+        },
+      ),
+      ok({ high: true }),
+    ]);
+
+    expect(await settle(client.anilistFetch("query Prime { a }", {}, 0))).toEqual({
+      prime: true,
+    });
+
+    // 20% of 30 = 6 units reserved; a speculative read would dip below it.
+    const low = await captureError(settle(client.anilistFetch("query LowOne { a }", {}, 0, "low")));
+    expect(low.kind).toBe("busy");
+    expect(stub.count).toBe(1);
+
+    // Page reads can still use the remaining budget.
+    expect(await settle(client.anilistFetch("query HighTwo { a }", {}, 0))).toEqual({
+      high: true,
+    });
+    expect(stub.count).toBe(2);
   });
 
   test("reserves reported tokens locally so concurrent calls cannot overspend them", async () => {
