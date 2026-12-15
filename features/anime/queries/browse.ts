@@ -278,7 +278,13 @@ export async function getBrowseCollection(
     variables["startDateLesser"] = (filters.year + 1) * 10_000 + 101;
   }
 
-  const data = await anilistFetch<unknown>(BROWSE_QUERY, variables);
+  // A free-text filter is user input too; keep it off the page-read reserve.
+  const data = await anilistFetch<unknown>(
+    BROWSE_QUERY,
+    variables,
+    2,
+    filters.search ? "low" : "high",
+  );
   const parsed = parseAniList(browseResponseSchema, data);
 
   return {

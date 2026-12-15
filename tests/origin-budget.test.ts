@@ -73,11 +73,18 @@ const fixture = {
 
 let originCalls = 0;
 let operations: string[] = [];
+let priorities: Array<string | undefined> = [];
 
 void mock.module("@/lib/anilist", () => ({
-  anilistFetch: async (query: string) => {
+  anilistFetch: async (
+    query: string,
+    _variables?: unknown,
+    _retries?: number,
+    priority?: string,
+  ) => {
     originCalls += 1;
     operations.push(/query\s+([A-Za-z_][A-Za-z0-9_]*)/.exec(query)?.[1] ?? "anonymous");
+    priorities.push(priority);
     return fixture;
   },
 }));
@@ -202,4 +209,15 @@ describe("cold-render origin budgets", () => {
       expect(new Set(operations).size).toBe(operations.length);
     });
   }
+
+  test("typed search reads use the low-priority queue", async () => {
+    priorities = [];
+    await search.getGlobalSearch("luffy");
+    await search.getAdvancedSearch({ query: "luffy", type: "anime", page: 1 });
+    await search.getAdvancedSearch({ query: "luffy", type: "characters", page: 1 });
+    await browse.getBrowseCollection("trending", { search: "luffy" }, 1, 25, undefined, "ANIME");
+
+    expect(priorities.length).toBeGreaterThan(0);
+    expect(priorities.every((priority) => priority === "low")).toBe(true);
+  });
 });

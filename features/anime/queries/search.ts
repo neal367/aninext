@@ -129,7 +129,9 @@ export async function getGlobalSearch(query: string): Promise<GlobalSearchResult
     return { anime: [], manga: [], characters: [], staff: [], studios: [], users: [] };
   }
 
-  const data = await anilistFetch<unknown>(GLOBAL_SEARCH_QUERY, { search });
+  // Typed search is long-tail: the low-priority queue keeps a flood of unique
+  // queries from spending the reserve held for page reads.
+  const data = await anilistFetch<unknown>(GLOBAL_SEARCH_QUERY, { search }, 2, "low");
   const parsed = parseAniList(globalSearchResponseSchema, data);
 
   return {
@@ -271,22 +273,28 @@ export async function getAdvancedSearch(params: SearchParamsState): Promise<Adva
 
   if (params.type === "anime" || params.type === "manga") {
     const isManga = params.type === "manga";
-    const data = await anilistFetch<unknown>(ADVANCED_MEDIA_SEARCH_QUERY, {
-      type: isManga ? "MANGA" : "ANIME",
-      search: params.query,
-      page: params.page,
-      perPage: 25,
-      genreIn: params.genre ? [params.genre] : undefined,
-      formatIn: params.format ? [params.format] : undefined,
-      statusIn: params.status ? [params.status] : undefined,
-      sort: [params.sort ? SEARCH_SORT_TO_API[params.sort] : "SEARCH_MATCH"],
-      year: isManga ? undefined : params.year,
-      scoreGreater: params.score !== undefined ? Math.max(0, params.score - 1) : undefined,
-      startDateGreater:
-        isManga && params.year !== undefined ? (params.year - 1) * 10_000 + 1231 : undefined,
-      startDateLesser:
-        isManga && params.year !== undefined ? (params.year + 1) * 10_000 + 101 : undefined,
-    });
+    // Typed search is user input, so every term is a fresh cache key.
+    const data = await anilistFetch<unknown>(
+      ADVANCED_MEDIA_SEARCH_QUERY,
+      {
+        type: isManga ? "MANGA" : "ANIME",
+        search: params.query,
+        page: params.page,
+        perPage: 25,
+        genreIn: params.genre ? [params.genre] : undefined,
+        formatIn: params.format ? [params.format] : undefined,
+        statusIn: params.status ? [params.status] : undefined,
+        sort: [params.sort ? SEARCH_SORT_TO_API[params.sort] : "SEARCH_MATCH"],
+        year: isManga ? undefined : params.year,
+        scoreGreater: params.score !== undefined ? Math.max(0, params.score - 1) : undefined,
+        startDateGreater:
+          isManga && params.year !== undefined ? (params.year - 1) * 10_000 + 1231 : undefined,
+        startDateLesser:
+          isManga && params.year !== undefined ? (params.year + 1) * 10_000 + 101 : undefined,
+      },
+      2,
+      "low",
+    );
     const parsed = parseAniList(advancedMediaSearchResponseSchema, data);
     return {
       type: params.type,
@@ -298,11 +306,16 @@ export async function getAdvancedSearch(params: SearchParamsState): Promise<Adva
   if (params.type === "characters" || params.type === "staff") {
     const query =
       params.type === "characters" ? ADVANCED_CHARACTER_SEARCH_QUERY : ADVANCED_STAFF_SEARCH_QUERY;
-    const data = await anilistFetch<unknown>(query, {
-      search: params.query,
-      page: params.page,
-      perPage: 24,
-    });
+    const data = await anilistFetch<unknown>(
+      query,
+      {
+        search: params.query,
+        page: params.page,
+        perPage: 24,
+      },
+      2,
+      "low",
+    );
     const parsed = parseAniList(advancedPeopleSearchResponseSchema, data);
     return {
       type: params.type,
@@ -313,20 +326,30 @@ export async function getAdvancedSearch(params: SearchParamsState): Promise<Adva
   }
 
   if (params.type === "users") {
-    const data = await anilistFetch<unknown>(ADVANCED_USER_SEARCH_QUERY, {
-      search: params.query,
-      page: params.page,
-      perPage: 24,
-    });
+    const data = await anilistFetch<unknown>(
+      ADVANCED_USER_SEARCH_QUERY,
+      {
+        search: params.query,
+        page: params.page,
+        perPage: 24,
+      },
+      2,
+      "low",
+    );
     const parsed = parseAniList(advancedUserSearchResponseSchema, data);
     return { type: "users", users: parsed.Page.users, pageInfo: parsed.Page.pageInfo };
   }
 
-  const data = await anilistFetch<unknown>(ADVANCED_STUDIO_SEARCH_QUERY, {
-    search: params.query,
-    page: params.page,
-    perPage: 24,
-  });
+  const data = await anilistFetch<unknown>(
+    ADVANCED_STUDIO_SEARCH_QUERY,
+    {
+      search: params.query,
+      page: params.page,
+      perPage: 24,
+    },
+    2,
+    "low",
+  );
   const parsed = parseAniList(advancedStudioSearchResponseSchema, data);
   return {
     type: "studios",
