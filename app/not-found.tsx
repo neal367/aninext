@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { collectionHref } from "@/lib/routes";
+
 export default function NotFound() {
   return (
     <div className="mx-auto flex min-h-[60vh] w-full max-w-xl flex-col items-center justify-center gap-5 px-5 text-center sm:px-6">
@@ -16,7 +18,7 @@ export default function NotFound() {
           Go home
         </Link>
         <Link
-          href="/anime/trending"
+          href={collectionHref("trending")}
           className="inline-flex min-h-10 items-center border-b border-border-soft pb-1 font-mono text-[0.8125rem] uppercase tracking-[0.16em] text-muted-foreground transition-colors hover:border-signal hover:text-signal"
         >
           Browse trending

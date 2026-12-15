@@ -1,16 +1,18 @@
 import Link from "next/link";
 
+import { collectionHref } from "@/lib/routes";
+
 import type { Route } from "next";
 
 const links: Array<{ href: Route; label: string }> = [
-  { href: "/anime/trending", label: "Anime" },
-  { href: "/manga/trending", label: "Manga" },
+  { href: collectionHref("trending"), label: "Anime" },
+  { href: collectionHref("trending", "MANGA"), label: "Manga" },
   { href: "/airing", label: "Airing" },
   { href: "/activity", label: "Community" },
   { href: "/reviews", label: "Reviews" },
   { href: "/threads", label: "Threads" },
   { href: "/rankings", label: "Rankings" },
-  { href: "/anime/top100", label: "Top 100" },
+  { href: collectionHref("top100"), label: "Top 100" },
   { href: "/studio/top", label: "Studios" },
   { href: "/character/top", label: "Characters" },
   { href: "/staff/top", label: "Staff" },

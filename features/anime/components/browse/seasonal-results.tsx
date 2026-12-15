@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { filterParamValue } from "@/features/anime/lib/filter-core";
 import { getCurrentSeason, parseSeason } from "@/features/anime/lib/season";
+import { collectionHref } from "@/lib/routes";
 
 import { BrowsePageResults } from "./browse-page-shell";
 import { SeasonalDefault } from "./seasonal-default";
@@ -49,7 +50,7 @@ export async function SeasonalResults({
     }
     params.set("season", (season ?? current.season).toLowerCase());
     params.set("year", year ?? String(current.seasonYear));
-    redirect(`/anime/seasonal?${params.toString()}`);
+    redirect(`${collectionHref("seasonal")}?${params.toString()}`);
   }
 
   return (

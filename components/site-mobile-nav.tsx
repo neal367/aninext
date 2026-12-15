@@ -13,14 +13,18 @@ import { usePathname } from "next/navigation";
 import { Suspense, use } from "react";
 import { browser } from "react-dom";
 
+import { collectionHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 import type { Route } from "next";
 
+const ANIME_TRENDING = collectionHref("trending");
+const MANGA_TRENDING = collectionHref("trending", "MANGA");
+
 const items: Array<{ href: Route; label: string; icon: typeof CompassIcon; prefetch?: boolean }> = [
   { href: "/", label: "Home", icon: HouseIcon },
-  { href: "/anime/trending", label: "Anime", icon: CompassIcon },
-  { href: "/manga/trending", label: "Manga", icon: BookOpenIcon },
+  { href: ANIME_TRENDING, label: "Anime", icon: CompassIcon },
+  { href: MANGA_TRENDING, label: "Manga", icon: BookOpenIcon },
   { href: "/activity", label: "Community", icon: MessageSquareIcon },
   { href: "/airing", label: "Airing", icon: CalendarDaysIcon, prefetch: false },
 ];
@@ -77,7 +81,7 @@ function SiteMobileNavContent() {
 
   const isActive = (href: Route) => {
     if (href === "/") return pathname === "/";
-    if (href === "/anime/trending") {
+    if (href === ANIME_TRENDING) {
       return (
         pathname === "/anime" ||
         pathname.startsWith("/anime/") ||
@@ -90,7 +94,7 @@ function SiteMobileNavContent() {
         pathname.startsWith("/decade/")
       );
     }
-    if (href === "/manga/trending") return pathname === "/manga" || pathname.startsWith("/manga/");
+    if (href === MANGA_TRENDING) return pathname === "/manga" || pathname.startsWith("/manga/");
     if (href === "/activity") {
       return (
         pathname.startsWith("/activity") ||

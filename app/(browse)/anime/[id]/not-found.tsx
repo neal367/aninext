@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { collectionHref } from "@/lib/routes";
+
 export default function AnimeNotFound() {
   return (
     <div className="mx-auto flex min-h-[55vh] w-full max-w-xl flex-col items-center justify-center gap-5 px-6 text-center">
@@ -9,7 +11,7 @@ export default function AnimeNotFound() {
         This title does not exist or has been removed.
       </p>
       <Link
-        href="/anime/trending"
+        href={collectionHref("trending")}
         className="mt-2 border-b border-border-soft pb-1 font-mono text-[0.8125rem] uppercase tracking-[0.16em] text-foreground transition-colors hover:border-signal hover:text-signal"
       >
         Browse trending

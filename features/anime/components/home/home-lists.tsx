@@ -4,7 +4,7 @@ import Link from "next/link";
 import { MediaImage } from "@/components/ui/media-image";
 import { ViewAllLink } from "@/components/ui/view-all-link";
 import { getMediaCover, getMediaMetaLine, getMediaTitle } from "@/features/anime/lib/media-helpers";
-import { mediaHref } from "@/lib/routes";
+import { collectionHref, mediaHref } from "@/lib/routes";
 
 import { MediaScore } from "../shared/media-score";
 import { SectionHeader } from "../shared/section-header";
@@ -136,7 +136,9 @@ export function GenreIndex({ genres }: { genres: string[] }) {
         {genres.map((genre) => (
           <Link
             key={genre}
-            href={`/anime/trending?genre=${encodeURIComponent(genre)}`}
+            href={
+              `${collectionHref("trending")}?genre=${encodeURIComponent(genre)}` as Route<string>
+            }
             className="group inline-flex items-center gap-1.5 font-serif text-lg text-muted-foreground transition-colors hover:text-foreground sm:text-xl"
           >
             {genre}

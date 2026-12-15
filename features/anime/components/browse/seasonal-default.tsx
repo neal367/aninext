@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 import { getCurrentSeason } from "@/features/anime/lib/season";
+import { collectionHref } from "@/lib/routes";
 
 /**
  * The season the URL names is the one the *server* resolved. A visitor on the
@@ -43,7 +44,7 @@ export function SeasonalDefault({
       const params = new URLSearchParams(window.location.search);
       params.set("season", local.season.toLowerCase());
       params.set("year", String(local.seasonYear));
-      router.replace(`/anime/seasonal?${params.toString()}`, { scroll: false });
+      router.replace(`${collectionHref("seasonal")}?${params.toString()}`, { scroll: false });
     }
   }, [season, year, serverSeason, serverYear, offsetMinutes, router]);
 

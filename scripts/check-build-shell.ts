@@ -17,6 +17,10 @@ const SHELLS = [
     markers: ['aria-hidden="true"', 'data-testid="anime-hero-skeleton"', "Skip to content"],
   },
   {
+    path: "app/anime/collections/trending.html",
+    markers: ['aria-hidden="true"', ">Trending</h1>", "shimmer", "Skip to content"],
+  },
+  {
     path: "app/airing/[day].html",
     markers: ['aria-hidden="true"', ">Schedule</h1>", "shimmer", "Skip to content"],
   },

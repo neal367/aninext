@@ -32,6 +32,7 @@ import { MediaImage } from "@/components/ui/media-image";
 import { ShortcutKey } from "@/components/ui/shortcut-key";
 import { Spinner } from "@/components/ui/spinner";
 import { MAX_SEARCH_CHARS } from "@/features/anime/lib/filter-limits";
+import { collectionHref } from "@/lib/routes";
 
 import { searchPalette } from "./search-palette-action";
 
@@ -45,10 +46,14 @@ const QUICK_GROUPS: ReadonlyArray<{
   {
     heading: "Browse",
     items: [
-      { label: "Trending anime", href: "/anime/trending", icon: TrendingUpIcon },
-      { label: "Trending manga", href: "/manga/trending", icon: BookOpenIcon },
+      { label: "Trending anime", href: collectionHref("trending"), icon: TrendingUpIcon },
+      {
+        label: "Trending manga",
+        href: collectionHref("trending", "MANGA"),
+        icon: BookOpenIcon,
+      },
       { label: "Airing schedule", href: "/airing", icon: CalendarDaysIcon },
-      { label: "Top 100 anime", href: "/anime/top100", icon: StarIcon },
+      { label: "Top 100 anime", href: collectionHref("top100"), icon: StarIcon },
       { label: "Seasonal rankings", href: "/rankings", icon: TrophyIcon },
     ],
   },

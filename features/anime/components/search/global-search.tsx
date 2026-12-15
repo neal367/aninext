@@ -7,7 +7,7 @@ import { SourceErrorPanel } from "@/components/ui/source-error";
 import { getGlobalSearch } from "@/features/anime/anime-queries";
 import { formatCount } from "@/features/anime/lib/entity-format";
 import { safeRead } from "@/features/anime/lib/safe-read";
-import { characterHref, staffHref, studioHref, userHref } from "@/lib/routes";
+import { characterHref, collectionHref, staffHref, studioHref, userHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 import { EmptyState } from "../shared/empty-state";
@@ -230,12 +230,12 @@ export function SearchStudioRow({ studio }: { studio: SearchStudio }) {
   );
 }
 
-const EMPTY_LINKS = [
-  { href: "/anime/trending", label: "Trending anime" },
-  { href: "/anime/top100", label: "Top 100 anime" },
+const EMPTY_LINKS: ReadonlyArray<{ href: Route<string>; label: string }> = [
+  { href: collectionHref("trending"), label: "Trending anime" },
+  { href: collectionHref("top100"), label: "Top 100 anime" },
   { href: "/airing", label: "Airing schedule" },
   { href: "/rankings", label: "Seasonal rankings" },
-] as const;
+];
 
 export function SearchEmpty({ query }: { query?: string | undefined }) {
   return (

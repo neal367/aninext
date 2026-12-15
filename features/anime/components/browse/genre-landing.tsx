@@ -6,6 +6,7 @@ import { SourceErrorPanel } from "@/components/ui/source-error";
 import { getGenreLanding } from "@/features/anime/anime-queries";
 import { isGenre } from "@/features/anime/lib/genres";
 import { safeRead } from "@/features/anime/lib/safe-read";
+import { collectionHref } from "@/lib/routes";
 
 import { EmptyState } from "../shared/empty-state";
 import { MediaCard } from "../shared/media-card";
@@ -24,8 +25,10 @@ export async function GenreLandingSection({ genre }: { genre: string | null }) {
 }
 
 function GenreLandingPage({ data }: { data: GenreLanding }) {
-  const animeHref = `/anime/trending?genre=${encodeURIComponent(data.genre)}` as Route<string>;
-  const mangaHref = `/manga/trending?genre=${encodeURIComponent(data.genre)}` as Route<string>;
+  const animeHref =
+    `${collectionHref("trending")}?genre=${encodeURIComponent(data.genre)}` as Route<string>;
+  const mangaHref =
+    `${collectionHref("trending", "MANGA")}?genre=${encodeURIComponent(data.genre)}` as Route<string>;
 
   return (
     <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">

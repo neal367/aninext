@@ -8,6 +8,7 @@ import { FILTER_ADULT_GENRES } from "@/features/anime/lib/filter-constants";
 import { GENRES } from "@/features/anime/lib/genres";
 import { safeRead } from "@/features/anime/lib/safe-read";
 import { getCurrentSeason } from "@/features/anime/lib/season";
+import { collectionHref } from "@/lib/routes";
 
 import { AiringHomeSection } from "./airing-home-section";
 import { HeroCarousel } from "./hero-carousel";
@@ -69,7 +70,11 @@ export async function HomeSeason() {
   const { error, feed } = await readHomeFeed("This season");
   if (error || !feed) return error;
   return (
-    <SeasonMosaic title="This season" href="/anime/popular" items={feed.popular.slice(0, 5)} />
+    <SeasonMosaic
+      title="This season"
+      href={collectionHref("popular")}
+      items={feed.popular.slice(0, 5)}
+    />
   );
 }
 
@@ -82,7 +87,7 @@ export async function HomeTonight() {
 export async function HomeRanking() {
   const { error, feed } = await readHomeFeed("Ranking");
   if (error || !feed) return error;
-  return <RankingList title="Top 100" href="/anime/top100" items={feed.top100} />;
+  return <RankingList title="Top 100" href={collectionHref("top100")} items={feed.top100} />;
 }
 
 export async function HomeManga() {
@@ -91,7 +96,7 @@ export async function HomeManga() {
   return (
     <SeasonMosaic
       title="Trending manga"
-      href="/manga/trending"
+      href={collectionHref("trending", "MANGA")}
       items={feed.mangaTrending.slice(0, 5)}
       id="manga"
       index="05"
@@ -110,7 +115,11 @@ export async function HomeUpcoming() {
   const { error, feed } = await readHomeFeed("Coming soon");
   if (error || !feed) return error;
   return (
-    <UpcomingStrip title="Coming soon" href="/anime/upcoming" items={feed.upcoming.slice(0, 4)} />
+    <UpcomingStrip
+      title="Coming soon"
+      href={collectionHref("upcoming")}
+      items={feed.upcoming.slice(0, 4)}
+    />
   );
 }
 

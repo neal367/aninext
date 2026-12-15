@@ -73,6 +73,43 @@ const nextConfig: NextConfig = {
     // fetching, render) in the Next.js DevTools overlay. No production impact.
     requestInsights: true,
   },
+  async redirects() {
+    // Public collection URLs stay clean (`/anime/trending`); the nested
+    // `/anime/collections/[collection]` files are canonical redirect targets
+    // only for direct hits so the implementation route is not indexable.
+    return [
+      { source: "/anime", destination: "/anime/trending", permanent: true },
+      { source: "/manga", destination: "/manga/trending", permanent: true },
+      {
+        source: "/anime/collections/:collection",
+        destination: "/anime/:collection",
+        permanent: true,
+      },
+      {
+        source: "/manga/collections/:collection",
+        destination: "/manga/:collection",
+        permanent: true,
+      },
+    ];
+  },
+
+  async rewrites() {
+    return {
+      beforeFiles: [
+        {
+          source: "/anime/:collection(trending|popular|top100|upcoming|alltimepopular|seasonal)",
+          destination: "/anime/collections/:collection",
+        },
+        {
+          source: "/manga/:collection(trending|popular|top100|upcoming|newest)",
+          destination: "/manga/collections/:collection",
+        },
+      ],
+      afterFiles: [],
+      fallback: [],
+    };
+  },
+
   async headers() {
     // A page cannot be fresher than the data behind it: the collections
     // revalidate hourly and detail pages every six hours, so a CDN entry that

@@ -168,6 +168,21 @@ export const MANGA_COLLECTION_NAV_ITEMS = MANGA_COLLECTION_ORDER.map((id) => ({
   label: MANGA_COLLECTIONS[id].navLabel,
 }));
 
+/** Valid collection ids for one media type, in navigation order. */
+export function getCollectionIds(mediaType: MediaType = "ANIME"): BrowseCollection[] {
+  return mediaType === "MANGA" ? [...MANGA_COLLECTION_ORDER] : [...COLLECTION_ORDER];
+}
+
+/** Runtime validation for `/anime/collections/[collection]` style params. */
+export function parseCollection(
+  value: string | null | undefined,
+  mediaType: MediaType = "ANIME",
+): BrowseCollection | null {
+  if (!value) return null;
+  const ids = mediaType === "MANGA" ? MANGA_COLLECTION_ORDER : COLLECTION_ORDER;
+  return (ids as readonly string[]).includes(value) ? (value as BrowseCollection) : null;
+}
+
 export function getCollectionDisplayConfig(
   collection: BrowseCollection,
   mediaType: MediaType = "ANIME",

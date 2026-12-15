@@ -7,6 +7,7 @@ import { Suspense, use } from "react";
 import { browser } from "react-dom";
 
 import { ShortcutKey } from "@/components/ui/shortcut-key";
+import { collectionHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 import type { Route } from "next";
@@ -17,9 +18,12 @@ import type { Route } from "next";
  * command palette and the collection tabs — keeping the primary bar scannable
  * at every width from tablet up.
  */
+const ANIME_TRENDING = collectionHref("trending");
+const MANGA_TRENDING = collectionHref("trending", "MANGA");
+
 const navItems: Array<{ href: Route; label: string; prefetch?: boolean }> = [
-  { href: "/anime/trending", label: "Anime" },
-  { href: "/manga/trending", label: "Manga" },
+  { href: ANIME_TRENDING, label: "Anime" },
+  { href: MANGA_TRENDING, label: "Manga" },
   { href: "/airing", label: "Airing", prefetch: false },
   { href: "/activity", label: "Community" },
 ];
@@ -40,7 +44,7 @@ export function SiteHeader() {
 }
 
 function isNavActive(pathname: string, href: Route): boolean {
-  if (href === "/anime/trending") {
+  if (href === ANIME_TRENDING) {
     return (
       pathname === "/anime" ||
       pathname.startsWith("/anime/") ||
@@ -53,7 +57,7 @@ function isNavActive(pathname: string, href: Route): boolean {
       pathname.startsWith("/decade/")
     );
   }
-  if (href === "/manga/trending") return pathname === "/manga" || pathname.startsWith("/manga/");
+  if (href === MANGA_TRENDING) return pathname === "/manga" || pathname.startsWith("/manga/");
   if (href === "/airing") return pathname.startsWith("/airing");
   if (href === "/activity") {
     return (

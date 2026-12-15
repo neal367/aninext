@@ -3,7 +3,7 @@ import Link from "next/link";
 import { MediaImage } from "@/components/ui/media-image";
 import { ViewAllLink } from "@/components/ui/view-all-link";
 import { getMediaCover, getMediaMetaLine, getMediaTitle } from "@/features/anime/lib/media-helpers";
-import { mediaHref } from "@/lib/routes";
+import { collectionHref, mediaHref } from "@/lib/routes";
 
 import { MediaCard } from "../shared/media-card";
 import { MediaScore } from "../shared/media-score";
@@ -28,7 +28,7 @@ export function TrendingIndex({ items }: { items: Media[] }) {
         id="trending"
         index="01"
         title="Trending"
-        action={<ViewAllLink href="/anime/trending">All trending</ViewAllLink>}
+        action={<ViewAllLink href={collectionHref("trending")}>All trending</ViewAllLink>}
       />
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1.05fr_1fr] lg:gap-12">
         <PosterHero

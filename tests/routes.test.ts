@@ -1,0 +1,71 @@
+import { describe, expect, test } from "bun:test";
+
+import {
+  getCollectionIds,
+  getCollectionMetadata,
+  parseCollection,
+} from "@/features/anime/lib/collection-config";
+import { facetMetadata, parseFacet } from "@/features/anime/lib/facets";
+import { mediaSubpageSuffix, parseMediaSubpage } from "@/features/anime/lib/media-subpages";
+import { parseUserTab, userTabMetadata } from "@/features/anime/lib/user-tabs";
+
+describe("unified route param helpers", () => {
+  test("collection ids validate per media type without overlapping seasonal", () => {
+    expect(getCollectionIds("ANIME")).toContain("seasonal");
+    expect(getCollectionIds("MANGA")).not.toContain("seasonal");
+    expect(parseCollection("trending")).toBe("trending");
+    expect(parseCollection("newest", "MANGA")).toBe("newest");
+    expect(parseCollection("newest", "ANIME")).toBeNull();
+    expect(parseCollection("seasonal", "MANGA")).toBeNull();
+    expect(parseCollection("unknown", "ANIME")).toBeNull();
+    expect(getCollectionMetadata("top100", "MANGA").alternates).toEqual({
+      canonical: "/manga/top100",
+    });
+  });
+
+  test("facet landing route parses and preserves canonical paths", () => {
+    expect(parseFacet("genre")).toBe("genre");
+    expect(parseFacet("tag")).toBe("tag");
+    expect(parseFacet("anime")).toBeNull();
+    expect(facetMetadata("genre", "Action")?.alternates).toEqual({
+      canonical: "/genre/Action",
+    });
+    expect(facetMetadata("country", "jp")?.alternates).toEqual({ canonical: "/country/jp" });
+    expect(facetMetadata("format", "TV_SHORT")?.alternates).toEqual({
+      canonical: "/format/tv_short",
+    });
+    expect(facetMetadata("source", "light_novel")?.alternates).toEqual({
+      canonical: "/source/light_novel",
+    });
+    expect(facetMetadata("year", "2020")?.alternates).toEqual({ canonical: "/year/2020" });
+    expect(facetMetadata("decade", "2010")?.alternates).toEqual({ canonical: "/decade/2010" });
+    expect(facetMetadata("tag", "Isekai")?.alternates).toEqual({
+      canonical: "/tag/Isekai",
+    });
+    expect(facetMetadata("genre", "Not Genre")).toBeNull();
+    expect(facetMetadata("year", "99")).toBeNull();
+    expect(facetMetadata("tag", "")).toBeNull();
+  });
+
+  test("media subpages reject episodes on manga and keep metadata labels", () => {
+    expect(parseMediaSubpage("cast", "ANIME")).toBe("cast");
+    expect(parseMediaSubpage("episodes", "ANIME")).toBe("episodes");
+    expect(parseMediaSubpage("episodes", "MANGA")).toBeNull();
+    expect(parseMediaSubpage("unknown", "ANIME")).toBeNull();
+    expect(mediaSubpageSuffix("ANIME", "franchise").label).toBe("watch order");
+    expect(mediaSubpageSuffix("MANGA", "franchise").label).toBe("read order");
+    expect(mediaSubpageSuffix("MANGA", "cast").description("One Piece")).toBe(
+      "Characters of One Piece.",
+    );
+  });
+
+  test("user tabs parse and keep noindex only on activity", () => {
+    expect(parseUserTab("activity")).toBe("activity");
+    expect(parseUserTab("favourites")).toBe("favourites");
+    expect(parseUserTab("followers")).toBeNull();
+    expect(userTabMetadata("Rei", "activity").robots).toEqual({ index: false, follow: true });
+    expect(userTabMetadata("Rei", "favourites").alternates).toEqual({
+      canonical: "/user/Rei/favourites",
+    });
+  });
+});
