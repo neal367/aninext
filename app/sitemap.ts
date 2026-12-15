@@ -3,6 +3,8 @@ import { COLLECTIONS, MANGA_COLLECTIONS } from "@/features/anime/lib/collection-
 import { FILTER_DECADES } from "@/features/anime/lib/filter-core";
 import { GENRES } from "@/features/anime/lib/genres";
 import { COUNTRY_LANDINGS, FORMAT_LANDINGS, SOURCE_LANDINGS } from "@/features/anime/lib/landings";
+import { getTitle } from "@/features/anime/lib/media-helpers";
+import { animeHref, mangaHref } from "@/lib/routes";
 import { SITE_URL } from "@/lib/site";
 
 import type { MetadataRoute } from "next";
@@ -55,13 +57,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // most search demand for a title page. One cached batched read serves both
     // media types, so a crawl does not burst the 30 req/min origin budget.
     const lists = await getSitemapIdLists();
-    detailRoutes = lists.anime.slice(0, DETAIL_LIMIT).map((id) => ({
-      url: `${BASE}/anime/${id}`,
+    detailRoutes = lists.anime.slice(0, DETAIL_LIMIT).map(({ id, title }) => ({
+      url: `${BASE}${animeHref(id, getTitle(title))}`,
       changeFrequency: "weekly",
       priority: 0.6,
     }));
-    mangaDetailRoutes = lists.manga.slice(0, MANGA_DETAIL_LIMIT).map((id) => ({
-      url: `${BASE}/manga/${id}`,
+    mangaDetailRoutes = lists.manga.slice(0, MANGA_DETAIL_LIMIT).map(({ id, title }) => ({
+      url: `${BASE}${mangaHref(id, getTitle(title))}`,
       changeFrequency: "weekly",
       priority: 0.6,
     }));

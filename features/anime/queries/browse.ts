@@ -36,6 +36,7 @@ import type {
   MediaFormat,
   MediaSeason,
   MediaSource,
+  MediaTitle,
   MediaType,
   RecommendationPair,
   SearchPerson,
@@ -290,42 +291,64 @@ export async function getBrowseCollection(
 // The sitemap only needs ids. Ten separate collection reads used to mean ten
 // paced origin calls whenever this static route was regenerated; one request
 // with aliases carries the same ids without competing with live page reads.
+const SITEMAP_MEDIA_FIELDS = `
+  id
+  title { english romaji userPreferred }
+`;
+
 const SITEMAP_BUCKETS_QUERY = `
   query SitemapBuckets {
     animeTop100a: Page(page: 1, perPage: 50) {
-      media(type: ANIME, sort: [SCORE_DESC], isAdult: false) { id }
+      media(type: ANIME, sort: [SCORE_DESC], isAdult: false) { ${SITEMAP_MEDIA_FIELDS} }
     }
     animeTop100b: Page(page: 2, perPage: 50) {
-      media(type: ANIME, sort: [SCORE_DESC], isAdult: false) { id }
+      media(type: ANIME, sort: [SCORE_DESC], isAdult: false) { ${SITEMAP_MEDIA_FIELDS} }
     }
     animeAllTimePopular: Page(page: 1, perPage: 50) {
-      media(type: ANIME, sort: [POPULARITY_DESC], isAdult: false) { id }
+      media(type: ANIME, sort: [POPULARITY_DESC], isAdult: false) { ${SITEMAP_MEDIA_FIELDS} }
     }
     animeAllTimePopular2: Page(page: 2, perPage: 50) {
-      media(type: ANIME, sort: [POPULARITY_DESC], isAdult: false) { id }
+      media(type: ANIME, sort: [POPULARITY_DESC], isAdult: false) { ${SITEMAP_MEDIA_FIELDS} }
     }
     animeTrending: Page(page: 1, perPage: 50) {
-      media(type: ANIME, sort: [TRENDING_DESC], isAdult: false) { id }
+      media(type: ANIME, sort: [TRENDING_DESC], isAdult: false) { ${SITEMAP_MEDIA_FIELDS} }
     }
     animeUpcoming: Page(page: 1, perPage: 50) {
-      media(type: ANIME, status: NOT_YET_RELEASED, sort: [POPULARITY_DESC], isAdult: false) { id }
+      media(type: ANIME, status: NOT_YET_RELEASED, sort: [POPULARITY_DESC], isAdult: false) { ${SITEMAP_MEDIA_FIELDS} }
     }
     mangaPopular: Page(page: 1, perPage: 50) {
-      media(type: MANGA, sort: [POPULARITY_DESC], isAdult: false) { id }
+      media(type: MANGA, sort: [POPULARITY_DESC], isAdult: false) { ${SITEMAP_MEDIA_FIELDS} }
     }
     mangaTop: Page(page: 1, perPage: 50) {
-      media(type: MANGA, sort: [SCORE_DESC], isAdult: false) { id }
+      media(type: MANGA, sort: [SCORE_DESC], isAdult: false) { ${SITEMAP_MEDIA_FIELDS} }
     }
     mangaTrending: Page(page: 1, perPage: 50) {
-      media(type: MANGA, sort: [TRENDING_DESC], isAdult: false) { id }
+      media(type: MANGA, sort: [TRENDING_DESC], isAdult: false) { ${SITEMAP_MEDIA_FIELDS} }
     }
     mangaNewest: Page(page: 1, perPage: 50) {
-      media(type: MANGA, sort: [START_DATE_DESC], isAdult: false) { id }
+      media(type: MANGA, sort: [START_DATE_DESC], isAdult: false) { ${SITEMAP_MEDIA_FIELDS} }
     }
   }
 `;
 
-export async function getSitemapIdLists(): Promise<{ anime: number[]; manga: number[] }> {
+export interface SitemapMediaEntry {
+  id: number;
+  title: MediaTitle;
+}
+
+function dedupeSitemapMedia(entries: SitemapMediaEntry[]): SitemapMediaEntry[] {
+  const seen = new Set<number>();
+  return entries.filter((entry) => {
+    if (seen.has(entry.id)) return false;
+    seen.add(entry.id);
+    return true;
+  });
+}
+
+export async function getSitemapIdLists(): Promise<{
+  anime: SitemapMediaEntry[];
+  manga: SitemapMediaEntry[];
+}> {
   "use cache: remote";
   cacheTag(
     ANIME_CACHE.all,
@@ -338,32 +361,38 @@ export async function getSitemapIdLists(): Promise<{ anime: number[]; manga: num
     ANIME_CACHE.browse("trending", "MANGA"),
     ANIME_CACHE.browse("newest", "MANGA"),
   );
-  cacheLife("static");
 
   // Crawler-triggered regeneration is background work; keep it behind live
-  // page reads and don't spend a second retry on it.
-  const data = await anilistFetch<unknown>(SITEMAP_BUCKETS_QUERY, {}, 1, "low");
+  // page reads and don't spend a second retry on it. Catch inside the cached
+  // boundary: a thrown error from a `"use cache"` function is logged by Next
+  // with a digest during build even when the sitemap route catches it. The
+  // failure branch uses a short lifetime so the next regeneration refills it.
+  let data: unknown;
+  try {
+    data = await anilistFetch<unknown>(SITEMAP_BUCKETS_QUERY, {}, 1, "low");
+  } catch {
+    cacheLife({ stale: 30, revalidate: 60, expire: 300 });
+    return { anime: [], manga: [] };
+  }
+  cacheLife("static");
+
   const parsed = parseAniList(sitemapBucketsResponseSchema, data);
 
   return {
-    anime: [
-      ...new Set([
-        ...parsed.animeTop100a.media,
-        ...parsed.animeTop100b.media,
-        ...parsed.animeAllTimePopular.media,
-        ...parsed.animeAllTimePopular2.media,
-        ...parsed.animeTrending.media,
-        ...parsed.animeUpcoming.media,
-      ]),
-    ],
-    manga: [
-      ...new Set([
-        ...parsed.mangaPopular.media,
-        ...parsed.mangaTop.media,
-        ...parsed.mangaTrending.media,
-        ...parsed.mangaNewest.media,
-      ]),
-    ],
+    anime: dedupeSitemapMedia([
+      ...parsed.animeTop100a.media,
+      ...parsed.animeTop100b.media,
+      ...parsed.animeAllTimePopular.media,
+      ...parsed.animeAllTimePopular2.media,
+      ...parsed.animeTrending.media,
+      ...parsed.animeUpcoming.media,
+    ]),
+    manga: dedupeSitemapMedia([
+      ...parsed.mangaPopular.media,
+      ...parsed.mangaTop.media,
+      ...parsed.mangaTrending.media,
+      ...parsed.mangaNewest.media,
+    ]),
   };
 }
 

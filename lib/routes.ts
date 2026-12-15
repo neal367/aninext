@@ -1,4 +1,18 @@
+import { entityNameSlug, mediaTitleSlug } from "./slug";
+
 import type { Route } from "next";
+
+interface SlugMediaTitle {
+  romaji?: string | undefined;
+  english?: string | undefined;
+  userPreferred?: string | undefined;
+}
+
+interface SlugMedia {
+  id: number;
+  type?: string | undefined;
+  title: SlugMediaTitle;
+}
 
 /** Bare collection URL with every filter cleared (empty-state recovery). */
 export function collectionHref(
@@ -11,41 +25,39 @@ export function collectionHref(
 /**
  * Canonical link to an anime detail page.
  *
- * With `typedRoutes` on, a template literal is a plain string and cannot be
- * assigned to `Route`; the app used to scatter `as Route<string>` across every
- * card, list and timeline — fifteen casts, each its own place to get the path
- * wrong. Keeping the cast behind one function means the route shape is stated
- * exactly once, and a route rename surfaces here instead of at fifteen call
- * sites.
+ * The numeric id is the identity; the trailing slug is cosmetic and rebuilt
+ * from the current title on every link/canonical. Bare `/anime/:id` URLs still
+ * resolve.
  */
-export function animeHref(id: number): Route<string> {
-  return `/anime/${id}` as Route<string>;
+export function animeHref(id: number, title: string): Route<string> {
+  return `/anime/${id}/${mediaTitleSlug(title)}` as Route<string>;
 }
 
 /** Canonical link to a manga detail page. */
-export function mangaHref(id: number): Route<string> {
-  return `/manga/${id}` as Route<string>;
+export function mangaHref(id: number, title: string): Route<string> {
+  return `/manga/${id}/${mediaTitleSlug(title)}` as Route<string>;
 }
 
 /**
  * Type-aware detail link. Manga IDs live in the same AniList namespace as
  * anime IDs, so the route has to follow the media type rather than the shape.
  */
-export function mediaHref(media: { id: number; type?: string | undefined }): Route<string> {
-  return media.type === "MANGA" ? mangaHref(media.id) : animeHref(media.id);
+export function mediaHref(media: SlugMedia): Route<string> {
+  const title = media.title.english ?? media.title.romaji ?? media.title.userPreferred ?? "Unknown";
+  return media.type === "MANGA" ? mangaHref(media.id, title) : animeHref(media.id, title);
 }
 
 /** Canonical links for the staff, character and studio profile routes. */
-export function staffHref(id: number): Route<string> {
-  return `/staff/${id}` as Route<string>;
+export function staffHref(id: number, name: string): Route<string> {
+  return `/staff/${id}/${entityNameSlug(name)}` as Route<string>;
 }
 
-export function characterHref(id: number): Route<string> {
-  return `/character/${id}` as Route<string>;
+export function characterHref(id: number, name: string): Route<string> {
+  return `/character/${id}/${entityNameSlug(name)}` as Route<string>;
 }
 
-export function studioHref(id: number): Route<string> {
-  return `/studio/${id}` as Route<string>;
+export function studioHref(id: number, name: string): Route<string> {
+  return `/studio/${id}/${entityNameSlug(name)}` as Route<string>;
 }
 
 /** Canonical link to a tag landing page, or the manga tag filter. */

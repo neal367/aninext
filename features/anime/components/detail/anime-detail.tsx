@@ -88,7 +88,7 @@ function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAnimePageB
       <JsonLd data={animeJsonLd(media)} />
       <DetailStickyBar
         title={getMediaTitle(media)}
-        href={animeHref(media.id)}
+        href={animeHref(media.id, getMediaTitle(media))}
         coverUrl={getMediaCover(media, "medium")}
         score={media.averageScore}
         items={anchorItems}

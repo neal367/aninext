@@ -139,7 +139,7 @@ function FavouritePeople({
 }: {
   title: string;
   items: SearchPerson[];
-  href: (id: number) => ReturnType<typeof characterHref>;
+  href: (id: number, name: string) => ReturnType<typeof characterHref>;
 }) {
   return (
     <div>
@@ -150,7 +150,7 @@ function FavouritePeople({
         {items.map((person) => (
           <Link
             key={person.id}
-            href={href(person.id)}
+            href={href(person.id, person.name.full)}
             className="group flex items-center gap-3 py-2.5 focus-ring"
           >
             <div className="relative size-9 shrink-0 overflow-hidden rounded-full bg-surface-2">
@@ -191,7 +191,7 @@ function FavouriteStudios({ items }: { items: SearchStudio[] }) {
         {items.map((studio) => (
           <Link
             key={studio.id}
-            href={studioHref(studio.id)}
+            href={studioHref(studio.id, studio.name)}
             className="group flex items-center gap-3 py-2.5 focus-ring"
           >
             <div className="flex size-9 shrink-0 items-center justify-center rounded-[2px] bg-surface-2 font-serif text-base text-muted-foreground">

@@ -1,3 +1,5 @@
+import { studioHref } from "@/lib/routes";
+
 import type { MediaSort } from "../types/anime";
 import type { Route } from "next";
 
@@ -39,11 +41,16 @@ export function studioSortToApi(sort: StudioSort): MediaSort {
   return STUDIO_SORT_TABS.find((tab) => tab.value === sort)?.sort ?? "POPULARITY_DESC";
 }
 
-export function studioPageHref(id: number, params: StudioParams): Route<string> {
+export function studioPageHref(
+  id: number,
+  params: StudioParams,
+  name?: string | undefined,
+): Route<string> {
   const search = new URLSearchParams();
   if (params.sort !== "popular") search.set("sort", params.sort);
   if (params.page > 1) search.set("page", String(params.page));
   if (params.all) search.set("credits", "all");
   const query = search.toString();
-  return `/studio/${id}${query ? `?${query}` : ""}` as Route<string>;
+  const base = name === undefined ? `/studio/${id}` : studioHref(id, name);
+  return `${base}${query ? `?${query}` : ""}` as Route<string>;
 }

@@ -46,7 +46,7 @@ export function AnimeStaff({ edges }: { edges: StaffEdge[] }) {
             </div>
             <div className="min-w-0">
               <Link
-                href={staffHref(edge.node.id)}
+                href={staffHref(edge.node.id, edge.node.name.full)}
                 className="row-name block transition-colors hover:text-signal focus-ring"
               >
                 {edge.node.name.full}

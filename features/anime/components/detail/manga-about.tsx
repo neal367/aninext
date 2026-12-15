@@ -53,7 +53,7 @@ export function MangaAbout({ media, authors }: { media: Media; authors: StaffEdg
               {authors.map((edge) => (
                 <Link
                   key={`${edge.node.id}-${edge.role}`}
-                  href={staffHref(edge.node.id)}
+                  href={staffHref(edge.node.id, edge.node.name.full)}
                   className="group inline-flex items-baseline gap-2 focus-ring"
                 >
                   <span className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground">

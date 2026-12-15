@@ -74,7 +74,7 @@ export async function SearchResults({ query }: { query: string }) {
               <SearchPersonRow
                 key={person.id}
                 person={person}
-                href={characterHref(person.id)}
+                href={characterHref(person.id, person.name.full)}
                 transitionName={`character-image-${person.id}`}
               />
             ))}
@@ -90,7 +90,7 @@ export async function SearchResults({ query }: { query: string }) {
               <SearchPersonRow
                 key={person.id}
                 person={person}
-                href={staffHref(person.id)}
+                href={staffHref(person.id, person.name.full)}
                 transitionName={`staff-image-${person.id}`}
               />
             ))}
@@ -215,7 +215,7 @@ export function SearchStudioRow({ studio }: { studio: SearchStudio }) {
 
   return (
     <Link
-      href={studioHref(studio.id)}
+      href={studioHref(studio.id, studio.name)}
       transitionTypes={["nav-forward"]}
       className="group flex items-center gap-3 rounded-[2px] px-1 py-2.5 transition-colors hover:bg-surface-1/40 focus-ring"
     >

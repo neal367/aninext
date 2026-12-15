@@ -1,3 +1,4 @@
+import { animeHref } from "@/lib/routes";
 import { SITE_URL } from "@/lib/site";
 
 import { getMediaTitle } from "./media-helpers";
@@ -66,7 +67,7 @@ export function airingCalendar(items: AiringScheduleNode[], now: number): string
       `DTEND:${utcStamp(item.airingAt + EVENT_DURATION_SECONDS)}`,
       `SUMMARY:${escapeIcs(`${title} — Episode ${item.episode}`)}`,
       `DESCRIPTION:${escapeIcs(`Episode ${item.episode} of ${title} airs on AniNext.`)}`,
-      `URL:${SITE_URL}/anime/${media.id}`,
+      `URL:${SITE_URL}${animeHref(media.id, title)}`,
       "END:VEVENT",
     );
   }

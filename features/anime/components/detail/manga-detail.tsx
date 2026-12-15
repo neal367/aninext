@@ -91,7 +91,7 @@ function MangaDetail({ batch }: { batch: MangaPageBatch }) {
       <JsonLd data={mangaJsonLd(media, authors)} />
       <DetailStickyBar
         title={getMediaTitle(media)}
-        href={mangaHref(media.id)}
+        href={mangaHref(media.id, getMediaTitle(media))}
         coverUrl={getMediaCover(media, "medium")}
         score={media.averageScore}
         items={anchorItems}

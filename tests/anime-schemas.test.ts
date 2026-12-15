@@ -27,6 +27,7 @@ import {
   reviewResponseSchema,
   reviewsIndexResponseSchema,
   seasonRankingsResponseSchema,
+  sitemapBucketsResponseSchema,
   sitemapIdsResponseSchema,
   staffProfileResponseSchema,
   studioProfileResponseSchema,
@@ -813,6 +814,27 @@ describe("AniList schemas", () => {
       Page: { media: [{ id: 21 }, null, { id: 22 }] },
     });
     expect(parsed.Page.media.map((media) => media.id)).toEqual([21, 22]);
+  });
+
+  test("parses sitemap title buckets and drops null media", () => {
+    const empty = { media: [] };
+    const parsed = parseAniList(sitemapBucketsResponseSchema, {
+      animeTop100a: {
+        media: [{ id: 21, title: { english: "One Piece", romaji: null } }, null],
+      },
+      animeTop100b: { media: [{ id: 22, title: null }] },
+      animeAllTimePopular: empty,
+      animeAllTimePopular2: empty,
+      animeTrending: empty,
+      animeUpcoming: empty,
+      mangaPopular: empty,
+      mangaTop: empty,
+      mangaTrending: empty,
+      mangaNewest: empty,
+    });
+    expect(parsed.animeTop100a.media).toHaveLength(1);
+    expect(parsed.animeTop100a.media[0]?.title).toEqual({ english: "One Piece" });
+    expect(parsed.animeTop100b.media[0]?.title).toEqual({});
   });
 
   test("parses the franchise relation graph", () => {

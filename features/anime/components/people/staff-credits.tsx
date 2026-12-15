@@ -113,7 +113,9 @@ export function StaffCredits({
           {tab === "voice"
             ? voice
                 .slice(0, visibleLimit)
-                .map((edge) => <VoiceCreditRow key={edge.node.id} edge={edge} />)
+                .map((edge, index) => (
+                  <VoiceCreditRow key={`${edge.node.id}-${index}`} edge={edge} />
+                ))
             : production
                 .slice(0, visibleLimit)
                 .map((edge, index) => (
@@ -186,7 +188,7 @@ function VoiceCreditRow({ edge }: { edge: StaffVoiceEdge }) {
           {edge.characters.slice(0, 3).map((character) => (
             <Link
               key={character.id}
-              href={characterHref(character.id)}
+              href={characterHref(character.id, character.name.full)}
               transitionTypes={["nav-forward"]}
               className="inline-flex min-h-7 items-center gap-1.5 rounded-[2px] font-mono text-[0.75rem] text-muted-foreground transition-colors hover:text-signal focus-ring"
             >

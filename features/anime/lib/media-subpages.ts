@@ -1,7 +1,9 @@
+import { MEDIA_SUBPAGE_SEGMENTS } from "@/lib/slug";
+
 import type { MediaMetadataSuffix } from "../anime-metadata";
 import type { MediaType } from "../types/anime";
 
-export const MEDIA_SUBPAGES = ["cast", "episodes", "franchise", "reviews"] as const;
+export const MEDIA_SUBPAGES = MEDIA_SUBPAGE_SEGMENTS;
 
 export type MediaSubpage = (typeof MEDIA_SUBPAGES)[number];
 
@@ -9,6 +11,11 @@ export type MediaSubpage = (typeof MEDIA_SUBPAGES)[number];
 export function parseMediaSubpage(value: string, mediaType: MediaType): MediaSubpage | null {
   if (value === "episodes" && mediaType !== "ANIME") return null;
   return (MEDIA_SUBPAGES as readonly string[]).includes(value) ? (value as MediaSubpage) : null;
+}
+
+/** Whether the segment is reserved by any media subpage (even one invalid for this type). */
+export function isReservedMediaSubpage(value: string): boolean {
+  return (MEDIA_SUBPAGES as readonly string[]).includes(value);
 }
 
 export function mediaSubpageSuffix(

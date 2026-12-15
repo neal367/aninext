@@ -106,7 +106,7 @@ export function AnimeCharacters({
 
               <div className="min-w-0 flex-1">
                 <Link
-                  href={characterHref(edge.node.id)}
+                  href={characterHref(edge.node.id, edge.node.name.full)}
                   transitionTypes={["nav-forward"]}
                   className="row-name block rounded-[2px] transition-colors hover:text-signal focus-ring"
                 >
@@ -141,7 +141,7 @@ export function AnimeCharacters({
                 <div className="min-w-0 text-right">
                   {voiceActor ? (
                     <Link
-                      href={staffHref(voiceActor.id)}
+                      href={staffHref(voiceActor.id, voiceActor.name.full)}
                       transitionTypes={["nav-forward"]}
                       className="block max-w-[8.5rem] break-words rounded-[2px] font-mono text-[0.8125rem] leading-snug text-foreground transition-colors hover:text-signal focus-ring sm:max-w-[10rem]"
                     >

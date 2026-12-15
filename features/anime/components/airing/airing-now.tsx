@@ -96,7 +96,7 @@ export function AiringNow({
 
         <div className="relative flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:gap-6 sm:p-7">
           <Link
-            href={animeHref(media.id)}
+            href={animeHref(media.id, title)}
             aria-label={`Open ${title}`}
             className="group hidden shrink-0 sm:block"
           >
@@ -134,7 +134,11 @@ export function AiringNow({
               </span>
             </div>
 
-            <Link href={animeHref(media.id)} className="mt-2 block" aria-label={`Open ${title}`}>
+            <Link
+              href={animeHref(media.id, title)}
+              className="mt-2 block"
+              aria-label={`Open ${title}`}
+            >
               <h2 className="line-clamp-2 max-w-2xl font-serif text-2xl leading-[1.05] tracking-[-0.03em] text-foreground transition-colors hover:text-signal sm:text-3xl lg:text-4xl">
                 {title}
               </h2>
@@ -160,7 +164,7 @@ export function AiringNow({
 
             <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
               <Link
-                href={animeHref(media.id)}
+                href={animeHref(media.id, title)}
                 className="inline-flex min-h-9 items-center gap-1.5 font-mono text-[0.8125rem] uppercase tracking-[0.14em] text-foreground transition-colors hover:text-signal"
               >
                 Open
@@ -214,18 +218,19 @@ export function AiringNow({
           <div className="space-y-0.5">
             {upNext.map((item) => {
               const itemMedia = item.media;
+              const itemTitle = getTitle(itemMedia.title);
               const itemCountdown = formatCountdown(item.airingAt, now);
               return (
                 <Link
                   key={`${itemMedia.id}-${item.episode}`}
-                  href={animeHref(itemMedia.id)}
+                  href={animeHref(itemMedia.id, itemTitle)}
                   className="group flex items-center gap-3 rounded-[2px] px-1 py-2.5 transition-colors hover:bg-surface-1/40"
                 >
                   <span className="w-12 shrink-0 font-mono text-[0.8125rem] tabular-nums text-foreground">
                     <LocalTime timestamp={item.airingAt} offsetMinutes={offsetMinutes} />
                   </span>
                   <span className="min-w-0 flex-1 truncate font-serif text-sm text-foreground transition-colors group-hover:text-signal">
-                    {getTitle(itemMedia.title)}
+                    {itemTitle}
                   </span>
                   <span className="shrink-0 font-mono text-[0.75rem] text-muted-foreground">
                     Ep {item.episode}

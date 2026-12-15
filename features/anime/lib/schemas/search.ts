@@ -10,6 +10,7 @@ import {
   pageInfo,
   searchPerson,
   searchStudio,
+  title,
 } from "./shared";
 
 import type { SearchUser } from "../../types/anime";
@@ -55,26 +56,26 @@ export const sitemapIdsResponseSchema = type({
   }),
 });
 
-const sitemapIdBucket = type({
-  media: type({ id: "number.integer" })
+const sitemapMediaBucket = type({
+  media: type({ id: "number.integer", title })
     .or("null")
     .array()
     .or("null")
-    .pipe((value) => compact(value).map((media) => media.id)),
+    .pipe((value) => compact(value)),
 });
 
 /** One batched sitemap fetch: ten query aliases instead of ten round trips. */
 export const sitemapBucketsResponseSchema = type({
-  animeTop100a: sitemapIdBucket,
-  animeTop100b: sitemapIdBucket,
-  animeAllTimePopular: sitemapIdBucket,
-  animeAllTimePopular2: sitemapIdBucket,
-  animeTrending: sitemapIdBucket,
-  animeUpcoming: sitemapIdBucket,
-  mangaPopular: sitemapIdBucket,
-  mangaTop: sitemapIdBucket,
-  mangaTrending: sitemapIdBucket,
-  mangaNewest: sitemapIdBucket,
+  animeTop100a: sitemapMediaBucket,
+  animeTop100b: sitemapMediaBucket,
+  animeAllTimePopular: sitemapMediaBucket,
+  animeAllTimePopular2: sitemapMediaBucket,
+  animeTrending: sitemapMediaBucket,
+  animeUpcoming: sitemapMediaBucket,
+  mangaPopular: sitemapMediaBucket,
+  mangaTop: sitemapMediaBucket,
+  mangaTrending: sitemapMediaBucket,
+  mangaNewest: sitemapMediaBucket,
 });
 
 export const searchUser = type({

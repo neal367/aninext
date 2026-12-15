@@ -64,7 +64,7 @@ export function HeroInfo({ media }: { media: Media }) {
         style={{ animationDelay: "320ms" }}
       >
         <Link
-          href={animeHref(media.id)}
+          href={animeHref(media.id, title)}
           transitionTypes={["nav-forward"]}
           className="group inline-flex min-h-10 items-center gap-2 font-mono text-[0.875rem] uppercase tracking-[0.16em] text-foreground focus-ring-wide"
         >

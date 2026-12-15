@@ -1,3 +1,5 @@
+import { animeHref, characterHref, mangaHref, staffHref, studioHref } from "@/lib/routes";
+
 import {
   getAnimePageBatch,
   getCharacterProfile,
@@ -70,12 +72,15 @@ export async function mediaMetadata(
     if (!media) return {};
 
     const baseTitle = getTitle(media.title);
+    // Subpages keep their existing id-only URLs; detail pages use the readable
+    // id + title slug canonical.
     const basePath = mediaType === "MANGA" ? `/manga/${id}` : `/anime/${id}`;
+    const detailPath = mediaType === "MANGA" ? mangaHref(id, baseTitle) : animeHref(id, baseTitle);
     return profileMetadata({
       title: suffix ? `${baseTitle} ${suffix.label}` : baseTitle,
       description: suffix ? suffix.description(baseTitle) : media.description,
       image: media.bannerImage,
-      path: suffix ? `${basePath}${suffix.path}` : basePath,
+      path: suffix ? `${basePath}${suffix.path}` : detailPath,
     });
   } catch {
     return {};
@@ -90,7 +95,7 @@ export async function getStaffMetadata(id: number): Promise<Metadata> {
       title: staff.name.full,
       description: staff.description,
       image: staff.image.large ?? staff.image.medium,
-      path: `/staff/${id}`,
+      path: staffHref(id, staff.name.full),
     });
   } catch {
     return {};
@@ -105,7 +110,7 @@ export async function getCharacterMetadata(id: number): Promise<Metadata> {
       title: character.name.full,
       description: character.description,
       image: character.image.large ?? character.image.medium,
-      path: `/character/${id}`,
+      path: characterHref(id, character.name.full),
     });
   } catch {
     return {};
@@ -119,7 +124,7 @@ export async function getStudioMetadata(id: number): Promise<Metadata> {
     return profileMetadata({
       title: studio.name,
       description: `${studio.name} — anime productions, profile and works.`,
-      path: `/studio/${id}`,
+      path: studioHref(id, studio.name),
     });
   } catch {
     return {};

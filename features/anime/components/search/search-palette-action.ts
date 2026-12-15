@@ -57,7 +57,7 @@ export async function searchPalette(queryRaw: unknown): Promise<PaletteSearchRes
       title: person.name.full,
       subtitle: person.name.native ?? "Character",
       image: person.image.medium,
-      href: characterHref(person.id),
+      href: characterHref(person.id, person.name.full),
     });
   }
 
@@ -68,7 +68,7 @@ export async function searchPalette(queryRaw: unknown): Promise<PaletteSearchRes
       title: person.name.full,
       subtitle: person.name.native ?? "Staff",
       image: person.image.medium,
-      href: staffHref(person.id),
+      href: staffHref(person.id, person.name.full),
     });
   }
 
@@ -85,7 +85,7 @@ export async function searchPalette(queryRaw: unknown): Promise<PaletteSearchRes
       ]
         .filter(Boolean)
         .join(" · "),
-      href: studioHref(studio.id),
+      href: studioHref(studio.id, studio.name),
     });
   }
 

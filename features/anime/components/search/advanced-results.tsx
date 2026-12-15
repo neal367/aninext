@@ -57,7 +57,11 @@ export function PeopleResults({ result }: { result: AdvancedPeopleSearch }) {
         <SearchPersonRow
           key={person.id}
           person={person}
-          href={result.type === "characters" ? characterHref(person.id) : staffHref(person.id)}
+          href={
+            result.type === "characters"
+              ? characterHref(person.id, person.name.full)
+              : staffHref(person.id, person.name.full)
+          }
           transitionName={`${result.type === "characters" ? "character" : "staff"}-image-${person.id}`}
         />
       ))}

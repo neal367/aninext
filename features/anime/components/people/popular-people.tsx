@@ -24,7 +24,7 @@ import { parsePageParam } from "@/lib/page-params";
 
 const KIND_META: Record<
   PeopleKind,
-  { title: string; description: string; href: (id: number) => Route<string> }
+  { title: string; description: string; href: (id: number, name: string) => Route<string> }
 > = {
   characters: {
     title: "Most loved characters",
@@ -85,7 +85,7 @@ function PopularPeoplePage({
             {data.people.map((person, index) => (
               <Link
                 key={person.id}
-                href={meta.href(person.id)}
+                href={meta.href(person.id, person.name.full)}
                 transitionTypes={["nav-forward"]}
                 className="group flex items-center gap-4 rounded-[2px] px-1.5 py-3 transition-colors hover:bg-surface-1/40 focus-ring"
               >

@@ -110,7 +110,7 @@ export function StatsInsights({ stats }: { stats: UserStatsInsights }) {
                   {studios.map((entry) => (
                     <li key={entry.value.id}>
                       <Link
-                        href={studioHref(entry.value.id)}
+                        href={studioHref(entry.value.id, entry.value.name)}
                         className="row-name block truncate transition-colors hover:text-signal focus-ring"
                       >
                         {entry.value.name}
@@ -194,7 +194,7 @@ export function PeopleAmounts({
         {entries.map((entry) => (
           <li key={entry.value.id}>
             <Link
-              href={staffHref(entry.value.id)}
+              href={staffHref(entry.value.id, entry.value.name.full)}
               className="group flex items-center gap-2.5 focus-ring"
             >
               <div className="relative size-7 shrink-0 overflow-hidden rounded-full bg-surface-2">

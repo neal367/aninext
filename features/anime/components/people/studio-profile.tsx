@@ -71,7 +71,11 @@ export function StudioProfile({
             {STUDIO_SORT_TABS.map((tab) => (
               <Link
                 key={tab.value}
-                href={studioPageHref(studio.id, { ...params, sort: tab.value, page: 1 })}
+                href={studioPageHref(
+                  studio.id,
+                  { ...params, sort: tab.value, page: 1 },
+                  studio.name,
+                )}
                 {...(params.sort === tab.value ? { "aria-current": "page" as const } : {})}
                 className={cn(
                   "inline-flex min-h-8 items-center rounded-[2px] px-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors focus-ring",
@@ -96,7 +100,11 @@ export function StudioProfile({
             ].map((mode) => (
               <Link
                 key={String(mode.value)}
-                href={studioPageHref(studio.id, { ...params, all: mode.value, page: 1 })}
+                href={studioPageHref(
+                  studio.id,
+                  { ...params, all: mode.value, page: 1 },
+                  studio.name,
+                )}
                 {...(params.all === mode.value ? { "aria-current": "page" as const } : {})}
                 className={cn(
                   "inline-flex min-h-8 items-center rounded-[2px] px-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors focus-ring",
@@ -142,7 +150,7 @@ export function StudioProfile({
           >
             {params.page > 1 ? (
               <Link
-                href={studioPageHref(studio.id, { ...params, page: params.page - 1 })}
+                href={studioPageHref(studio.id, { ...params, page: params.page - 1 }, studio.name)}
                 transitionTypes={["nav-back"]}
                 className="inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
               >
@@ -154,7 +162,7 @@ export function StudioProfile({
             <span>Page {params.page}</span>
             {studio.productionPageInfo.hasNextPage ? (
               <Link
-                href={studioPageHref(studio.id, { ...params, page: params.page + 1 })}
+                href={studioPageHref(studio.id, { ...params, page: params.page + 1 }, studio.name)}
                 transitionTypes={["nav-forward"]}
                 className="inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
               >

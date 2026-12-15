@@ -37,7 +37,14 @@ async function main() {
     errors.push(...collectPageErrors(page));
 
     const today = new Date().toISOString().slice(0, 10);
-    const routes = ["/", "/anime/trending", "/manga/newest", `/airing/${today}`, "/anime/21"];
+    const routes = [
+      "/",
+      "/anime/trending",
+      "/manga/newest",
+      `/airing/${today}`,
+      "/anime/21",
+      "/anime/21/one-piece",
+    ];
     for (const path of routes) {
       currentRoute = path;
       const response = await page.goto(`${server.baseUrl}${path}`, {

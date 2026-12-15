@@ -29,7 +29,7 @@ export async function BirthdaysRail() {
           <BirthdayCard
             key={`character-${person.id}`}
             person={person}
-            href={characterHref(person.id)}
+            href={characterHref(person.id, person.name.full)}
             kind="Character"
           />
         ))}
@@ -37,7 +37,7 @@ export async function BirthdaysRail() {
           <BirthdayCard
             key={`staff-${person.id}`}
             person={person}
-            href={staffHref(person.id)}
+            href={staffHref(person.id, person.name.full)}
             kind="Staff"
           />
         ))}

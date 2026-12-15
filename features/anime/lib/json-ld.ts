@@ -1,3 +1,4 @@
+import { animeHref, characterHref, mangaHref, staffHref, studioHref } from "@/lib/routes";
 import { SITE_URL } from "@/lib/site";
 
 import { getCollectionDisplayConfig } from "./collection-config";
@@ -57,7 +58,7 @@ export function animeJsonLd(media: Media): JsonLdObject {
     "@context": "https://schema.org",
     "@type": media.format === "MOVIE" ? "Movie" : "TVSeries",
     name: getMediaTitle(media),
-    url: `${SITE_URL}/anime/${media.id}`,
+    url: `${SITE_URL}${animeHref(media.id, getMediaTitle(media))}`,
     ...(image ? { image } : {}),
     ...(description ? { description } : {}),
     ...(media.genres.length > 0 ? { genre: media.genres } : {}),
@@ -85,7 +86,7 @@ export function mangaJsonLd(media: Media, authors: StaffEdge[] = []): JsonLdObje
     "@context": "https://schema.org",
     "@type": "Book",
     name: getMediaTitle(media),
-    url: `${SITE_URL}/manga/${media.id}`,
+    url: `${SITE_URL}${mangaHref(media.id, getMediaTitle(media))}`,
     ...(image ? { image } : {}),
     ...(description ? { description } : {}),
     ...(media.genres.length > 0 ? { genre: media.genres } : {}),
@@ -115,12 +116,15 @@ export function collectionJsonLd(
     name: config.title,
     url: `${SITE_URL}/${base}/${collection}`,
     numberOfItems: items.length,
-    itemListElement: items.map((media, index) => ({
-      "@type": "ListItem",
-      position: (page - 1) * perPage + index + 1,
-      url: `${SITE_URL}/${base}/${media.id}`,
-      name: getMediaTitle(media),
-    })),
+    itemListElement: items.map((media, index) => {
+      const title = getMediaTitle(media);
+      return {
+        "@type": "ListItem",
+        position: (page - 1) * perPage + index + 1,
+        url: `${SITE_URL}${mediaType === "MANGA" ? mangaHref(media.id, title) : animeHref(media.id, title)}`,
+        name: title,
+      };
+    }),
   };
 }
 
@@ -140,7 +144,7 @@ export function staffJsonLd(staff: StaffProfile): JsonLdObject {
     "@context": "https://schema.org",
     "@type": "Person",
     name: staff.name.full,
-    url: `${SITE_URL}/staff/${staff.id}`,
+    url: `${SITE_URL}${staffHref(staff.id, staff.name.full)}`,
     ...(image ? { image } : {}),
     ...(description ? { description } : {}),
     ...(birth ? { birthDate: birth } : {}),
@@ -157,7 +161,7 @@ export function characterJsonLd(character: CharacterProfile): JsonLdObject {
     "@context": "https://schema.org",
     "@type": "Person",
     name: character.name.full,
-    url: `${SITE_URL}/character/${character.id}`,
+    url: `${SITE_URL}${characterHref(character.id, character.name.full)}`,
     ...(image ? { image } : {}),
     ...(description ? { description } : {}),
     ...(birth ? { birthDate: birth } : {}),
@@ -169,7 +173,7 @@ export function studioJsonLd(studio: StudioProfile): JsonLdObject {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: studio.name,
-    url: `${SITE_URL}/studio/${studio.id}`,
+    url: `${SITE_URL}${studioHref(studio.id, studio.name)}`,
     description: `${studio.name} — anime productions, profile and works.`,
   };
 }
@@ -201,7 +205,11 @@ export function reviewJsonLd(review: Review): JsonLdObject {
           itemReviewed: {
             "@type": media.type === "MANGA" ? "Book" : "TVSeries",
             name: getTitle(media.title),
-            url: `${SITE_URL}/${media.type === "MANGA" ? "manga" : "anime"}/${media.id}`,
+            url: `${SITE_URL}${
+              media.type === "MANGA"
+                ? mangaHref(media.id, getTitle(media.title))
+                : animeHref(media.id, getTitle(media.title))
+            }`,
           },
         }
       : {}),

@@ -57,7 +57,7 @@ export function AiringHomeSection({
           return (
             <li key={`${item.media.id}-${item.episode}`}>
               <Link
-                href={animeHref(item.media.id)}
+                href={animeHref(item.media.id, title)}
                 className="group flex items-center gap-4 rounded-[2px] px-1.5 py-3.5 transition-colors hover:bg-surface-1/40 focus-ring"
               >
                 <span className="w-14 shrink-0 font-mono text-sm tabular-nums text-foreground">

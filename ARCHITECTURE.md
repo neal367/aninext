@@ -447,6 +447,8 @@ export default function AnimeIndexPage() {
 
 `sort` is always passed as a list — `[MediaSort]`, not a bare enum — per AniList's schema.
 
+Detail routes keep the numeric id as identity and append a readable title/name slug (`/anime/21/one-piece`, `/character/40/monkey-d-luffy`); the bare id URL remains valid, canonical metadata/sitemap/internal links use the slug, and the reserved anime/manga subpage segments (`cast`, `episodes`, `franchise`, `reviews`) stay on `/{anime|manga}/[id]/[section]`.
+
 ### 3.2 URL Design
 
 ```text

@@ -42,7 +42,7 @@ export function ScheduleRow({
   if (phase === "aired") {
     return (
       <Link
-        href={animeHref(media.id)}
+        href={animeHref(media.id, title)}
         aria-label={`Open ${title}`}
         className="group flex items-center gap-3 rounded-[2px] px-1 py-1.5 opacity-65 transition-colors hover:bg-surface-1/40 hover:opacity-100"
       >
@@ -82,7 +82,7 @@ export function ScheduleRow({
       )}
     >
       <Link
-        href={animeHref(media.id)}
+        href={animeHref(media.id, title)}
         aria-label={`Open ${title}`}
         className="group flex items-center gap-4 py-3"
       >

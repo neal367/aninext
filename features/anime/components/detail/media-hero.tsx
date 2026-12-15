@@ -159,7 +159,7 @@ export function MediaHero({
               {media.isLicensed && <span>Licensed</span>}
               {!isManga && studio && (
                 <Link
-                  href={studioHref(studio.id)}
+                  href={studioHref(studio.id, studio.name)}
                   transitionTypes={["nav-forward"]}
                   className="text-white/80 transition-colors hover:text-signal focus-ring"
                 >
@@ -199,7 +199,7 @@ export function MediaHero({
                       {edge.role}
                     </span>{" "}
                     <Link
-                      href={staffHref(edge.node.id)}
+                      href={staffHref(edge.node.id, edge.node.name.full)}
                       transitionTypes={["nav-forward"]}
                       className="text-white/80 transition-colors hover:text-signal focus-ring"
                     >

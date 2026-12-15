@@ -42,7 +42,7 @@ function PopularStudiosPage({ page, data }: { page: number; data: PopularStudios
             {data.studios.map((studio, index) => (
               <Link
                 key={studio.id}
-                href={studioHref(studio.id)}
+                href={studioHref(studio.id, studio.name)}
                 transitionTypes={["nav-forward"]}
                 className="group flex items-center gap-4 rounded-[2px] px-1.5 py-3 transition-colors hover:bg-surface-1/40 focus-ring"
               >

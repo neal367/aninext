@@ -24,7 +24,7 @@ function parseReviewSort(value: string | string[] | undefined): MediaReviewSort 
   return value === "newest" || value === "score" ? value : "rating";
 }
 
-/** One nested subpage body for `/anime/[id]/[section]` or `/manga/[id]/[section]`. */
+/** One nested subpage body for `/anime/[id]/[slug]` or `/manga/[id]/[slug]` (reserved section words). */
 export function MediaSubpageView({
   mediaId,
   mediaType,
@@ -97,7 +97,7 @@ export function MediaSubpageView({
   }
 }
 
-/** Neutral shell fallback while the dynamic `[section]` param streams in. */
+/** Neutral shell fallback while the dynamic `[slug]` param streams in. */
 export function MediaSubpageSkeleton() {
   return (
     <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">

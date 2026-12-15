@@ -28,6 +28,9 @@ describe("studio params", () => {
     expect(studioPageHref(14, { sort: "score", page: 2, all: true })).toBe(
       "/studio/14?sort=score&page=2&credits=all",
     );
+    expect(studioPageHref(14, { sort: "score", page: 2, all: true }, "MAPPA")).toBe(
+      "/studio/14/mappa?sort=score&page=2&credits=all",
+    );
   });
 
   test("maps sort params to AniList sorts", () => {

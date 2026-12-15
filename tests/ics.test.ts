@@ -26,7 +26,7 @@ describe("airingCalendar", () => {
     expect(ics).toContain("SUMMARY:Attack on Titan — Episode 1");
     expect(ics).toContain("DTSTART:20231114T221320Z");
     expect(ics).toContain("DTEND:20231114T224320Z");
-    expect(ics).toContain("URL:https://ani-next.vercel.app/anime/16498");
+    expect(ics).toContain("URL:https://ani-next.vercel.app/anime/16498/attack-on-titan");
     expect(ics).toContain("END:VCALENDAR");
   });
 

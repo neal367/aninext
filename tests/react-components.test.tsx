@@ -2,9 +2,12 @@ import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 
 import { ErrorBoundary, InlineErrorBoundary } from "@/components/ui/error-boundary";
 import { CollectionNav } from "@/features/anime/components/browse/collection-nav";
+import { StaffCredits } from "@/features/anime/components/people/staff-credits";
 import { AniListError } from "@/lib/anilist-errors";
 
 import { installDom } from "./dom";
+
+import type { StaffVoiceEdge } from "@/features/anime/types/anime";
 
 let rtl: typeof import("@testing-library/react/pure");
 
@@ -33,6 +36,36 @@ describe("CollectionNav", () => {
     const { getByRole } = rtl.render(<CollectionNav activeCollection="newest" mediaType="MANGA" />);
     expect(getByRole("navigation", { name: "Manga collections" })).toBeTruthy();
     expect(getByRole("link", { name: "Newest" }).getAttribute("aria-current")).toBe("page");
+  });
+});
+
+describe("StaffCredits", () => {
+  test("renders duplicate media voice edges without duplicate React keys", () => {
+    const originalError = console.error;
+    const errors: string[] = [];
+    console.error = (...args: unknown[]) => {
+      errors.push(args.map(String).join(" "));
+    };
+    try {
+      const base: StaffVoiceEdge = {
+        characters: [{ id: 1, name: { full: "Monkey D. Luffy" } }],
+        node: {
+          id: 21234,
+          title: { english: "One Piece" },
+          coverImage: {},
+        },
+      };
+      const second: StaffVoiceEdge = {
+        characters: [{ id: 2, name: { full: "Nami" } }],
+        node: base.node,
+      };
+      const { container } = rtl.render(<StaffCredits voice={[base, second]} production={[]} />);
+
+      expect(container.querySelectorAll("a.row-title")).toHaveLength(2);
+      expect(errors.filter((message) => message.includes("same key"))).toEqual([]);
+    } finally {
+      console.error = originalError;
+    }
   });
 });
 
