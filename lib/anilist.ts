@@ -247,7 +247,7 @@ function acquirePermit(priority: RequestPriority): Promise<void> {
       const index = state.requestQueue.indexOf(entry);
       if (index !== -1) state.requestQueue.splice(index, 1);
       if (state.requestQueue.length === 0) clearPumpTimer();
-      reject(new AniListError("AniList request queue is full", "network"));
+      reject(new AniListError("AniList request queue is full", "busy"));
     }, MAX_QUEUE_WAIT_MS);
     state.requestQueue.push(entry);
     // `pumpQueue` resolves synchronously when a permit is available, and
@@ -471,6 +471,11 @@ export async function anilistFetch<T>(
       }
 
       if (fetchError != null || !res) {
+        // A queue-full rejection is local backpressure, not an origin failure:
+        // retrying it would wait out another full queue window and could trip
+        // the upstream circuit breaker for a problem that never reached
+        // AniList. Surface it (or stale data) immediately.
+        if (fetchError instanceof AniListError) throw fetchError;
         const timedOut = isTimeoutError(fetchError);
         // A stalled socket usually clears on a fresh connection, so timeouts
         // retry quickly — but only when a whole new attempt still fits in the
@@ -552,9 +557,11 @@ export async function anilistFetch<T>(
       }
 
       let json: { errors?: { message: string }[]; data?: T | null };
+      const parseStartedAt = Date.now();
       try {
         json = (await res.json()) as { errors?: { message: string }[]; data?: T | null };
       } catch (error) {
+        spentMs += Date.now() - parseStartedAt;
         if (remaining > 0 && spentMs < TOTAL_BUDGET_MS) {
           const attemptIndex = retries - remaining;
           const backoff = jitter(Math.min(3000, Math.round(300 * Math.pow(2, attemptIndex))));
@@ -565,6 +572,7 @@ export async function anilistFetch<T>(
         onUltimateFailure();
         throw toNetworkError(error, res.status);
       }
+      spentMs += Date.now() - parseStartedAt;
 
       if (json.data != null) {
         onSuccess();

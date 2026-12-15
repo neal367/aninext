@@ -21,16 +21,15 @@ export function SearchForm({ params }: { params: SearchParamsState }) {
   const [value, setValue] = useState(params.query);
   const focusedRef = useRef(false);
   const pendingRef = useRef(false);
-  const paramsRef = useRef(params);
-  paramsRef.current = params;
 
+  // useDebouncedCallback keeps the latest callback in a ref, so this closure
+  // can read `params` directly without writing a ref during render.
   const commit = (next: string) => {
     pendingRef.current = false;
-    const base = paramsRef.current;
     const query = next.trim();
-    if (query === base.query) return;
+    if (query === params.query) return;
     startTransition(() => {
-      router.replace(searchHref({ ...base, query, page: 1 }), { scroll: false });
+      router.replace(searchHref({ ...params, query, page: 1 }), { scroll: false });
     });
   };
   const debounced = useDebouncedCallback(commit, 500);
@@ -89,7 +88,7 @@ export function SearchForm({ params }: { params: SearchParamsState }) {
           onChange={(event) => {
             setValue(event.target.value);
             pendingRef.current = true;
-            debounced(event.target.value);
+            debounced.run(event.target.value);
           }}
         />
         {value && (

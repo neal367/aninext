@@ -1,7 +1,5 @@
 "use client";
 
-import { usePathname } from "next/navigation";
-
 import { HoverPrefetchLink } from "@/components/ui/hover-prefetch-link";
 import {
   COLLECTION_NAV_ITEMS,
@@ -9,13 +7,17 @@ import {
 } from "@/features/anime/lib/collection-config";
 import { cn } from "@/lib/utils";
 
-import type { MediaType } from "@/features/anime/types/anime";
+import type { BrowseCollection, MediaType } from "@/features/anime/types/anime";
 import type { Route } from "next";
 
-export function CollectionNav({ mediaType = "ANIME" }: { mediaType?: MediaType }) {
+export function CollectionNav({
+  activeCollection,
+  mediaType = "ANIME",
+}: {
+  activeCollection: BrowseCollection;
+  mediaType?: MediaType;
+}) {
   "use memo";
-  const pathname = usePathname();
-  const active = pathname.split("/")[2];
   const base = mediaType === "MANGA" ? "/manga" : "/anime";
   const items = mediaType === "MANGA" ? MANGA_COLLECTION_NAV_ITEMS : COLLECTION_NAV_ITEMS;
 
@@ -25,7 +27,7 @@ export function CollectionNav({ mediaType = "ANIME" }: { mediaType?: MediaType }
       aria-label={`${mediaType === "MANGA" ? "Manga" : "Anime"} collections`}
     >
       {items.map(({ id, label }) => {
-        const isActive = id === active || (id === "trending" && pathname === base);
+        const isActive = id === activeCollection;
         return (
           <HoverPrefetchLink
             key={id}

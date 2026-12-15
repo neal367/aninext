@@ -81,7 +81,8 @@ export async function HomeSeason() {
 export async function HomeTonight() {
   const { error, feed } = await readHomeFeed("Tonight");
   if (error || !feed) return error;
-  return <AiringHomeSection schedules={feed.airingSchedules} />;
+  const initialNow = Math.floor(Date.now() / 1000);
+  return <AiringHomeSection schedules={feed.airingSchedules} initialNow={initialNow} />;
 }
 
 export async function HomeRanking() {

@@ -1,4 +1,4 @@
-import { AniListError, type AniListErrorKind } from "./anilist-errors";
+import { ANILIST_ERROR_KINDS, type AniListErrorKind } from "./anilist-errors";
 
 /**
  * A failure from the data source, in a shape a Server Component can *render*.
@@ -43,9 +43,17 @@ export const KIND_COPY: Record<AniListErrorKind, { title: string; body: string }
     title: "Could not reach the source",
     body: "Check your connection and try again.",
   },
+  busy: {
+    title: "Source is busy",
+    body: "AniList is handling a burst of requests. Try again in a moment.",
+  },
 };
 
-const KINDS = new Set<string>(["rate_limited", "outage", "graphql", "network", "circuit_open"]);
+const KINDS = new Set<string>(ANILIST_ERROR_KINDS);
+
+function isAniListErrorKind(value: unknown): value is AniListErrorKind {
+  return typeof value === "string" && KINDS.has(value);
+}
 
 /**
  * Structural on purpose. `instanceof AniListError` is not reliable here: the
@@ -56,16 +64,22 @@ const KINDS = new Set<string>(["rate_limited", "outage", "graphql", "network", "
  */
 export function sourceErrorInfo(error: unknown, depth = 0): SourceErrorInfo | null {
   if (depth > 3 || typeof error !== "object" || error === null) return null;
-  const candidate = error as Partial<AniListError> & { cause?: unknown };
-  if (
-    candidate.name === "AniListError" &&
-    typeof candidate.kind === "string" &&
-    KINDS.has(candidate.kind)
-  ) {
+  const candidate = error as {
+    name?: unknown;
+    kind?: unknown;
+    message?: unknown;
+    retryAfterSeconds?: unknown;
+    cause?: unknown;
+  };
+  if (candidate.name === "AniListError" && isAniListErrorKind(candidate.kind)) {
     return {
       kind: candidate.kind,
       message: typeof candidate.message === "string" ? candidate.message : "AniList request failed",
-      retryAfterSeconds: candidate.retryAfterSeconds,
+      retryAfterSeconds:
+        typeof candidate.retryAfterSeconds === "number" &&
+        Number.isFinite(candidate.retryAfterSeconds)
+          ? candidate.retryAfterSeconds
+          : undefined,
     };
   }
   // Next's cache boundary can wrap a failed cached read; keep the original

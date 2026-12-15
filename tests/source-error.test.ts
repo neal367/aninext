@@ -17,6 +17,12 @@ describe("sourceErrorInfo", () => {
     expect(sourceErrorInfo(wrapped)).toMatchObject({ kind: "network", message: "timed out" });
   });
 
+  test("classifies local queue backpressure as busy without tripping retry copy", () => {
+    expect(
+      sourceErrorInfo(new AniListError("AniList request queue is full", "busy")),
+    ).toMatchObject({ kind: "busy", message: "AniList request queue is full" });
+  });
+
   test("returns null for unrelated errors and cycles", () => {
     expect(sourceErrorInfo(new Error("boom"))).toBeNull();
     const loop: Error & { cause?: unknown } = new Error("loop");

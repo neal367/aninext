@@ -20,25 +20,10 @@ import { animeHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 import { useNow } from "../../hooks/use-now";
-import { FILTER_ADULT_GENRES } from "../../lib/filter-constants";
 import { EpisodeProgress } from "../detail/episode-progress";
+import { getPhase, isAdultContent } from "./airing-schedule-row";
 
-import type { AiringScheduleNode } from "@/features/anime/types/anime";
-
-function isAdultContent(media: AiringScheduleNode["media"]): boolean {
-  if (!media) return false;
-  return (
-    media.genres?.some((genre) =>
-      FILTER_ADULT_GENRES.includes(genre as (typeof FILTER_ADULT_GENRES)[number]),
-    ) ?? false
-  );
-}
-
-function getPhase(airingAt: number, now: number): "aired" | "live" | "upcoming" {
-  if (airingAt > now) return "upcoming";
-  if (airingAt > now - 1800) return "live";
-  return "aired";
-}
+import type { AiringScheduleNode, VisibleAiringSchedule } from "@/features/anime/types/anime";
 
 function formatAgo(airingAt: number, now: number): string {
   const mins = Math.floor((now - airingAt) / 60);
@@ -51,15 +36,21 @@ function formatAgo(airingAt: number, now: number): string {
 export function AiringNow({
   schedules,
   offsetMinutes,
+  initialNow,
 }: {
   schedules: AiringScheduleNode[];
   offsetMinutes?: number | undefined;
+  initialNow: number;
 }) {
   "use memo";
-  const now = useNow();
+  const now = useNow(initialNow);
 
   const items = useMemo(
-    () => schedules.filter((schedule) => schedule.media && !isAdultContent(schedule.media)),
+    () =>
+      schedules.filter(
+        (schedule): schedule is VisibleAiringSchedule =>
+          schedule.media !== undefined && !isAdultContent(schedule.media),
+      ),
     [schedules],
   );
   const sorted = useMemo(() => [...items].sort((a, b) => a.airingAt - b.airingAt), [items]);
@@ -71,7 +62,7 @@ export function AiringNow({
 
   if (!featured) return null;
 
-  const media = featured.media!;
+  const media = featured.media;
   const title = getTitle(media.title);
   const phase = getPhase(featured.airingAt, now);
   const countdown = phase === "upcoming" ? formatCountdown(featured.airingAt, now) : "";
@@ -222,7 +213,7 @@ export function AiringNow({
           </p>
           <div className="space-y-0.5">
             {upNext.map((item) => {
-              const itemMedia = item.media!;
+              const itemMedia = item.media;
               const itemCountdown = formatCountdown(item.airingAt, now);
               return (
                 <Link

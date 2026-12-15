@@ -8,6 +8,12 @@ import {
 import { facetMetadata, parseFacet } from "@/features/anime/lib/facets";
 import { mediaSubpageSuffix, parseMediaSubpage } from "@/features/anime/lib/media-subpages";
 import { parseUserTab, userTabMetadata } from "@/features/anime/lib/user-tabs";
+import { collectionIdPattern, isBrowseCollectionPath } from "@/lib/collection-routes";
+
+const COLLECTION_IDS_FOR_TEST = {
+  anime: ["trending", "popular", "top100", "upcoming", "alltimepopular", "seasonal"],
+  manga: ["trending", "popular", "top100", "upcoming", "newest"],
+} as const;
 
 describe("unified route param helpers", () => {
   test("collection ids validate per media type without overlapping seasonal", () => {
@@ -18,6 +24,12 @@ describe("unified route param helpers", () => {
     expect(parseCollection("newest", "ANIME")).toBeNull();
     expect(parseCollection("seasonal", "MANGA")).toBeNull();
     expect(parseCollection("unknown", "ANIME")).toBeNull();
+    expect(collectionIdPattern("ANIME").split("|")).toEqual([...COLLECTION_IDS_FOR_TEST.anime]);
+    expect(collectionIdPattern("MANGA").split("|")).toEqual([...COLLECTION_IDS_FOR_TEST.manga]);
+    expect(isBrowseCollectionPath("/anime/trending")).toBe(true);
+    expect(isBrowseCollectionPath("/manga/newest")).toBe(true);
+    expect(isBrowseCollectionPath("/anime/21")).toBe(false);
+    expect(isBrowseCollectionPath("/anime/trending/extra")).toBe(false);
     expect(getCollectionMetadata("top100", "MANGA").alternates).toEqual({
       canonical: "/manga/top100",
     });

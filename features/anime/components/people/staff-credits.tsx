@@ -43,7 +43,7 @@ export function StaffCredits({
 
   const activeItems = tab === "voice" ? voice : production;
   const activeLabel = tab === "voice" ? "voice role" : "production role";
-  const visible = expanded ? activeItems : activeItems.slice(0, INITIAL_CREDITS);
+  const visibleLimit = expanded ? activeItems.length : INITIAL_CREDITS;
 
   function select(next: CreditTab) {
     if (next === tab) return;
@@ -111,12 +111,14 @@ export function StaffCredits({
       <ViewTransition key={tab} enter="reveal-in" exit="reveal-out" default="none">
         <div className="mt-3 grid grid-cols-1 gap-x-10 lg:grid-cols-2">
           {tab === "voice"
-            ? (visible as StaffVoiceEdge[]).map((edge) => (
-                <VoiceCreditRow key={edge.node.id} edge={edge} />
-              ))
-            : (visible as StaffRoleEdge[]).map((edge, index) => (
-                <ProductionCreditRow key={`${edge.node.id}-${index}`} edge={edge} />
-              ))}
+            ? voice
+                .slice(0, visibleLimit)
+                .map((edge) => <VoiceCreditRow key={edge.node.id} edge={edge} />)
+            : production
+                .slice(0, visibleLimit)
+                .map((edge, index) => (
+                  <ProductionCreditRow key={`${edge.node.id}-${index}`} edge={edge} />
+                ))}
         </div>
       </ViewTransition>
 

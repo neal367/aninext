@@ -1,18 +1,26 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
+
+export interface DebouncedCallback<Args extends unknown[]> {
+  run: (...args: Args) => void;
+  cancel: () => void;
+  flush: () => void;
+}
 
 /**
- * Debounce a callback with `cancel()` / `flush()`.
+ * Debounce a callback with explicit `run` / `cancel` / `flush` methods.
  *
  * This replaced `use-debounce`, which was the only reason that package sat in
  * every browse route's first load. A ref holds the latest callback so a timer
  * never fires with a stale closure, without making the callback a dependency.
+ * Returning methods instead of mutating a function object keeps the hook pure
+ * under the Rules of React and stable for effect dependencies.
  */
 export function useDebouncedCallback<Args extends unknown[]>(
   callback: (...args: Args) => void,
   delay: number,
-) {
+): DebouncedCallback<Args> {
   const callbackRef = useRef(callback);
   useEffect(() => {
     callbackRef.current = callback;
@@ -41,7 +49,7 @@ export function useDebouncedCallback<Args extends unknown[]>(
     callbackRef.current(...args);
   }, [cancel]);
 
-  const debounced = useCallback(
+  const run = useCallback(
     (...args: Args) => {
       pending.current = args;
       if (timer.current !== null) clearTimeout(timer.current);
@@ -58,5 +66,5 @@ export function useDebouncedCallback<Args extends unknown[]>(
   // would otherwise fire with the old search value.
   useEffect(() => cancel, [cancel]);
 
-  return Object.assign(debounced, { cancel, flush });
+  return useMemo(() => ({ run, cancel, flush }), [run, cancel, flush]);
 }

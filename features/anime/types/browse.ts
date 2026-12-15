@@ -9,20 +9,15 @@ import type {
   PageInfo,
 } from "./media";
 import type { SearchPerson, SearchStudio } from "./people";
+import type { AnimeCollectionId, MangaCollectionId } from "@/lib/collection-routes";
 
 /** Episode-count buckets used by the browse filters. */
 export type EpisodeLength = "short" | "medium" | "long" | "very-long";
 
-export type AnimeCollection =
-  | "trending"
-  | "popular"
-  | "top100"
-  | "upcoming"
-  | "alltimepopular"
-  | "seasonal";
+export type AnimeCollection = AnimeCollectionId;
 
 /** Manga has no seasons; `newest` replaces the anime-only all-time/seasonal pair. */
-export type MangaCollection = "trending" | "popular" | "top100" | "upcoming" | "newest";
+export type MangaCollection = MangaCollectionId;
 
 export type BrowseCollection = AnimeCollection | MangaCollection;
 

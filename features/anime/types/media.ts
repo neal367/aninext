@@ -185,6 +185,11 @@ export interface AiringScheduleNode {
     | undefined;
 }
 
+/** A schedule row whose media passed the null/adult-content filters. */
+export type VisibleAiringSchedule = AiringScheduleNode & {
+  media: NonNullable<AiringScheduleNode["media"]>;
+};
+
 export interface MediaExternalLink {
   url: string;
   site: string;

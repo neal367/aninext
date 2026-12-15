@@ -101,7 +101,7 @@ export function SearchBar({ mediaType = "ANIME" }: { mediaType?: MediaType }) {
             const nextValue = event.target.value;
             setValue(nextValue);
             pendingRef.current = true;
-            debouncedUpdate(nextValue);
+            debouncedUpdate.run(nextValue);
           }}
           aria-label={`Search ${label}`}
         />

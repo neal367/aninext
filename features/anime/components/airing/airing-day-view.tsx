@@ -61,7 +61,11 @@ export async function AiringDayView(props: {
       {/* Keyed by day: only the day-dependent content remounts and crossfades. */}
       <Crossfade key={day} name="airing-day">
         <div className="space-y-10">
-          <AiringNow schedules={schedules} offsetMinutes={context.offsetMinutes} />
+          <AiringNow
+            schedules={schedules}
+            offsetMinutes={context.offsetMinutes}
+            initialNow={nowSeconds}
+          />
           <Crossfade key={props.formatFilter ?? "ALL"} name="airing-format">
             <AiringTimeline
               day={day}

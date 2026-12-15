@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 
 let now = Date.now() / 1000;
 let listeners: Array<() => void> = [];
@@ -37,20 +37,14 @@ function getSnapshot() {
 /**
  * The clock used for "live / next / aired" labels and countdowns.
  *
- * Returns epoch seconds, refreshed every 30s.
- *
- * The server snapshot pins the clock to the moment it already has, so this hook
- * is deterministic per render. Every *piece of text* derived from it is
- * additionally rendered through `BrowserOnly` (components/ui/browser-only.tsx):
- * a phase label and a countdown cannot be produced correctly on a server whose
- * clock and the hydrating client's clock are different instants, so those runs
- * are deferred to the browser instead of being guessed twice.
+ * Returns epoch seconds, refreshed every 30s. `initialNow` must be the
+ * request-time timestamp serialized by the Server Component: hydration uses it
+ * as the server snapshot so markup matches, then the post-subscribe snapshot
+ * check swaps in the live browser clock. Reading a module-level server clock
+ * instead froze at process start and disagreed with the browser whenever a
+ * long-lived server or a schedule boundary crossed.
  */
-export function useNow() {
+export function useNow(initialNow: number) {
+  const getServerSnapshot = useCallback(() => initialNow, [initialNow]);
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-}
-
-/** The clock as of module evaluation — stable for the life of the server render. */
-function getServerSnapshot() {
-  return now;
 }

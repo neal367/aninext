@@ -1,6 +1,7 @@
 import { JsonLd } from "@/components/ui/json-ld";
 import { renderBrowsePage } from "@/features/anime/components/browse/browse-page-action";
 import { formatCount } from "@/features/anime/lib/entity-format";
+import { getActiveFilters, filterStateFromFilters } from "@/features/anime/lib/filter-constants";
 import { buildFilterHash } from "@/features/anime/lib/filter-core";
 import { collectionHref } from "@/lib/routes";
 
@@ -80,27 +81,7 @@ function getEmptyComponent(
   if (filters.search) {
     return <EmptySearch clearHref={clearHref} />;
   }
-  if (
-    filters.genre?.length ||
-    filters.tag?.length ||
-    filters.genreExclude?.length ||
-    filters.tagExclude?.length ||
-    filters.format?.length ||
-    filters.status?.length ||
-    filters.country ||
-    filters.isAdult ||
-    filters.score !== undefined ||
-    filters.popularity !== undefined ||
-    filters.scoreMax !== undefined ||
-    filters.popularityMax !== undefined ||
-    filters.length ||
-    filters.sources?.length ||
-    filters.tagRank !== undefined ||
-    filters.provider !== undefined ||
-    filters.studioId !== undefined ||
-    filters.characterId !== undefined ||
-    filters.decade !== undefined
-  ) {
+  if (getActiveFilters(filterStateFromFilters(filters)).length > 0) {
     return <EmptyFilters clearHref={clearHref} />;
   }
   if (collection === "upcoming") {

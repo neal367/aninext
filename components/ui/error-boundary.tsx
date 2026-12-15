@@ -1,14 +1,17 @@
 "use client";
 
 import { catchError, type ErrorInfo } from "next/error";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { ErrorPanel, RetryButton } from "@/components/ui/error-panel";
-import { AniListError } from "@/lib/anilist-errors";
-import { KIND_COPY, isRetryingKind } from "@/lib/source-error";
+import { KIND_COPY, isRetryingKind, sourceErrorInfo } from "@/lib/source-error";
 
 function RateLimitCountdown({ seconds, onTick }: { seconds: number; onTick: () => void }) {
   const [remaining, setRemaining] = useState(seconds);
+  const tickedRef = useRef(false);
+  // The countdown effect should not restart when the parent passes a new retry
+  // callback; useEffectEvent reads the latest callback from inside the effect.
+  const onCountdownEnd = useEffectEvent(() => onTick());
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -24,8 +27,10 @@ function RateLimitCountdown({ seconds, onTick }: { seconds: number; onTick: () =
   }, []);
 
   useEffect(() => {
-    if (remaining === 0) onTick();
-  }, [remaining, onTick]);
+    if (remaining !== 0 || tickedRef.current) return;
+    tickedRef.current = true;
+    onCountdownEnd();
+  }, [remaining]);
 
   if (remaining <= 0) return null;
   return (
@@ -36,19 +41,18 @@ function RateLimitCountdown({ seconds, onTick }: { seconds: number; onTick: () =
 }
 
 function ErrorFallback(props: { title: string }, { error, retry }: ErrorInfo) {
-  const err = error as Error & { digest?: string };
-  // This label only lands for an error thrown by a Client Component: one thrown
-  // from a Server Component reaches us as a generic message plus a `digest`.
-  // Degraded reads are rendered as <SourceErrorPanel> on the server instead
-  // (features/anime/lib/safe-read.ts) so the copy below still shows up.
-  const anilistErr = err instanceof AniListError ? err : null;
-  const copy = anilistErr ? KIND_COPY[anilistErr.kind] : null;
+  const err = error instanceof Error ? error : new Error(String(error));
+  // This fallback only sees errors that escape a Server/Client boundary. Server
+  // reads usually render <SourceErrorPanel> directly (safe-read.ts); the
+  // structural classifier still handles wrapped/cross-bundle AniList errors
+  // when a Client Component or Server Action throws one.
+  const info = sourceErrorInfo(error);
+  const copy = info ? KIND_COPY[info.kind] : null;
 
   const isMinifiedRscError =
-    typeof err.message === "string" &&
-    (err.message.includes("Minified React error #441") ||
-      err.message.includes("react.dev/errors/441") ||
-      err.message.includes("Server Components render"));
+    err.message.includes("Minified React error #441") ||
+    err.message.includes("react.dev/errors/441") ||
+    err.message.includes("Server Components render");
 
   const body =
     copy?.body ??
@@ -56,7 +60,7 @@ function ErrorFallback(props: { title: string }, { error, retry }: ErrorInfo) {
       ? "The source is temporarily unavailable. Try again shortly."
       : err.message || "An unexpected error occurred.");
 
-  const isRateLimited = anilistErr ? isRetryingKind(anilistErr.kind) : false;
+  const isRetrying = info ? isRetryingKind(info.kind) : false;
 
   return (
     <div className="mx-auto flex w-full max-w-2xl items-center justify-center px-1 py-10">
@@ -64,9 +68,9 @@ function ErrorFallback(props: { title: string }, { error, retry }: ErrorInfo) {
         title={copy?.title ?? props.title}
         message={body}
         action={
-          isRateLimited ? (
+          isRetrying ? (
             <RateLimitCountdown
-              seconds={Math.min(anilistErr?.retryAfterSeconds ?? 30, 60)}
+              seconds={Math.min(info?.retryAfterSeconds ?? 30, 60)}
               onTick={() => retry()}
             />
           ) : (

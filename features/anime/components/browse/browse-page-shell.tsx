@@ -39,9 +39,7 @@ export function BrowsePageShell({
       <header>
         <h1 className="display text-[clamp(2.4rem,6vw,4rem)]">{config.pageHeading}</h1>
         <div className="mt-5 sm:mt-6">
-          <Suspense fallback={<nav className="h-9" aria-hidden />}>
-            <CollectionNav mediaType={mediaType} />
-          </Suspense>
+          <CollectionNav activeCollection={collection} mediaType={mediaType} />
         </div>
       </header>
 

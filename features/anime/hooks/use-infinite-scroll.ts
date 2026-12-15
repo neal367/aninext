@@ -10,6 +10,15 @@ type InfiniteScrollOptions = {
   initialHasMore?: boolean;
 };
 
+function isPageResult(value: unknown): value is { hasMore: boolean } {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "hasMore" in value &&
+    typeof value.hasMore === "boolean"
+  );
+}
+
 export function useInfiniteScroll<T>(
   loadPage: (page: number) => Promise<T | void>,
   opts: InfiniteScrollOptions = {},
@@ -21,14 +30,24 @@ export function useInfiniteScroll<T>(
   const lastLoadRef = useRef(0);
   const cooldownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pageRef = useRef(1);
+  const loadMoreRef = useRef<() => void>(() => {});
+
+  const clearCooldown = useCallback(() => {
+    if (cooldownTimerRef.current) {
+      clearTimeout(cooldownTimerRef.current);
+      cooldownTimerRef.current = null;
+    }
+  }, []);
 
   // Only the cooldown timer needs unmount cleanup. State updates after
   // unmount are silent no-ops (React 18+), so no mounted guard is needed.
+  useEffect(() => clearCooldown, [clearCooldown]);
+
+  // A cooldown may span a state change (e.g. hasMore flips to false after the
+  // last page settles); clear it so a stale closure can never fire a request.
   useEffect(() => {
-    return () => {
-      if (cooldownTimerRef.current) clearTimeout(cooldownTimerRef.current);
-    };
-  }, []);
+    if (!hasMore) clearCooldown();
+  }, [hasMore, clearCooldown]);
 
   const loadMore = useCallback(() => {
     if (!hasMore || loadingRef.current) return;
@@ -39,7 +58,7 @@ export function useInfiniteScroll<T>(
       if (!cooldownTimerRef.current) {
         cooldownTimerRef.current = setTimeout(() => {
           cooldownTimerRef.current = null;
-          loadMore();
+          loadMoreRef.current();
         }, LOAD_COOLDOWN_MS - elapsed);
       }
       return;
@@ -60,8 +79,11 @@ export function useInfiniteScroll<T>(
       try {
         const result = await loadPage(nextPage);
 
-        if (result && typeof result === "object" && "hasMore" in result) {
-          setHasMore((result as { hasMore: boolean }).hasMore);
+        if (isPageResult(result)) {
+          // State updates after `await` are not automatically part of the
+          // transition; wrap the async result update so `isPending` stays
+          // coherent and the update remains interruptible.
+          startTransition(() => setHasMore(result.hasMore));
         }
       } catch (cause) {
         // Keep the failed page available for retry instead of skipping it on
@@ -73,6 +95,10 @@ export function useInfiniteScroll<T>(
       }
     });
   }, [hasMore, loadPage, opts.itemsPerPage, opts.maxItems, startTransition]);
+
+  useEffect(() => {
+    loadMoreRef.current = loadMore;
+  }, [loadMore]);
 
   const retry = useCallback(() => {
     setError(null);

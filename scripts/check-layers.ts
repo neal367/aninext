@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, posix, relative } from "node:path";
 
 /**
  * Enforces the dependency direction the codebase is organised around.
@@ -55,11 +55,25 @@ function layerOf(relativePath: string): Layer {
   return "other";
 }
 
-/** `@/features/x` -> "features", `./y` -> null (same-directory, always fine). */
-function importedLayer(specifier: string): Layer | null {
-  const match = /^@\/([^/]+)/.exec(specifier);
-  if (!match) return null;
-  const head = match[1];
+/**
+ * Resolve an internal specifier to a repo-relative layer path.
+ *
+ * Both `@/features/...` aliases and relative imports (`../../lib/...`) count;
+ * external packages and paths outside the repo return null. The original
+ * checker ignored relative paths, which let `lib/env.ts` import a feature
+ * config through `../features/...` without tripping the boundary.
+ */
+function resolveInternalPath(specifier: string, fromFile: string): string | null {
+  if (specifier.startsWith("@/")) return specifier.slice(2);
+  if (!specifier.startsWith(".")) return null;
+  const resolved = posix.normalize(posix.join(posix.dirname(fromFile), specifier));
+  return resolved.startsWith("../") ? null : resolved;
+}
+
+function importedLayer(specifier: string, fromFile: string): Layer | null {
+  const resolved = resolveInternalPath(specifier, fromFile);
+  if (!resolved) return null;
+  const [head] = resolved.split("/");
   if (head === "app" || head === "features" || head === "components" || head === "lib") return head;
   return "other";
 }
@@ -92,9 +106,9 @@ for (const file of walk(ROOT)) {
   for (const match of source.matchAll(IMPORT_PATTERN)) {
     const specifier = match[1];
     if (!specifier) continue;
-    const target = importedLayer(specifier);
-    if (target === null || target === "other") continue;
-    if (!rule.allowed.includes(target)) {
+    const resolved = resolveInternalPath(specifier, relativePath);
+    const target = importedLayer(specifier, relativePath);
+    if (target !== null && target !== "other" && !rule.allowed.includes(target)) {
       violations.push(
         `${relativePath}: ${layer}/ must not import ${target}/ (${rule.description})`,
       );
@@ -106,7 +120,11 @@ for (const file of walk(ROOT)) {
       relativePath.startsWith("features/anime/queries/") ||
       relativePath.startsWith("features/anime/lib/schemas/") ||
       relativePath.startsWith("features/anime/types/");
-    if (isDataLayer && (specifier.includes("/components/") || specifier.startsWith("@/app"))) {
+    if (
+      isDataLayer &&
+      resolved &&
+      (resolved.startsWith("components/") || resolved.startsWith("app/"))
+    ) {
       violations.push(
         `${relativePath}: data layer must not import UI (${specifier}) (pyramid: lib/schemas/types/queries form the base)`,
       );

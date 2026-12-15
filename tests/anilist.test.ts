@@ -575,4 +575,28 @@ describe("anilistFetch — concurrency", () => {
     // so an inequality here cannot detect the limit drifting down.
     expect(stub.peakConcurrency).toBe(3);
   });
+
+  test("a full local queue fails as busy without retrying or calling the origin", async () => {
+    const client = await freshClient();
+    const stub = stubFetch([ok({ done: true })], { delayMs: 20_000 });
+
+    const outcomes = await settleAll(
+      Array.from({ length: 4 }, (_, i) =>
+        client.anilistFetch(`queue-${i}`, {}, 1).then(
+          (value) => ({ ok: true as const, value }),
+          (error: unknown) => ({ ok: false as const, error }),
+        ),
+      ),
+    );
+
+    expect(outcomes.slice(0, 3).every((outcome) => outcome.ok)).toBe(true);
+    const queued = outcomes[3];
+    expect(queued?.ok).toBe(false);
+    if (queued && !queued.ok) {
+      expect(queued.error).toMatchObject({ kind: "busy", name: "AniListError" });
+    }
+    // Three slots + one rejected local waiter; the rejected request never
+    // touched fetch again even though it had a retry available.
+    expect(stub.count).toBe(3);
+  });
 });

@@ -16,7 +16,7 @@ import { EmptyState } from "../shared/empty-state";
 import { AiringAutoScroll } from "./airing-autoscroll";
 import { ScheduleRow, getPhase, isAdultContent } from "./airing-schedule-row";
 
-import type { AiringScheduleNode } from "@/features/anime/types/anime";
+import type { AiringScheduleNode, VisibleAiringSchedule } from "@/features/anime/types/anime";
 import type { Route } from "next";
 
 /**
@@ -43,14 +43,17 @@ export function AiringTimeline({
   const isToday = day === calendarDayNow(offset, new Date(nowSeconds * 1000));
   const timezone = getTimezoneLabel(offset);
 
-  const visible = schedules.filter((schedule) => schedule.media && !isAdultContent(schedule.media));
+  const visible = schedules.filter(
+    (schedule): schedule is VisibleAiringSchedule =>
+      schedule.media !== undefined && !isAdultContent(schedule.media),
+  );
   const filtered =
     formatFilter === "ALL"
       ? visible
-      : visible.filter((schedule) => schedule.media?.format === formatFilter);
+      : visible.filter((schedule) => schedule.media.format === formatFilter);
   const sorted = [...filtered].sort((a, b) => a.airingAt - b.airingAt);
 
-  const bandMap = new Map<number, AiringScheduleNode[]>();
+  const bandMap = new Map<number, VisibleAiringSchedule[]>();
   for (const schedule of sorted) {
     const hour = hourInOffset(schedule.airingAt, offset);
     const list = bandMap.get(hour) ?? [];
@@ -195,7 +198,7 @@ export function AiringTimeline({
               <div>
                 {band.items.map((item) => (
                   <ScheduleRow
-                    key={`${item.media!.id}-${item.episode}`}
+                    key={`${item.media.id}-${item.episode}`}
                     item={item}
                     now={nowSeconds}
                     offsetMinutes={offset}

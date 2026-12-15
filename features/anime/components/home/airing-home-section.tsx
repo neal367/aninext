@@ -15,11 +15,17 @@ import { SectionHeader } from "../shared/section-header";
 
 import type { AiringScheduleNode } from "@/features/anime/types/anime";
 
-export function AiringHomeSection({ schedules }: { schedules: AiringScheduleNode[] }) {
+export function AiringHomeSection({
+  schedules,
+  initialNow,
+}: {
+  schedules: AiringScheduleNode[];
+  initialNow: number;
+}) {
   "use memo";
-  // A single Date.now() at render froze every countdown on this strip until the
-  // section happened to re-render; the airing views already tick on useNow.
-  const now = useNow();
+  // `initialNow` comes from the Server Component request clock so hydration
+  // matches the server markup; useNow then ticks on the shared browser clock.
+  const now = useNow(initialNow);
 
   const upcoming = useMemo(
     () =>

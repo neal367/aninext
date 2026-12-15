@@ -7,14 +7,10 @@ import { Suspense, use } from "react";
 import { browser } from "react-dom";
 
 import { Button } from "@/components/ui/button";
+import { isBrowseCollectionPath } from "@/lib/collection-routes";
 import { cn } from "@/lib/utils";
 
 const SHOW_AFTER_PX = 600;
-
-// Browse collections have their own page-rail navigation — the floating
-// button stays out of the way there and shows everywhere else.
-const BROWSE_RE =
-  /^\/(?:anime\/(trending|popular|top100|upcoming|alltimepopular|seasonal)|manga\/(trending|popular|top100|upcoming|newest))(\/|$)/;
 
 /** Floating button that appears after scrolling down, jumping back to top. */
 export function ScrollToTopButton() {
@@ -50,7 +46,9 @@ function ScrollToTopButtonContent() {
     };
   }, []);
 
-  if (BROWSE_RE.test(pathname)) return null;
+  // Browse collections have their own page-rail navigation — the floating
+  // button stays out of the way there and shows everywhere else.
+  if (isBrowseCollectionPath(pathname)) return null;
 
   return (
     <Button

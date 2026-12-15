@@ -62,7 +62,7 @@ const SORT_BY_PARAM = new Map<string, MediaSort>(
   FILTER_SORTS.map(({ param, value }) => [param, value] as const),
 );
 
-const SORT_PARAM_BY_VALUE = new Map(
+const SORT_PARAM_BY_VALUE = new Map<string, string>(
   FILTER_SORTS.map(({ param, value }) => [value, param] as const),
 );
 
@@ -311,15 +311,15 @@ const LOWERCASE_PARAM_KEYS = new Set([
  * links shared before this rule still resolve to the same filters.
  */
 export function filterParamValue(key: string, value: string): string {
-  if (key === "sort") return SORT_PARAM_BY_VALUE.get(value as MediaSort) ?? value;
+  if (key === "sort") return SORT_PARAM_BY_VALUE.get(value) ?? value;
   return LOWERCASE_PARAM_KEYS.has(key) ? value.toLowerCase() : value;
 }
 
 /** Whether a stored query value denotes the same filter as `value`. */
 export function isSameFilterParam(key: string, stored: string, value: string): boolean {
   if (key === "sort") {
-    const storedParam = SORT_PARAM_BY_VALUE.get(stored as MediaSort) ?? stored;
-    const valueParam = SORT_PARAM_BY_VALUE.get(value as MediaSort) ?? value;
+    const storedParam = SORT_PARAM_BY_VALUE.get(stored) ?? stored;
+    const valueParam = SORT_PARAM_BY_VALUE.get(value) ?? value;
     return storedParam === valueParam;
   }
   return LOWERCASE_PARAM_KEYS.has(key)

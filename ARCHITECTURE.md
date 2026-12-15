@@ -54,37 +54,30 @@ app/
   icon.tsx  manifest.ts  robots.ts  # Metadata routes
   sitemap.ts                        # Static: routes + capped anime/manga detail pages
   (browse)/
+    (landing)/
+      [facet]/[value]/page.tsx      # genre/country/format/source/year/decade/tag landings
+    (community)/
+      reviews/  review/[id]/        # review index + full review
+      threads/  thread/[id]/        # forum index + thread detail
+      activity/  recommendations/  rankings/
+    (people)/
+      character/top/  staff/top/  studio/top/   # most-favourited rankings
+      character/[id]/  staff/[id]/  studio/[id]/ # entity profiles
     anime/
-      page.tsx                      # /anime → permanentRedirect('/anime/trending')
-      trending/     page.tsx  layout.tsx
-      popular/      page.tsx  layout.tsx
-      top100/       page.tsx  layout.tsx
-      upcoming/     page.tsx  layout.tsx
-      alltimepopular/ page.tsx layout.tsx
-      seasonal/     page.tsx  layout.tsx
+      collections/[collection]/page.tsx  # canonical /anime/{collection} via next.config rewrite
       [id]/
         page.tsx                    # /anime/[id] — detail page
-        franchise/ cast/ episodes/ reviews/  # sub-pages of the detail graph
+        [section]/page.tsx          # cast/episodes/franchise/reviews sub-pages
         calendar.ics/route.ts       # /anime/[id]/calendar.ics — episode feed
         not-found.tsx
     manga/
-      page.tsx                      # /manga → permanentRedirect('/manga/trending')
-      trending/ popular/ top100/ upcoming/ newest/   # page.tsx + layout.tsx each
+      collections/[collection]/page.tsx
       [id]/
-        page.tsx  franchise/page.tsx  cast/page.tsx  reviews/page.tsx
+        page.tsx  [section]/page.tsx
         not-found.tsx
     airing/                         # page.tsx → redirect; [day]/page.tsx schedule
-    character/top/  staff/top/  studio/top/   # most-favourited rankings
-    character/[id]/  staff/[id]/  studio/[id]/   # entity profiles
-    genre/[genre]/  country/[country]/  format/[format]/  source/[source]/
-    year/[year]/  decade/[decade]/           # release archives
     search/page.tsx                 # /search — typed, filterable search
-    review/[id]/  reviews/          # review pages + index
-    rankings/page.tsx               # seasonal anime/manga rankings
-    recommendations/page.tsx        # community recommendation pairs
-    activity/page.tsx               # global activity feed
-    threads/page.tsx  thread/[id]/page.tsx  # forum index + thread detail
-    user/[name]/                    # profile + favourites/ + activity/ sub-pages
+    user/[name]/                    # profile + [tab]/page.tsx (activity/favourites)
 
 features/
   anime/

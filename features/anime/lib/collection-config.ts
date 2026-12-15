@@ -1,3 +1,5 @@
+import { ANIME_COLLECTION_IDS, MANGA_COLLECTION_IDS } from "@/lib/collection-routes";
+
 import type {
   AnimeCollection,
   BrowseCollection,
@@ -87,14 +89,7 @@ export const COLLECTIONS: Record<AnimeCollection, CollectionConfig> = {
   },
 };
 
-const COLLECTION_ORDER: AnimeCollection[] = [
-  "trending",
-  "popular",
-  "top100",
-  "upcoming",
-  "alltimepopular",
-  "seasonal",
-];
+const COLLECTION_ORDER: readonly AnimeCollection[] = ANIME_COLLECTION_IDS;
 
 export const MANGA_COLLECTIONS: Record<MangaCollection, CollectionConfig> = {
   trending: {
@@ -150,13 +145,7 @@ export const MANGA_COLLECTIONS: Record<MangaCollection, CollectionConfig> = {
   },
 };
 
-const MANGA_COLLECTION_ORDER: MangaCollection[] = [
-  "trending",
-  "popular",
-  "top100",
-  "upcoming",
-  "newest",
-];
+const MANGA_COLLECTION_ORDER: readonly MangaCollection[] = MANGA_COLLECTION_IDS;
 
 export const COLLECTION_NAV_ITEMS = COLLECTION_ORDER.map((id) => ({
   id,

@@ -22,7 +22,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Derive TypeScript types from validators with `typeof T.infer`; don't hand-write a parallel interface.
 - ArkType definitions are precompiled by `@ark/aot` during `next build`. Fix precompile errors at the definition; don't use `allowUnsafe` or `runtime: "arktype"` to bypass them.
 - `bun run check:ark` checks precompilability without a full build.
-- The ArkType agent skill is installed at `.agents/skills/arktype` (via `bunx arktype skill install`, version-matched to the installed package; `ark.json` at repo root points the plugin at `features/anime/lib/arktype.config.ts`). Authoritative guidance: https://arktype.io/docs/agents.md — fix each precompile error as its last line says; never bypass with `allowUnsafe` or `runtime: "arktype"`.
+- The ArkType agent skill is installed at `.agents/skills/arktype` (via `bunx arktype skill install`, version-matched to the installed package; `ark.json` at repo root points the plugin at `lib/arktype.config.ts`). Authoritative guidance: https://arktype.io/docs/agents.md — fix each precompile error as its last line says; never bypass with `allowUnsafe` or `runtime: "arktype"`.
 
 ## Research first
 

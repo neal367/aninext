@@ -119,8 +119,9 @@ describe("calendarDayToUtc", () => {
     expect(date?.toISOString()).toBe("2026-09-13T00:00:00.000Z");
   });
 
-  test("returns null for junk", () => {
+  test("returns null for junk and impossible calendar dates", () => {
     expect(calendarDayToUtc("junk")).toBeNull();
+    expect(calendarDayToUtc("2026-02-30")).toBeNull();
   });
 });
 

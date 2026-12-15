@@ -1,4 +1,4 @@
-import "./arktype.config";
+import "@/lib/arktype.config";
 
 /**
  * Public barrel for AniList response schemas. Definitions live in

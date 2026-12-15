@@ -95,7 +95,7 @@ export function EntityPicker({
               setOptions(null);
               return;
             }
-            search(next);
+            search.run(next);
           }}
           className="h-9 w-full rounded-[2px] border border-border-soft bg-surface-1 pl-8 pr-2.5 font-mono text-[0.8125rem] text-foreground outline-none placeholder:text-muted-foreground focus-ring disabled:opacity-50"
         />

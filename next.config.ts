@@ -1,5 +1,6 @@
 import { withPrecompile } from "@ark/aot/turbopack";
 
+import { collectionIdPattern } from "./lib/collection-routes";
 import { contentSecurityPolicy } from "./lib/content-security-policy";
 
 import type { NextConfig } from "next";
@@ -97,11 +98,11 @@ const nextConfig: NextConfig = {
     return {
       beforeFiles: [
         {
-          source: "/anime/:collection(trending|popular|top100|upcoming|alltimepopular|seasonal)",
+          source: `/anime/:collection(${collectionIdPattern("ANIME")})`,
           destination: "/anime/collections/:collection",
         },
         {
-          source: "/manga/:collection(trending|popular|top100|upcoming|newest)",
+          source: `/manga/:collection(${collectionIdPattern("MANGA")})`,
           destination: "/manga/collections/:collection",
         },
       ],

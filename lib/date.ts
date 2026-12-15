@@ -158,6 +158,9 @@ export function isValidCalendarDay(day: string): boolean {
  * different day than the one the URL names. Parse and format in UTC instead.
  */
 export function calendarDayToUtc(day: string): Date | null {
+  // `new Date("2026-02-30T00:00:00Z")` rolls over to March 2 instead of
+  // returning an invalid date, so validate the calendar day first.
+  if (!isValidCalendarDay(day)) return null;
   const date = new Date(`${day}T00:00:00Z`);
   return Number.isFinite(date.getTime()) ? date : null;
 }

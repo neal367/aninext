@@ -16,18 +16,18 @@ import { cn } from "@/lib/utils";
 
 import { FILTER_ADULT_GENRES } from "../../lib/filter-constants";
 
-import type { AiringScheduleNode } from "@/features/anime/types/anime";
+import type { AiringScheduleNode, VisibleAiringSchedule } from "@/features/anime/types/anime";
 
 export function ScheduleRow({
   item,
   now,
   offsetMinutes,
 }: {
-  item: AiringScheduleNode;
+  item: VisibleAiringSchedule;
   now: number;
   offsetMinutes?: number | undefined;
 }) {
-  const media = item.media!;
+  const media = item.media;
   const title = getTitle(media.title);
   const phase = getPhase(item.airingAt, now);
   const isLive = phase === "live";
@@ -39,7 +39,7 @@ export function ScheduleRow({
       ? Math.min(100, Math.round((item.episode / media.episodes) * 100))
       : null;
 
-  if (phase === "aired" && !isLive) {
+  if (phase === "aired") {
     return (
       <Link
         href={animeHref(media.id)}

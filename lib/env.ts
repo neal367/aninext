@@ -1,4 +1,4 @@
-import "../features/anime/lib/arktype.config";
+import "./arktype.config";
 import { type } from "arktype";
 
 /**

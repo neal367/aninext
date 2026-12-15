@@ -24,7 +24,9 @@ export const SEARCH_TYPE_TABS: readonly { value: SearchType; label: string }[] =
   { value: "users", label: "Users" },
 ];
 
-const TYPE_VALUES = new Set(SEARCH_TYPE_TABS.map((tab) => tab.value));
+function isSearchType(value: string): value is SearchType {
+  return SEARCH_TYPE_TABS.some((tab) => tab.value === value);
+}
 
 function firstString(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -35,7 +37,7 @@ export function parseSearchParams(
 ): SearchParamsState {
   const query = (firstString(searchParams["q"]) ?? "").trim().slice(0, MAX_SEARCH_CHARS);
   const rawType = (firstString(searchParams["type"]) ?? "").trim().toLowerCase();
-  const type = (TYPE_VALUES.has(rawType as SearchType) ? rawType : "all") as SearchType;
+  const type = isSearchType(rawType) ? rawType : "all";
 
   const pageValue = firstString(searchParams["page"]) ?? "";
   const page = /^\d+$/.test(pageValue) ? Math.min(100, Math.max(1, Number(pageValue))) : 1;
