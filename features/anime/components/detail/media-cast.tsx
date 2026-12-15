@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 
 import { MediaImage } from "@/components/ui/media-image";
 import { SourceErrorPanel } from "@/components/ui/source-error";
-import { getMediaCast, getMediaHeader } from "@/features/anime/anime-queries";
+import { getMediaCast } from "@/features/anime/anime-queries";
 import { getMediaCover, getMediaTitle } from "@/features/anime/lib/media-helpers";
 import { safeRead } from "@/features/anime/lib/safe-read";
 import { mediaCastHref, mediaHref } from "@/lib/routes";
@@ -23,16 +23,10 @@ export async function MediaCastSection({
 }) {
   if (id === null) notFound();
 
-  const [headerResult, castResult] = await Promise.all([
-    safeRead(() => getMediaHeader(id, mediaType)),
-    safeRead(() => getMediaCast(id, mediaType, page)),
-  ]);
-  if ("error" in headerResult) return <SourceErrorPanel info={headerResult.error} />;
-  if ("error" in castResult) return <SourceErrorPanel info={castResult.error} />;
-  if (!headerResult.data) notFound();
-
-  const media = headerResult.data;
-  const { edges, pageInfo } = castResult.data;
+  const result = await safeRead(() => getMediaCast(id, mediaType, page));
+  if ("error" in result) return <SourceErrorPanel info={result.error} />;
+  const { media, edges, pageInfo } = result.data;
+  if (!media) notFound();
   const title = getMediaTitle(media);
   const cover = getMediaCover(media, "medium");
   const totalPages = Math.max(1, Math.ceil(pageInfo.total / 50));

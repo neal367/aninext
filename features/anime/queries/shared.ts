@@ -3,6 +3,16 @@ import { stripHtml } from "../lib/media-helpers";
 
 import type { Media } from "../types/anime";
 
+/** Header fields needed for back-links, covers, and metadata on media subpages. */
+export const MEDIA_SECTION_HEADER_FIELDS = `
+  id
+  type
+  title { romaji english native userPreferred }
+  coverImage { extraLarge large medium color }
+  bannerImage
+  genres
+`;
+
 export const MEDIA_SUMMARY_FIELDS = `
   id
   type

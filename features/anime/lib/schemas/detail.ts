@@ -202,6 +202,7 @@ export const airingDayBatchResponseSchema = type({
 });
 
 export const mediaReviewsResponseSchema = type({
+  media: mediaSchema.or("null").pipe((value) => value ?? null),
   Page: type({
     pageInfo,
     reviews: review
@@ -214,7 +215,7 @@ export const mediaReviewsResponseSchema = type({
 
 export const mediaCastResponseSchema = type({
   Media: type({
-    id: "number.integer",
+    ...mediaDefinition,
     characters: type({
       "pageInfo?": pageInfo,
       "edges?": characterEdge
@@ -238,6 +239,7 @@ export const mediaEpisodesResponseSchema = type({
     id: "number.integer",
     title,
     coverImage: cover,
+    "bannerImage?": optionalString,
     "status?": mediaStatus,
     "episodes?": optionalNumber,
     "nextAiringEpisode?": nextAiringEpisode,

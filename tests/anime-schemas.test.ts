@@ -42,6 +42,9 @@ import {
   recommendationsResponseSchema,
   browseByCharacterResponseSchema,
   browseByStudioResponseSchema,
+  browseVocabularyResponseSchema,
+  mediaCastResponseSchema,
+  mediaReviewsResponseSchema,
   threadDetailResponseSchema,
   threadsResponseSchema,
 } from "@/features/anime/lib/anime-schemas";
@@ -814,6 +817,48 @@ describe("AniList schemas", () => {
       Page: { media: [{ id: 21 }, null, { id: 22 }] },
     });
     expect(parsed.Page.media.map((media) => media.id)).toEqual([21, 22]);
+  });
+
+  test("parses batched browse vocabulary", () => {
+    const parsed = parseAniList(browseVocabularyResponseSchema, {
+      MediaTagCollection: [
+        { name: "Isekai", category: "Theme-Fantasy", isAdult: false },
+        { name: "Hentai", category: "Theme", isAdult: true },
+        null,
+      ],
+      ExternalLinkSourceCollection: [
+        { id: 1, site: "Crunchyroll", type: "STREAMING" },
+        { id: 2, site: "Official", type: "INFO" },
+        null,
+      ],
+    });
+    expect(parsed.MediaTagCollection).toHaveLength(2);
+    expect(parsed.ExternalLinkSourceCollection).toHaveLength(2);
+    expect(parsed.ExternalLinkSourceCollection[0]?.site).toBe("Crunchyroll");
+  });
+
+  test("parses cast and review subpage queries with their shared media header", () => {
+    const cast = parseAniList(mediaCastResponseSchema, {
+      Media: {
+        ...media,
+        characters: {
+          pageInfo: { total: 0, hasNextPage: false },
+          edges: [],
+        },
+      },
+    });
+    expect(cast.Media?.title).toEqual({ romaji: "ONE PIECE", english: "ONE PIECE" });
+    expect(cast.Media?.characters.pageInfo.hasNextPage).toBe(false);
+
+    const reviews = parseAniList(mediaReviewsResponseSchema, {
+      media,
+      Page: {
+        pageInfo: { total: 0, hasNextPage: false },
+        reviews: [],
+      },
+    });
+    expect(reviews.media?.id).toBe(21);
+    expect(reviews.Page.reviews).toEqual([]);
   });
 
   test("parses sitemap title buckets and drops null media", () => {

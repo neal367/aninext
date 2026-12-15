@@ -14,9 +14,12 @@ import {
   reviewResponseSchema,
   reviewsIndexResponseSchema,
 } from "../lib/anime-schemas";
+import { MEDIA_SECTION_HEADER_FIELDS } from "./shared";
 
 import type {
+  Media,
   MediaReviewSort,
+  MediaType,
   ActivityItem,
   ActivityTypeParam,
   Review,
@@ -91,7 +94,10 @@ export async function getReview(id: number): Promise<Review | null> {
 }
 
 const MEDIA_REVIEWS_QUERY = `
-  query MediaReviews($id: Int, $page: Int, $sort: ReviewSort) {
+  query MediaReviews($id: Int, $type: MediaType, $page: Int, $sort: ReviewSort) {
+    media: Media(id: $id, type: $type) {
+      ${MEDIA_SECTION_HEADER_FIELDS}
+    }
     Page(page: $page, perPage: 24) {
       pageInfo { hasNextPage total }
       reviews(mediaId: $id, sort: [$sort]) {
@@ -119,9 +125,14 @@ const MEDIA_REVIEW_SORTS = {
 /** Every review of one title, paginated — the detail batch only carries three. */
 export async function getMediaReviews(
   mediaId: number,
+  mediaType: MediaType,
   sort: MediaReviewSort = "rating",
   page = 1,
-): Promise<{ items: Review[]; pageInfo: { total: number; hasNextPage: boolean } }> {
+): Promise<{
+  media: Media | null;
+  items: Review[];
+  pageInfo: { total: number; hasNextPage: boolean };
+}> {
   "use cache: remote";
   const currentPage = Number.isSafeInteger(page) && page > 0 ? page : 1;
   cacheTag(
@@ -134,12 +145,17 @@ export async function getMediaReviews(
 
   const data = await anilistFetch<unknown>(MEDIA_REVIEWS_QUERY, {
     id: mediaId,
+    type: mediaType,
     page: currentPage,
     sort: MEDIA_REVIEW_SORTS[sort],
   });
   const parsed = parseAniList(mediaReviewsResponseSchema, data);
 
-  return { items: parsed.Page.reviews, pageInfo: parsed.Page.pageInfo };
+  return {
+    media: parsed.media,
+    items: parsed.Page.reviews,
+    pageInfo: parsed.Page.pageInfo,
+  };
 }
 
 const ACTIVITY_FEED_QUERY = `

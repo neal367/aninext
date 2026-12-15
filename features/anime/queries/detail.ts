@@ -20,7 +20,7 @@ import {
 } from "../lib/anime-schemas";
 import { compareFranchiseNodes, type FranchiseEntry } from "../lib/franchise";
 import { stripHtml } from "../lib/media-helpers";
-import { MEDIA_SUMMARY_FIELDS } from "./shared";
+import { MEDIA_SECTION_HEADER_FIELDS, MEDIA_SUMMARY_FIELDS } from "./shared";
 
 import type {
   AiringScheduleNode,
@@ -141,7 +141,7 @@ const CAST_CHARACTERS_SUBFIELDS = `
 const MEDIA_CAST_QUERY = `
   query MediaCast($id: Int, $page: Int, $type: MediaType) {
     Media(id: $id, type: $type) {
-      id
+      ${MEDIA_SECTION_HEADER_FIELDS}
       characters(page: $page, perPage: 50, sort: [ROLE, RELEVANCE]) {
         pageInfo { total hasNextPage }
         ${CAST_CHARACTERS_SUBFIELDS}
@@ -155,7 +155,11 @@ export async function getMediaCast(
   id: number,
   mediaType: MediaType,
   page = 1,
-): Promise<{ edges: CharacterEdge[]; pageInfo: { total: number; hasNextPage: boolean } }> {
+): Promise<{
+  media: Media | null;
+  edges: CharacterEdge[];
+  pageInfo: { total: number; hasNextPage: boolean };
+}> {
   "use cache: remote";
   const currentPage = Number.isSafeInteger(page) && page > 0 ? page : 1;
   cacheTag(
@@ -174,6 +178,7 @@ export async function getMediaCast(
   const parsed = parseAniList(mediaCastResponseSchema, data);
 
   return {
+    media: parsed.Media,
     edges: parsed.Media ? compactEdges(parsed.Media.characters.edges) : [],
     pageInfo: parsed.Media?.characters.pageInfo ?? { total: 0, hasNextPage: false },
   };
@@ -530,6 +535,7 @@ const FRANCHISE_MEDIA_FIELDS = `
   type
   title { romaji english userPreferred }
   coverImage { large medium color }
+  bannerImage
   format
   seasonYear
   episodes
@@ -754,6 +760,7 @@ const MEDIA_EPISODES_QUERY = `
       id
       title { romaji english userPreferred }
       coverImage { medium large }
+      bannerImage
       status
       episodes
       nextAiringEpisode { episode airingAt timeUntilAiring }

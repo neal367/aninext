@@ -5,12 +5,13 @@ import { contentSecurityPolicy } from "./lib/content-security-policy";
 
 import type { NextConfig } from "next";
 
-// CDN policies mirror the cacheLife windows below. The long stale-while-revalidate
-// windows keep serving cached pages while Vercel refreshes in the background or
-// while AniList is unavailable, instead of every traffic spike reaching the
-// function and origin budget.
-const CDN_PAGE_CACHE = "public, max-age=0, s-maxage=3600, stale-while-revalidate=2592000";
-const CDN_DETAIL_CACHE = "public, max-age=0, s-maxage=21600, stale-while-revalidate=7776000";
+// CDN policies mirror the cacheLife windows below. Freshness windows are kept
+// long enough to cut function/origin refreshes to a few times per day; the long
+// stale-while-revalidate tails keep serving cached pages while Vercel refreshes
+// in the background or while AniList is unavailable.
+const CDN_HOME_CACHE = "public, max-age=0, s-maxage=21600, stale-while-revalidate=2592000";
+const CDN_DETAIL_CACHE = "public, max-age=0, s-maxage=86400, stale-while-revalidate=7776000";
+const CDN_STATIC_CACHE = "public, max-age=0, s-maxage=604800, stale-while-revalidate=7776000";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -55,15 +56,14 @@ const nextConfig: NextConfig = {
     // so background refreshes still keep data fresh when the origin is healthy.
     // `stale` is the client-side router cache window; larger windows cut repeat
     // server requests during a long browsing session.
-    trending: { stale: 1800, revalidate: 3600, expire: 2592000 }, // 30d
-    home: { stale: 1800, revalidate: 3600, expire: 2592000 },
-    static: { stale: 21600, revalidate: 43200, expire: 7776000 }, // 90d
-    airing: { stale: 1800, revalidate: 3600, expire: 2592000 },
+    trending: { stale: 1800, revalidate: 21600, expire: 2592000 }, // 6h refresh, 30d fallback
+    home: { stale: 1800, revalidate: 21600, expire: 2592000 },
+    static: { stale: 21600, revalidate: 604800, expire: 7776000 }, // 7d refresh, 90d fallback
+    airing: { stale: 1800, revalidate: 14400, expire: 2592000 }, // 4h refresh
     max: { stale: 86400, revalidate: 604800, expire: 7776000 },
-    // Detail pages are long-tail: keep them cached for 90 days and revalidate
-    // every 6 hours; a reader who moves between titles reuses the segment for an
-    // hour instead of re-requesting it.
-    detail: { stale: 3600, revalidate: 21600, expire: 7776000 },
+    // Detail pages are long-tail: refresh once a day and keep serving the last
+    // good payload for 90 days.
+    detail: { stale: 3600, revalidate: 86400, expire: 7776000 },
   },
   experimental: {
     agentUpgrade: "security",
@@ -116,11 +116,9 @@ const nextConfig: NextConfig = {
   },
 
   async headers() {
-    // A page cannot be fresher than the data behind it: the collections
-    // revalidate hourly and detail pages every six hours, so a CDN entry that
-    // expires after ten minutes only sends a request back to the function for
-    // content that is still current. Each rule below matches its route's own
-    // cacheLife window instead.
+    // Each rule below matches its route's own cacheLife refresh window so a CDN
+    // expiry never calls the function more often than the origin refresh cadence;
+    // the long stale-while-revalidate tails cover refreshes and outages.
     // (/airing is absent on purpose: its day comes from the tz_offset cookie.)
     return [
       {
@@ -128,7 +126,7 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: "Vercel-CDN-Cache-Control",
-            value: CDN_PAGE_CACHE,
+            value: CDN_HOME_CACHE,
           },
         ],
       },
@@ -137,7 +135,7 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: "Vercel-CDN-Cache-Control",
-            value: CDN_PAGE_CACHE,
+            value: CDN_HOME_CACHE,
           },
         ],
       },
@@ -146,7 +144,7 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: "Vercel-CDN-Cache-Control",
-            value: CDN_PAGE_CACHE,
+            value: CDN_HOME_CACHE,
           },
         ],
       },
@@ -193,7 +191,7 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: "Vercel-CDN-Cache-Control",
-            value: CDN_PAGE_CACHE,
+            value: CDN_HOME_CACHE,
           },
         ],
       },
@@ -202,7 +200,7 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: "Vercel-CDN-Cache-Control",
-            value: CDN_PAGE_CACHE,
+            value: CDN_HOME_CACHE,
           },
         ],
       },
@@ -220,7 +218,7 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: "Vercel-CDN-Cache-Control",
-            value: CDN_PAGE_CACHE,
+            value: CDN_STATIC_CACHE,
           },
         ],
       },
@@ -229,7 +227,7 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: "Vercel-CDN-Cache-Control",
-            value: CDN_PAGE_CACHE,
+            value: CDN_DETAIL_CACHE,
           },
         ],
       },
@@ -238,7 +236,7 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: "Vercel-CDN-Cache-Control",
-            value: CDN_PAGE_CACHE,
+            value: CDN_DETAIL_CACHE,
           },
         ],
       },
@@ -247,7 +245,7 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: "Vercel-CDN-Cache-Control",
-            value: CDN_PAGE_CACHE,
+            value: CDN_STATIC_CACHE,
           },
         ],
       },
@@ -274,7 +272,7 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: "Vercel-CDN-Cache-Control",
-            value: CDN_PAGE_CACHE,
+            value: CDN_HOME_CACHE,
           },
         ],
       },

@@ -3,8 +3,12 @@ import { animeHref, characterHref, mangaHref, staffHref, studioHref } from "@/li
 import {
   getAnimePageBatch,
   getCharacterProfile,
+  getFranchise,
   getMangaPageBatch,
+  getMediaCast,
+  getMediaEpisodes,
   getMediaHeader,
+  getMediaReviews,
   getReview,
   getStaffProfile,
   getStudioProfile,
@@ -12,8 +16,14 @@ import {
 } from "./anime-queries";
 import { getTitle, stripHtml } from "./lib/media-helpers";
 
-import type { MediaType } from "./types/anime";
+import type { MediaTitle, MediaType } from "./types/anime";
 import type { Metadata } from "next";
+
+interface MetadataMedia {
+  title: MediaTitle;
+  bannerImage?: string | undefined;
+  description?: string | undefined;
+}
 
 function profileMetadata({
   title,
@@ -58,17 +68,39 @@ export interface MediaMetadataSuffix {
  * franchise, episodes). One cached batch read serves every variant; AniList
  * failures degrade to empty metadata so the page renders its own error state.
  */
+async function mediaForMetadata(
+  id: number,
+  mediaType: MediaType,
+  suffix: MediaMetadataSuffix | undefined,
+): Promise<MetadataMedia | null> {
+  if (!suffix) {
+    return mediaType === "MANGA"
+      ? (await getMangaPageBatch(id)).media
+      : (await getAnimePageBatch(id)).media;
+  }
+  // Reuse the same cached query the subpage body reads instead of fetching a
+  // separate header + section pair on a cold subpage.
+  switch (suffix.path) {
+    case "/cast":
+      return (await getMediaCast(id, mediaType, 1)).media;
+    case "/episodes":
+      return getMediaEpisodes(id);
+    case "/franchise":
+      return (await getFranchise(id, mediaType)).media;
+    case "/reviews":
+      return (await getMediaReviews(id, mediaType)).media;
+    default:
+      return getMediaHeader(id, mediaType);
+  }
+}
+
 export async function mediaMetadata(
   id: number,
   mediaType: MediaType,
   suffix?: MediaMetadataSuffix | undefined,
 ): Promise<Metadata> {
   try {
-    const media = suffix
-      ? await getMediaHeader(id, mediaType)
-      : mediaType === "MANGA"
-        ? (await getMangaPageBatch(id)).media
-        : (await getAnimePageBatch(id)).media;
+    const media = await mediaForMetadata(id, mediaType, suffix);
     if (!media) return {};
 
     const baseTitle = getTitle(media.title);

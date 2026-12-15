@@ -30,20 +30,30 @@ export const externalLinkSource = type({
   "type?": optionalString,
 });
 
+const externalLinkSourceList = externalLinkSource
+  .or("null")
+  .array()
+  .or("null")
+  .pipe((value) => compact(value));
+
+const tagOptionList = tagOption
+  .or("null")
+  .array()
+  .or("null")
+  .pipe((value) => compact(value));
+
 export const externalLinkSourcesResponseSchema = type({
-  ExternalLinkSourceCollection: externalLinkSource
-    .or("null")
-    .array()
-    .or("null")
-    .pipe((value) => compact(value)),
+  ExternalLinkSourceCollection: externalLinkSourceList,
 });
 
 export const tagCollectionResponseSchema = type({
-  MediaTagCollection: tagOption
-    .or("null")
-    .array()
-    .or("null")
-    .pipe((value) => compact(value)),
+  MediaTagCollection: tagOptionList,
+});
+
+/** One batched request for both browse filter vocabularies. */
+export const browseVocabularyResponseSchema = type({
+  MediaTagCollection: tagOptionList,
+  ExternalLinkSourceCollection: externalLinkSourceList,
 });
 
 export const sitemapIdsResponseSchema = type({

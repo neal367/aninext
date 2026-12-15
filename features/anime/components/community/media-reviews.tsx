@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { Crossfade } from "@/components/ui/crossfade";
 import { MediaImage } from "@/components/ui/media-image";
 import { SourceErrorPanel } from "@/components/ui/source-error";
-import { getMediaHeader, getMediaReviews } from "@/features/anime/anime-queries";
+import { getMediaReviews } from "@/features/anime/anime-queries";
 import { getMediaCover, getMediaTitle } from "@/features/anime/lib/media-helpers";
 import { safeRead } from "@/features/anime/lib/safe-read";
 import { mediaHref, mediaReviewsHref } from "@/lib/routes";
@@ -35,16 +35,10 @@ export async function MediaReviewsSection({
 }) {
   if (id === null) notFound();
 
-  const [headerResult, reviewsResult] = await Promise.all([
-    safeRead(() => getMediaHeader(id, mediaType)),
-    safeRead(() => getMediaReviews(id, sort, page)),
-  ]);
-  if ("error" in headerResult) return <SourceErrorPanel info={headerResult.error} />;
-  if ("error" in reviewsResult) return <SourceErrorPanel info={reviewsResult.error} />;
-  if (!headerResult.data) notFound();
-
-  const media = headerResult.data;
-  const { items, pageInfo } = reviewsResult.data;
+  const result = await safeRead(() => getMediaReviews(id, mediaType, sort, page));
+  if ("error" in result) return <SourceErrorPanel info={result.error} />;
+  const { media, items, pageInfo } = result.data;
+  if (!media) notFound();
   const title = getMediaTitle(media);
   const cover = getMediaCover(media, "medium");
   const totalPages = Math.max(1, Math.ceil(pageInfo.total / 24));

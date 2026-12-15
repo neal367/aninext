@@ -2,7 +2,7 @@ import { Suspense } from "react";
 
 import { PageTransition, RevealSuspense } from "@/components/ui/crossfade";
 import { ErrorBoundary, InlineErrorBoundary } from "@/components/ui/error-boundary";
-import { getExternalLinkSources, getTagCollection } from "@/features/anime/anime-queries";
+import { getBrowseVocabulary, type BrowseVocabulary } from "@/features/anime/anime-queries";
 import { ActiveFilters } from "@/features/anime/components/browse/active-filters";
 import { CollectionNav } from "@/features/anime/components/browse/collection-nav";
 import { FilterPanel, FilterPanelFallback } from "@/features/anime/components/browse/filter-panel";
@@ -15,13 +15,7 @@ import { safeRead } from "@/features/anime/lib/safe-read";
 
 import { BrowseToolbar } from "./browse-toolbar";
 
-import type {
-  AnimeFilters,
-  BrowseCollection,
-  ExternalLinkSourceOption,
-  MediaType,
-  TagOption,
-} from "@/features/anime/types/anime";
+import type { AnimeFilters, BrowseCollection, MediaType } from "@/features/anime/types/anime";
 
 export function BrowsePageShell({
   collection,
@@ -77,23 +71,16 @@ export function BrowsePageShell({
   );
 }
 
-async function getTags(): Promise<TagOption[]> {
-  try {
-    const result = await safeRead(() => getTagCollection());
-    return "data" in result ? result.data : [];
-  } catch {
-    // A failed cache read must not take down the whole browse route; tags are
-    // an optional facet.
-    return [];
-  }
-}
+const EMPTY_VOCABULARY: BrowseVocabulary = { tags: [], providers: [] };
 
-async function getProviders(): Promise<ExternalLinkSourceOption[]> {
+async function getVocabulary(): Promise<BrowseVocabulary> {
   try {
-    const result = await safeRead(() => getExternalLinkSources());
-    return "data" in result ? result.data : [];
+    const result = await safeRead(() => getBrowseVocabulary());
+    return "data" in result ? result.data : EMPTY_VOCABULARY;
   } catch {
-    return [];
+    // A failed cache read must not take down the whole browse route; tags and
+    // providers are optional facets.
+    return EMPTY_VOCABULARY;
   }
 }
 
@@ -104,14 +91,7 @@ async function FilterPanelWithTags({
   collection: BrowseCollection;
   mediaType: MediaType;
 }) {
-  let tags: TagOption[] = [];
-  let providers: ExternalLinkSourceOption[] = [];
-  try {
-    [tags, providers] = await Promise.all([getTags(), getProviders()]);
-  } catch {
-    // Keep the flat genre/format/year facets usable without the optional tag
-    // and provider lists.
-  }
+  const { tags, providers } = await getVocabulary();
   return (
     <FilterPanel
       collection={collection}
@@ -135,7 +115,7 @@ export async function BrowsePageResults({
   // Resolve the provider display name for its chip; the source list is a
   // single static-cached read shared with the sidebar. A failure only costs
   // the chip label, never the results.
-  const providers = filters.provider !== undefined ? await getProviders().catch(() => []) : [];
+  const providers = filters.provider !== undefined ? (await getVocabulary()).providers : [];
   const providerLabel = providers.find((p) => p.id === filters.provider)?.site;
   return (
     <>

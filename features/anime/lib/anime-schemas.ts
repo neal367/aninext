@@ -51,6 +51,7 @@ export {
   advancedStudioSearchResponseSchema,
   advancedUserSearchResponseSchema,
   birthdaysResponseSchema,
+  browseVocabularyResponseSchema,
   externalLinkSourcesResponseSchema,
   globalSearchResponseSchema,
   popularCharactersResponseSchema,

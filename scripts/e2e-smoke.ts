@@ -19,8 +19,11 @@ function collectPageErrors(page: Page): string[] {
   page.on("console", (message) => {
     if (message.type() !== "error") return;
     const text = message.text();
-    // Ignore failed external image requests; everything else is a real signal.
-    if (/Failed to load resource.*(anilist|youtube|google)/i.test(text)) return;
+    const source = `${text} ${message.location().url ?? ""}`;
+    // Local `next start` has no Vercel analytics routes, and failed external
+    // artwork requests are environment noise rather than app errors.
+    if (/_vercel\/(?:insights|speed-insights)/i.test(source)) return;
+    if (/Failed to load resource.*(anilist|youtube|google)/i.test(source)) return;
     errors.push(`[${currentRoute}] console.error: ${text}`);
   });
   return errors;
@@ -33,6 +36,7 @@ async function main() {
 
   try {
     const desktop = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    // Keep the main flow exceptions reported alongside collected page errors.
     const page = await desktop.newPage();
     errors.push(...collectPageErrors(page));
 
@@ -85,6 +89,19 @@ async function main() {
 
     currentRoute = "command palette";
     await page.goto(`${server.baseUrl}/`, { waitUntil: "domcontentloaded", timeout: 45_000 });
+    await page.waitForFunction(
+      () => {
+        const button = document.querySelector("button[aria-keyshortcuts]");
+        return (
+          button !== null &&
+          Object.keys(button).some(
+            (key) => key.startsWith("__reactFiber$") || key.startsWith("__reactProps$"),
+          )
+        );
+      },
+      undefined,
+      { timeout: 15_000 },
+    );
     await page.keyboard.press("Control+k");
     const palette = page.locator('[data-slot="dialog-content"]');
     await palette.waitFor({ state: "visible", timeout: 15_000 });
@@ -148,6 +165,10 @@ async function main() {
     );
     check(focusReturned, "focus did not return to the Filters trigger after closing the drawer");
     await mobile.close();
+  } catch (error) {
+    failures.push(
+      `[${currentRoute}] unexpected failure: ${error instanceof Error ? error.message : String(error)}`,
+    );
   } finally {
     await browser.close();
     await server.stop();

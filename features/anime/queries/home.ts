@@ -65,7 +65,7 @@ const HOME_FEED_QUERY = `
         media { id type title { romaji english userPreferred } coverImage { large medium color } }
       }
     }
-    airing: Page(perPage: 12) {
+    airing: Page(perPage: 50) {
       airingSchedules(airingAt_greater: $airingStart, airingAt_lesser: $airingEnd, sort: [TIME]) {
         episode
         airingAt
@@ -87,17 +87,18 @@ export interface HomeFeed {
   airingSchedules: AiringScheduleNode[];
 }
 
+const HOME_BUCKET_MS = 6 * 3_600_000;
+
 /**
- * Hourly bucket shared by every homepage section so they land on one cache
- * entry: the whole feed is a single upstream request instead of six.
+ * Six-hour bucket shared by every homepage section so they land on one cache
+ * entry: the whole feed is a single upstream request instead of six, aligned
+ * with the `home` profile's refresh window.
  */
 export function getHomeBucket(now = Date.now()): number {
-  // "use cache" keys on arguments, so the bucket *is* part of the cache key. A
-  // 5-minute bucket meant the home feed got a brand-new key every five minutes
-  // - a new entry nobody reads again, and an origin call each time - even
-  // though cacheLife("home") allows an hour. Round to the hour it revalidates
-  // on instead. The value is epoch seconds, matching AniList's airingAt.
-  return Math.floor(now / 3_600_000) * 3600;
+  // "use cache" keys on arguments, so the bucket *is* part of the cache key;
+  // rounding to the refresh window avoids creating a fresh entry (and origin
+  // call) every hour. The value is epoch seconds, matching AniList's airingAt.
+  return Math.floor(now / HOME_BUCKET_MS) * (HOME_BUCKET_MS / 1000);
 }
 
 export async function getHomeFeed(
@@ -115,7 +116,9 @@ export async function getHomeFeed(
     season: currentSeason.season,
     seasonYear: currentSeason.seasonYear,
     airingStart: bucket,
-    airingEnd: bucket + 64_800,
+    // Cover the bucket offset plus a full day so the client can still show the
+    // next five upcoming airings near the end of a six-hour window.
+    airingEnd: bucket + 86_400,
   });
   const parsed = parseAniList(homeFeedResponseSchema, data);
 

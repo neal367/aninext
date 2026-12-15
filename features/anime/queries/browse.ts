@@ -13,13 +13,12 @@ import {
   browseByCharacterResponseSchema,
   browseByStudioResponseSchema,
   browseResponseSchema,
+  browseVocabularyResponseSchema,
   countryLandingResponseSchema,
-  externalLinkSourcesResponseSchema,
   formatLandingResponseSchema,
   genreLandingResponseSchema,
   seasonRankingsResponseSchema,
   sitemapBucketsResponseSchema,
-  tagCollectionResponseSchema,
   birthdaysResponseSchema,
 } from "../lib/anime-schemas";
 import { getCollectionConfig } from "../lib/collection-config";
@@ -396,36 +395,13 @@ export async function getSitemapIdLists(): Promise<{
   };
 }
 
-const TAG_COLLECTION_QUERY = `
-  query TagCollection {
+const BROWSE_VOCABULARY_QUERY = `
+  query BrowseVocabulary {
     MediaTagCollection {
       name
       category
       isAdult
     }
-  }
-`;
-
-/**
- * The tag vocabulary is shared by every browse page, so it is cached as one
- * entry and filtered in the client picker. Adult tags stay out of the picker;
- * the dedicated content filter still covers adult media.
- */
-export async function getTagCollection(): Promise<TagOption[]> {
-  "use cache: remote";
-  cacheTag(ANIME_CACHE.all, ANIME_CACHE.tags);
-  cacheLife("static");
-
-  const data = await anilistFetch<unknown>(TAG_COLLECTION_QUERY, {});
-  const parsed = parseAniList(tagCollectionResponseSchema, data);
-
-  return parsed.MediaTagCollection.filter((tag) => !tag.isAdult)
-    .map((tag) => ({ name: tag.name, category: tag.category }))
-    .sort((a, b) => a.name.localeCompare(b.name, "en"));
-}
-
-const EXTERNAL_LINK_SOURCES_QUERY = `
-  query ExternalLinkSources {
     ExternalLinkSourceCollection {
       id
       site
@@ -434,22 +410,32 @@ const EXTERNAL_LINK_SOURCES_QUERY = `
   }
 `;
 
+export interface BrowseVocabulary {
+  tags: TagOption[];
+  providers: ExternalLinkSourceOption[];
+}
+
 /**
- * Streaming providers for the licensed-by filter. The full collection mixes
- * INFO sources (official sites, databases); only STREAMING entries are
- * meaningful as a where-to-watch filter. Cached static like the tag list.
+ * One batched read for the browse filter panel: tags plus streaming providers.
+ * Previously each browse shell issued two separate origin calls; adults tags
+ * stay out of the picker and only STREAMING sources become provider options.
  */
-export async function getExternalLinkSources(): Promise<ExternalLinkSourceOption[]> {
+export async function getBrowseVocabulary(): Promise<BrowseVocabulary> {
   "use cache: remote";
-  cacheTag(ANIME_CACHE.all, ANIME_CACHE.externalSources);
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.tags, ANIME_CACHE.externalSources);
   cacheLife("static");
 
-  const data = await anilistFetch<unknown>(EXTERNAL_LINK_SOURCES_QUERY, {});
-  const parsed = parseAniList(externalLinkSourcesResponseSchema, data);
+  const data = await anilistFetch<unknown>(BROWSE_VOCABULARY_QUERY, {});
+  const parsed = parseAniList(browseVocabularyResponseSchema, data);
 
-  return parsed.ExternalLinkSourceCollection.filter((source) => source.type === "STREAMING")
-    .map((source) => ({ id: source.id, site: source.site }))
-    .sort((a, b) => a.site.localeCompare(b.site, "en"));
+  return {
+    tags: parsed.MediaTagCollection.filter((tag) => !tag.isAdult)
+      .map((tag) => ({ name: tag.name, category: tag.category }))
+      .sort((a, b) => a.name.localeCompare(b.name, "en")),
+    providers: parsed.ExternalLinkSourceCollection.filter((source) => source.type === "STREAMING")
+      .map((source) => ({ id: source.id, site: source.site }))
+      .sort((a, b) => a.site.localeCompare(b.site, "en")),
+  };
 }
 
 const GENRE_LANDING_QUERY = `
