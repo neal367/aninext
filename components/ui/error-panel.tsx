@@ -38,7 +38,7 @@ export function RetryButton({ onRetry }: { onRetry: () => void }) {
     <button
       type="button"
       onClick={onRetry}
-      className="mt-1 inline-flex min-h-10 cursor-pointer items-center justify-center rounded-[2px] bg-signal px-4 font-mono text-[0.75rem] uppercase tracking-[0.14em] text-white transition-colors hover:bg-signal-strong focus-ring"
+      className="mt-1 inline-flex min-h-10 cursor-pointer items-center justify-center rounded-[2px] bg-signal px-4 font-mono text-[0.75rem] uppercase tracking-[0.14em] text-signal-foreground transition-colors hover:bg-signal-strong focus-ring"
     >
       Try again
     </button>

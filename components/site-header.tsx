@@ -132,7 +132,6 @@ function SiteHeaderContent() {
           <button
             type="button"
             onClick={() => document.dispatchEvent(new CustomEvent("open-search"))}
-            aria-label="Search anime, manga, people, and studios"
             aria-keyshortcuts="Control+K Meta+K /"
             className="group flex h-10 items-center gap-2 rounded-[2px] px-1 text-muted-foreground transition-colors hover:text-foreground focus-ring md:px-0"
           >
@@ -142,6 +141,7 @@ function SiteHeaderContent() {
               <span className="flex-1 truncate text-left">Search…</span>
               <ShortcutKey className="shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
             </span>
+            <span className="sr-only">Search anime, manga, people, and studios</span>
           </button>
         </div>
       </div>

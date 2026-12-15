@@ -2,28 +2,73 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * Lightweight post-build smoke check for the two routes with unresolved
- * dynamic params. Their fallback shells must be prerendered and must keep the
- * neutral header/skeleton markup — the instant UI is the whole point of the
- * app's navigation model, and these are the routes most likely to lose it.
+ * Post-build smoke check for every prerendered/partial route shell.
+ *
+ * These routes must ship a non-empty instant shell with the site chrome and a
+ * shaped skeleton — the instant UI is the whole point of the app's navigation
+ * model, and the easiest way to lose it is to await `params` or `searchParams`
+ * in a page instead of composing `params.then()` inside `<Suspense>`. That
+ * mistake turned `/character/[id].html` into a 0-byte file once already, so
+ * this guard covers every dynamic template plus the public collection and
+ * community shells.
+ *
+ * Intentionally not listed:
+ *   - `/airing` is a redirect (`instant = false`) and has no shell by design.
  *
  * No browser or e2e framework needed: the generated HTML *is* the shell.
  */
 const ROOT = process.cwd();
 
+const BASE_MARKERS = ['aria-hidden="true"', "shimmer", "Skip to content"] as const;
+
+function shell(path: string, extraMarkers: readonly string[] = []) {
+  return { path, markers: [...BASE_MARKERS, ...extraMarkers] };
+}
+
 const SHELLS = [
-  {
-    path: "app/anime/[id].html",
-    markers: ['aria-hidden="true"', 'data-testid="anime-hero-skeleton"', "Skip to content"],
-  },
-  {
-    path: "app/anime/collections/trending.html",
-    markers: ['aria-hidden="true"', ">Trending</h1>", "shimmer", "Skip to content"],
-  },
-  {
-    path: "app/airing/[day].html",
-    markers: ['aria-hidden="true"', ">Schedule</h1>", "shimmer", "Skip to content"],
-  },
+  // Dynamic route templates with unresolved params.
+  shell("app/[facet]/[value].html", ['aria-label="Loading anime results"']),
+  shell("app/airing/[day].html", [">Schedule</h1>"]),
+  shell("app/anime/[id].html", [
+    'data-testid="anime-hero-skeleton"',
+    'data-testid="anime-detail-skeleton"',
+  ]),
+  shell("app/anime/[id]/[section].html"),
+  shell("app/anime/collections/[collection].html"),
+  shell("app/manga/[id].html", ['data-testid="anime-hero-skeleton"']),
+  shell("app/manga/[id]/[section].html"),
+  shell("app/manga/collections/[collection].html"),
+  shell("app/character/[id].html"),
+  shell("app/staff/[id].html"),
+  shell("app/studio/[id].html"),
+  shell("app/review/[id].html"),
+  shell("app/thread/[id].html"),
+  shell("app/user/[name].html"),
+  shell("app/user/[name]/[tab].html"),
+
+  // Concrete public collection shells (the rewrite destinations).
+  shell("app/anime/collections/trending.html", [">Trending</h1>"]),
+  shell("app/anime/collections/popular.html"),
+  shell("app/anime/collections/top100.html", [">Top 100</h1>"]),
+  shell("app/anime/collections/upcoming.html"),
+  shell("app/anime/collections/alltimepopular.html"),
+  shell("app/anime/collections/seasonal.html"),
+  shell("app/manga/collections/newest.html"),
+  shell("app/manga/collections/trending.html"),
+  shell("app/manga/collections/popular.html"),
+  shell("app/manga/collections/top100.html"),
+  shell("app/manga/collections/upcoming.html"),
+
+  // Community, search, and people partial shells.
+  shell("app/activity.html"),
+  shell("app/rankings.html"),
+  shell("app/recommendations.html"),
+  shell("app/reviews.html", [">Reviews</h1>"]),
+  shell("app/search.html", [">Search</h1>"]),
+  shell("app/threads.html", [">Threads</h1>"]),
+  shell("app/character/top.html"),
+  shell("app/staff/top.html"),
+  shell("app/studio/top.html"),
 ] as const;
 
 const failures: string[] = [];
@@ -51,4 +96,6 @@ if (failures.length > 0) {
   process.exit(1);
 }
 
-console.log("Shell smoke check OK: dynamic routes have non-empty instant shells.");
+console.log(
+  `Shell smoke check OK: ${SHELLS.length} dynamic/public route shells are non-empty and shaped.`,
+);

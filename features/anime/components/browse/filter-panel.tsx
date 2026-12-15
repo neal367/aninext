@@ -338,6 +338,22 @@ export function FilterPanelContent({
       scroll: true,
     },
     {
+      key: "formatExclude",
+      label: "Exclude format",
+      options: formatOptions,
+      selected: filterState.formatExclude,
+    },
+    ...(collection !== "upcoming"
+      ? [
+          {
+            key: "statusExclude" as const,
+            label: "Exclude status",
+            options: STATUS_OPTIONS,
+            selected: filterState.statusExclude,
+          },
+        ]
+      : []),
+    {
       key: "genreExclude",
       label: "Exclude genre",
       options: genreOptions,

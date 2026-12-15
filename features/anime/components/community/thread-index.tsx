@@ -46,7 +46,7 @@ export async function ThreadListSection({ sort, page }: { sort: ThreadSortParam;
             className={cn(
               "inline-flex min-h-9 items-center rounded-[2px] px-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors focus-ring",
               sort === tab.value
-                ? "bg-signal text-white"
+                ? "bg-signal text-signal-foreground"
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
@@ -112,7 +112,7 @@ function ThreadRow({ thread }: { thread: ThreadSummary }) {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             {thread.isSticky && (
-              <span className="inline-flex items-center gap-1 rounded-[2px] bg-signal px-1.5 py-0.5 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-white">
+              <span className="inline-flex items-center gap-1 rounded-[2px] bg-signal px-1.5 py-0.5 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-signal-foreground">
                 <PinIcon className="size-3" /> Pinned
               </span>
             )}

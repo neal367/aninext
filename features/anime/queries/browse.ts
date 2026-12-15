@@ -72,6 +72,7 @@ const BROWSE_QUERY = `
   query BrowseCollection(
     $type: MediaType, $page: Int, $perPage: Int, $sort: [MediaSort], $season: MediaSeason, $seasonYear: Int,
     $status: MediaStatus, $statusIn: [MediaStatus], $formatIn: [MediaFormat],
+    $statusNotIn: [MediaStatus], $formatNotIn: [MediaFormat],
     $genreIn: [String], $tagIn: [String], $country: CountryCode, $search: String, $isAdult: Boolean,
     $genreNotIn: [String], $tagNotIn: [String],
     $averageScoreGreater: Int, $popularityGreater: Int, $episodesGreater: Int, $episodesLesser: Int,
@@ -88,7 +89,9 @@ const BROWSE_QUERY = `
         seasonYear: $seasonYear
         status: $status
         status_in: $statusIn
+        status_not_in: $statusNotIn
         format_in: $formatIn
+        format_not_in: $formatNotIn
         genre_in: $genreIn
         tag_in: $tagIn
         genre_not_in: $genreNotIn
@@ -217,6 +220,14 @@ export async function getBrowseCollection(
     if (formats.length) variables["formatIn"] = formats;
   }
   if (filters.status?.length) variables["statusIn"] = filters.status;
+  if (filters.formatExclude?.length) {
+    // The include list is already type-scoped; keep exclusions type-scoped too
+    // so an anime URL carrying a manga format never sends it upstream.
+    const allowed = new Set(formatsForMediaType(mediaType));
+    const formats = filters.formatExclude.filter((format) => allowed.has(format));
+    if (formats.length) variables["formatNotIn"] = formats;
+  }
+  if (filters.statusExclude?.length) variables["statusNotIn"] = filters.statusExclude;
   if (filters.country) variables["country"] = filters.country;
   if (filters.search) variables["search"] = filters.search;
   if (filters.score !== undefined)

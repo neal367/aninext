@@ -28,6 +28,10 @@ export interface AnimeFilters {
   tagExclude?: string[] | undefined;
   format?: MediaFormat[] | undefined;
   status?: MediaStatus[] | undefined;
+  /** Formats excluded via `format_not_in` (still type-scoped in the query). */
+  formatExclude?: MediaFormat[] | undefined;
+  /** Statuses excluded via `status_not_in`. */
+  statusExclude?: MediaStatus[] | undefined;
   season?: MediaSeason | undefined;
   year?: number | undefined;
   country?: MediaCountry | undefined;

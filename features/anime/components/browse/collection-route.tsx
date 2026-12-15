@@ -23,7 +23,7 @@ export type CollectionSearchParams = Promise<{
  * `/{anime|manga}/{collection}` via next.config rewrites; this keeps one
  * collection route instead of twenty-two copied page/layout files.
  */
-export async function CollectionRoutePage({
+export function CollectionRoutePage({
   collection,
   mediaType = "ANIME",
   searchParams,
@@ -43,6 +43,23 @@ export async function CollectionRoutePage({
         <CollectionPage collection={parsed} mediaType={mediaType} searchParams={searchParams} />
       )}
     </BrowsePageShell>
+  );
+}
+
+/** Instant shell fallback while the dynamic collection param resolves. */
+export function CollectionRouteSkeleton() {
+  return (
+    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
+      <div className="shimmer h-14 w-52 rounded-[2px]" />
+      <div className="mt-6 flex gap-6">
+        {Array.from({ length: 6 }).map((_, index) => (
+          <div key={index} className="shimmer h-4 w-16 rounded-[2px]" />
+        ))}
+      </div>
+      <div className="mt-10">
+        <MediaGridSkeleton count={20} />
+      </div>
+    </div>
   );
 }
 

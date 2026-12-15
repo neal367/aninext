@@ -1,4 +1,9 @@
-import { CollectionRoutePage } from "@/features/anime/components/browse/collection-route";
+import { Suspense } from "react";
+
+import {
+  CollectionRoutePage,
+  CollectionRouteSkeleton,
+} from "@/features/anime/components/browse/collection-route";
 import {
   getCollectionIds,
   getCollectionMetadata,
@@ -19,12 +24,19 @@ export async function generateMetadata({
   return parsed ? getCollectionMetadata(parsed, "ANIME") : {};
 }
 
-export default async function AnimeCollectionPage({
+export default function AnimeCollectionPage({
   params,
   searchParams,
 }: PageProps<"/anime/collections/[collection]">) {
-  const { collection } = await params;
   return (
-    <CollectionRoutePage collection={collection} mediaType="ANIME" searchParams={searchParams} />
+    <Suspense fallback={<CollectionRouteSkeleton />}>
+      {params.then(({ collection }) => (
+        <CollectionRoutePage
+          collection={collection}
+          mediaType="ANIME"
+          searchParams={searchParams}
+        />
+      ))}
+    </Suspense>
   );
 }

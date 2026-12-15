@@ -75,7 +75,7 @@ export function BrowsePageRail({
             className={cn(
               "flex size-6 cursor-pointer items-center justify-center rounded-[2px] font-mono text-[0.8125rem] tabular-nums transition-colors focus-ring",
               marker === active
-                ? "bg-signal text-white"
+                ? "bg-signal text-signal-foreground"
                 : "text-muted-foreground hover:bg-surface-1 hover:text-foreground",
             )}
           >

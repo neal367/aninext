@@ -106,7 +106,7 @@ export function SearchForm({ params }: { params: SearchParamsState }) {
       </label>
       <button
         type="submit"
-        className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-[2px] bg-signal px-4 font-mono text-[0.8125rem] uppercase tracking-[0.14em] text-white transition-colors hover:bg-signal/90 focus-ring disabled:opacity-70 sm:px-5"
+        className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-[2px] bg-signal px-4 font-mono text-[0.8125rem] uppercase tracking-[0.14em] text-signal-foreground transition-colors hover:bg-signal/90 focus-ring disabled:opacity-70 sm:px-5"
         disabled={isPending}
       >
         {isPending ? <Spinner className="size-4" /> : null}

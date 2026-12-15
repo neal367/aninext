@@ -28,7 +28,7 @@ export function FilterButton({
       className={cn(
         "flex min-h-11 min-w-0 items-center justify-start rounded-[2px] border px-2.5 py-1.5 text-left font-mono text-[0.8125rem] leading-tight transition-colors focus-ring",
         active
-          ? "border-transparent bg-signal text-white"
+          ? "border-transparent bg-signal text-signal-foreground"
           : "border-border-soft/70 text-muted-foreground hover:bg-surface-1 hover:text-foreground",
         "disabled:pointer-events-none disabled:opacity-40",
         className,
@@ -116,7 +116,7 @@ export function FilterChip({
         type="button"
         onClick={onRemove}
         disabled={disabled}
-        className="flex size-8 shrink-0 items-center justify-center rounded-[2px] text-muted-foreground transition-colors hover:bg-signal hover:text-white focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal disabled:pointer-events-none disabled:opacity-40"
+        className="flex size-8 shrink-0 items-center justify-center rounded-[2px] text-muted-foreground transition-colors hover:bg-signal hover:text-signal-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal disabled:pointer-events-none disabled:opacity-40"
         aria-label={`Remove ${label}`}
       >
         <XIcon className="size-3" />

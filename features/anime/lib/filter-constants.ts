@@ -66,6 +66,8 @@ export type FilterKey =
   | "tagExclude"
   | "format"
   | "status"
+  | "formatExclude"
+  | "statusExclude"
   | "season"
   | "year"
   | "country"
@@ -91,6 +93,8 @@ export type FilterState = {
   tagExclude: string[];
   format: string[];
   status: string[];
+  formatExclude: string[];
+  statusExclude: string[];
   season: string;
   year: string;
   country: string;
@@ -132,6 +136,8 @@ export function filterStateFromFilters(filters: AnimeFilters): FilterState {
     tagExclude: filters.tagExclude ?? [],
     format: filters.format ?? [],
     status: filters.status ?? [],
+    formatExclude: filters.formatExclude ?? [],
+    statusExclude: filters.statusExclude ?? [],
     season: filters.season ?? "",
     year: filters.year === undefined ? "" : String(filters.year),
     country: filters.country ?? "",
@@ -184,6 +190,12 @@ export function getActiveFilters(
   );
   state.status.forEach((value) =>
     filters.push({ key: "status", label: formatFilterValue(value), value }),
+  );
+  state.formatExclude.forEach((value) =>
+    filters.push({ key: "formatExclude", label: `Not ${formatFilterValue(value)}`, value }),
+  );
+  state.statusExclude.forEach((value) =>
+    filters.push({ key: "statusExclude", label: `Not ${formatFilterValue(value)}`, value }),
   );
   if (state.season) {
     filters.push({
@@ -266,6 +278,8 @@ export function getFacetFilterCount(state: FilterState): number {
     state.tagExclude.length +
     state.format.length +
     state.status.length +
+    state.formatExclude.length +
+    state.statusExclude.length +
     Number(Boolean(state.season)) +
     Number(Boolean(state.year)) +
     Number(Boolean(state.country)) +

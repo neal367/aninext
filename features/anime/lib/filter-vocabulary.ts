@@ -115,6 +115,8 @@ export const MULTI_FILTER_KEYS = [
   "tagExclude",
   "format",
   "status",
+  "formatExclude",
+  "statusExclude",
   "source",
 ] as const;
 

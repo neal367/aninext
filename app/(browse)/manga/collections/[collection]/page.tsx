@@ -1,4 +1,9 @@
-import { CollectionRoutePage } from "@/features/anime/components/browse/collection-route";
+import { Suspense } from "react";
+
+import {
+  CollectionRoutePage,
+  CollectionRouteSkeleton,
+} from "@/features/anime/components/browse/collection-route";
 import {
   getCollectionIds,
   getCollectionMetadata,
@@ -19,12 +24,19 @@ export async function generateMetadata({
   return parsed ? getCollectionMetadata(parsed, "MANGA") : {};
 }
 
-export default async function MangaCollectionPage({
+export default function MangaCollectionPage({
   params,
   searchParams,
 }: PageProps<"/manga/collections/[collection]">) {
-  const { collection } = await params;
   return (
-    <CollectionRoutePage collection={collection} mediaType="MANGA" searchParams={searchParams} />
+    <Suspense fallback={<CollectionRouteSkeleton />}>
+      {params.then(({ collection }) => (
+        <CollectionRoutePage
+          collection={collection}
+          mediaType="MANGA"
+          searchParams={searchParams}
+        />
+      ))}
+    </Suspense>
   );
 }

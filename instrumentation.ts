@@ -1,4 +1,5 @@
 import { env } from "./lib/env";
+import { logMetric } from "./lib/metrics";
 
 import type { Instrumentation } from "next";
 
@@ -36,7 +37,7 @@ export const onRequestError: Instrumentation.onRequestError = (err, request, con
     revalidateReason: context.revalidateReason,
   };
 
-  console.error("[request-error]", JSON.stringify(payload));
+  logMetric("request.error", payload, "error");
 
   // Optional webhook so production errors can reach an external collector
   // without adding a client bundle or an SDK. Unset means console-only.
@@ -51,7 +52,11 @@ export const onRequestError: Instrumentation.onRequestError = (err, request, con
       headers,
       body: JSON.stringify(payload),
     }).catch((reportError: unknown) => {
-      console.error("[request-error] report failed", reportError);
+      logMetric(
+        "request.error.report_failed",
+        { message: reportError instanceof Error ? reportError.message : String(reportError) },
+        "error",
+      );
     });
   }
 };

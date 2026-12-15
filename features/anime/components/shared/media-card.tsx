@@ -100,8 +100,8 @@ export function MediaCard({
         )}
 
         {isReleasing && rank === undefined && (
-          <span className="pointer-events-none absolute left-2.5 top-2.5 flex items-center gap-1.5 rounded-[2px] bg-signal px-1.5 py-0.5 font-mono text-[0.75rem] font-semibold uppercase tracking-[0.14em] text-white">
-            <span className="size-1 rounded-full bg-white" />
+          <span className="pointer-events-none absolute left-2.5 top-2.5 flex items-center gap-1.5 rounded-[2px] bg-signal px-1.5 py-0.5 font-mono text-[0.75rem] font-semibold uppercase tracking-[0.14em] text-signal-foreground">
+            <span className="size-1 rounded-full bg-signal-foreground" />
             {media.type === "MANGA" ? "Ongoing" : "Live"}
           </span>
         )}

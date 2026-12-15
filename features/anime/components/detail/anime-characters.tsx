@@ -66,7 +66,7 @@ export function AnimeCharacters({
                 className={cn(
                   "min-h-8 rounded-[2px] px-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors focus-ring",
                   effectiveLanguage === value
-                    ? "bg-signal text-white"
+                    ? "bg-signal text-signal-foreground"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >

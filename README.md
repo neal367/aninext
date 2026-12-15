@@ -22,7 +22,7 @@ An anime and manga discovery platform on [Next.js 16.5](https://nextjs.org/blog/
 - **Cast & voices** — the anime detail page shows both Japanese and English voice casts with a language toggle, expands from 8 to the full 25-row cast/crew, and links every character, voice actor, staff member, and studio into its own profile.
 - **Entity profiles** — `/staff/[id]`, `/character/[id]`, and `/studio/[id]` pages with anime and manga credits, voice roles, birthdays, hometowns, and studio catalogs, all cached and linked back into the media graph.
 - **Tags & global search** — a searchable tag picker with `?tag=` filters and `/tag/{name}` landing pages, plus a `/search` page and ⌘K palette that search anime, manga, characters, staff, and studios.
-- **Advanced filters** — sort by trending/popular/score/date/title/favourites/updated (plus episodes/duration for anime, chapters/volumes for manga), and narrow by score and popularity ranges, length (episodes for anime, chapters for manga), multi-select source material, decade, minimum tag relevance, licensed-by streaming provider (Crunchyroll, Netflix, … via `licensedById_in`), and genre/tag exclusions (`genre_not_in`/`tag_not_in`).
+- **Advanced filters** — sort by trending/popular/score/date/title/favourites/updated (plus episodes/duration for anime, chapters/volumes for manga), and narrow by score and popularity ranges, length (episodes for anime, chapters for manga), multi-select source material, decade, minimum tag relevance, licensed-by streaming provider (Crunchyroll, Netflix, … via `licensedById_in`), and genre/tag/format/status exclusions (`genre_not_in`/`tag_not_in`/`format_not_in`/`status_not_in`).
 - **Studio/character catalogs** — sidebar type-aheads (`?studio=<id>` / `?character=<id>`) browse one studio's or character's full catalog through their media connections; sort still applies, other filters pause in catalog mode.
 - **Franchise watch order** — `/anime/[id]/franchise` walks the full transitive relation graph (bounded BFS: depth ≤3, earliest 25 titles, parallel cached waves) into a chronological timeline with the current title marked in place, so mid-chain entries like a single movie still reach the whole franchise.
 - **Manga detail pages** — `/manga/[id]` with chapters, volumes, publication dates, primary authors, the full synopsis, characters, staff, stats, tags, reviews, recommendations, and a chronological `/manga/[id]/franchise` read order. Anime relations now link manga entries internally instead of leaving for AniList.
@@ -61,7 +61,11 @@ Open [http://localhost:3000](http://localhost:3000). The homepage, six browse co
 ```bash
 bun run analyze     # next build --analyze: production bundle report
 bun run check:ark   # verify ArkType definitions are precompilable
+bun run verify      # types, lint, ArkType, layers, unit tests, format
+bun run build && bun run verify:build  # production build + shell log checks
 bun run dev         # Request Insights is enabled for dev requests
+bun run e2e:smoke   # Playwright hydration/navigation/keyboard smoke (needs a build)
+bun run audit:a11y  # axe WCAG audit on home, browse, detail, and airing
 ```
 
 `experimental.requestInsights` records per-request server timelines in the Next.js DevTools overlay; `bun run analyze` writes the bundle report from the same compilation as the production build.
@@ -69,7 +73,12 @@ bun run dev         # Request Insights is enabled for dev requests
 ## Observability
 
 - Vercel Analytics and Speed Insights are deferred to the browser, so they never enter the static shell or compete with first paint.
-- Server errors are logged as one structured JSON line per request. Set `ERROR_REPORT_URL` (and optionally `ERROR_REPORT_TOKEN`) to also POST that payload to an external collector.
+- Server errors and AniList origin signals are structured `[metric]` JSON lines (one event per line), so they show up in Vercel runtime logs without an SDK or client bundle:
+  - `request.error` — captured server/route errors via `instrumentation.ts` (includes route path and error digest). Set `ERROR_REPORT_URL` (and optionally `ERROR_REPORT_TOKEN`) to also POST the payload to an external collector.
+  - `anilist.origin.summary` — bounded to at most one line per 30 s or 50 origin requests per instance, with requests, dedup hits, stale fallback hits, retries, 429 retries, failures, timeouts, circuit opens, latency, and per-operation counts/latency.
+  - `anilist.rate_limited`, `anilist.request_failed`, `anilist.circuit_open` — immediate warn/error events for upstream pressure and breaker transitions.
+- Good alert candidates in Vercel logs: `anilist.circuit_open`, `anilist.rate_limited`, and `request.error`.
+- `"use cache: remote"` hit/miss accounting is provided by Vercel Runtime Cache; there is no self-hosted cache handler in this app. Origin calls logged above correspond to remote-cache misses or background refreshes.
 
 ## Stack
 

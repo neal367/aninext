@@ -76,7 +76,7 @@ function UserLists({
               className={cn(
                 "inline-flex min-h-8 items-center rounded-[2px] px-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors focus-ring",
                 params.type === type
-                  ? "bg-signal text-white"
+                  ? "bg-signal text-signal-foreground"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >

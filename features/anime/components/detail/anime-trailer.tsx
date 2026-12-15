@@ -119,7 +119,7 @@ export function AnimeTrailer({ trailer, title }: { trailer: Trailer; title: stri
           <div className="absolute inset-0 bg-black/30 transition-colors group-hover:bg-black/45" />
 
           <div className="absolute inset-0 flex items-center justify-center">
-            <span className="flex size-14 items-center justify-center rounded-full bg-signal text-white shadow-xl transition-[transform,background-color] group-hover:scale-110 group-hover:bg-signal-strong active:scale-95">
+            <span className="flex size-14 items-center justify-center rounded-full bg-signal text-signal-foreground shadow-xl transition-[transform,background-color] group-hover:scale-110 group-hover:bg-signal-strong active:scale-95">
               <PlayIcon className="size-6 fill-current ml-0.5" />
             </span>
           </div>

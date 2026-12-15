@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 
-import { getFilterState } from "@/features/anime/lib/filter-constants";
+import {
+  getActiveFilters,
+  getFacetFilterCount,
+  getFilterState,
+} from "@/features/anime/lib/filter-constants";
 import {
   buildFilterHash,
   filterParamValue,
@@ -53,6 +57,8 @@ function expectAgreement(query: Query) {
     tagExclude: server.tagExclude ?? [],
     format: server.format ?? [],
     status: server.status ?? [],
+    formatExclude: server.formatExclude ?? [],
+    statusExclude: server.statusExclude ?? [],
     season: server.season ?? "",
     year: server.year === undefined ? "" : String(server.year),
     country: server.country ?? "",
@@ -209,18 +215,41 @@ describe("parseFilters and getFilterState agree", () => {
   test("on exclusion filters", () => {
     const filters = expectAgreement({
       genre: "Action",
+      formatExclude: ["tv_short", "OVA", "NOT_A_FORMAT"],
+      statusExclude: ["CANCELLED", "finished", "NOPE"],
       genreExclude: ["comedy", "Drama", "bogus-genre"],
       tagExclude: ["Isekai", "Isekai"],
     });
     expect(filters).toEqual({
       genre: ["Action"],
+      formatExclude: ["TV_SHORT", "OVA"],
+      statusExclude: ["CANCELLED", "FINISHED"],
       genreExclude: ["Comedy", "Drama"],
       tagExclude: ["Isekai"],
     });
     expect(filterParamValue("genreExclude", "Comedy")).toBe("comedy");
+    expect(filterParamValue("formatExclude", "TV_SHORT")).toBe("tv_short");
+    expect(filterParamValue("statusExclude", "NOT_YET_RELEASED")).toBe("not_yet_released");
     // Exclusions survive a normalize round-trip (Server Action boundary).
     expect(normalizeFilters(filters).genreExclude).toEqual(["Comedy", "Drama"]);
     expect(normalizeFilters(filters).tagExclude).toEqual(["Isekai"]);
+    expect(normalizeFilters(filters).formatExclude).toEqual(["TV_SHORT", "OVA"]);
+    expect(normalizeFilters(filters).statusExclude).toEqual(["CANCELLED", "FINISHED"]);
+
+    const state = getFilterState(urlSource({ formatExclude: "tv", statusExclude: "hiatus" }));
+    expect(getActiveFilters(state)).toEqual([
+      { key: "formatExclude", label: "Not TV", value: "TV" },
+      { key: "statusExclude", label: "Not Hiatus", value: "HIATUS" },
+    ]);
+    expect(getFacetFilterCount(state)).toBe(2);
+  });
+
+  test("on exclusion values that are invalid for their key", () => {
+    expect(expectAgreement({ formatExclude: "NOPE", statusExclude: "LIVE" })).toEqual({});
+    expect(expectAgreement({ formatExclude: ["MANGA", "TV"] }).formatExclude).toEqual([
+      "MANGA",
+      "TV",
+    ]);
   });
 
   test("on studio and character catalog filters", () => {
@@ -318,6 +347,12 @@ describe("readFilters", () => {
     expect(readFilters(urlSource({ season: "summer" })).season).toBe("SUMMER");
     expect(readFilters(urlSource({ country: "jp" })).country).toBe("JP");
     expect(readFilters(urlSource({ format: "tv-short" })).format).toBeUndefined();
+    expect(
+      readFilters(urlSource({ formatExclude: ["tv", "TV_SHORT"], statusExclude: "hiatus" })),
+    ).toMatchObject({
+      formatExclude: ["TV", "TV_SHORT"],
+      statusExclude: ["HIATUS"],
+    });
   });
 
   test("normalizes action arguments as untrusted data", () => {
@@ -327,6 +362,8 @@ describe("readFilters", () => {
       normalizeFilters({
         genre: ["Action", 7, { evil: true }, "BadGenre"],
         format: ["TV", "NOPE"],
+        formatExclude: ["OVA", "BOGUS"],
+        statusExclude: "HIATUS",
         season: "SUMMER",
         year: 2026,
         country: "JP",
@@ -337,6 +374,8 @@ describe("readFilters", () => {
     ).toEqual({
       genre: ["Action"],
       format: ["TV"],
+      formatExclude: ["OVA"],
+      statusExclude: ["HIATUS"],
       season: "SUMMER",
       year: 2026,
       country: "JP",
@@ -355,6 +394,8 @@ describe("filterParamValue", () => {
     expect(filterParamValue("genre", "Slice of Life")).toBe("slice of life");
     expect(filterParamValue("format", "TV_SHORT")).toBe("tv_short");
     expect(filterParamValue("status", "NOT_YET_RELEASED")).toBe("not_yet_released");
+    expect(filterParamValue("formatExclude", "TV_SHORT")).toBe("tv_short");
+    expect(filterParamValue("statusExclude", "NOT_YET_RELEASED")).toBe("not_yet_released");
     expect(filterParamValue("season", "SUMMER")).toBe("summer");
     expect(filterParamValue("country", "JP")).toBe("jp");
     expect(filterParamValue("length", "very-long")).toBe("very-long");
@@ -367,6 +408,8 @@ describe("filterParamValue", () => {
   test("compares enum params case-insensitively so a chip can remove its param", () => {
     expect(isSameFilterParam("format", "tv", "TV")).toBe(true);
     expect(isSameFilterParam("format", "tv_short", "TV_SHORT")).toBe(true);
+    expect(isSameFilterParam("formatExclude", "tv", "TV")).toBe(true);
+    expect(isSameFilterParam("statusExclude", "hiatus", "HIATUS")).toBe(true);
     expect(isSameFilterParam("genre", "sci-fi", "Sci-Fi")).toBe(true);
     expect(isSameFilterParam("season", "summer", "SUMMER")).toBe(true);
     expect(isSameFilterParam("country", "jp", "JP")).toBe(true);
@@ -429,6 +472,16 @@ describe("buildFilterHash", () => {
       buildFilterHash({ genreExclude: ["Drama", "Comedy"] }),
     );
     expect(buildFilterHash({ tagExclude: ["Isekai"] })).toBe("tagExclude=Isekai");
+    expect(buildFilterHash({ format: ["TV"] })).not.toBe(
+      buildFilterHash({ formatExclude: ["TV"] }),
+    );
+    expect(buildFilterHash({ status: ["FINISHED"] })).not.toBe(
+      buildFilterHash({ statusExclude: ["FINISHED"] }),
+    );
+    expect(buildFilterHash({ formatExclude: ["TV", "OVA"] })).toBe(
+      buildFilterHash({ formatExclude: ["OVA", "TV"] }),
+    );
+    expect(buildFilterHash({ statusExclude: ["HIATUS"] })).toBe("statusExclude=HIATUS");
   });
 
   test("normalizeFilters accepts both sources spellings", () => {

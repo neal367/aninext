@@ -39,7 +39,7 @@ export async function ThreadDetailSection({ id, page }: { id: number | null; pag
       <header className="mt-6 pb-4">
         <div className="flex flex-wrap items-center gap-2">
           {thread.isSticky && (
-            <span className="inline-flex items-center gap-1 rounded-[2px] bg-signal px-1.5 py-0.5 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-white">
+            <span className="inline-flex items-center gap-1 rounded-[2px] bg-signal px-1.5 py-0.5 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-signal-foreground">
               <PinIcon className="size-3" /> Pinned
             </span>
           )}

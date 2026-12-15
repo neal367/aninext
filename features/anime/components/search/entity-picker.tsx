@@ -61,7 +61,7 @@ export function EntityPicker({
     <div>
       {selectedId && (
         <div className="mb-2 flex items-center gap-2">
-          <span className="inline-flex min-h-8 items-center gap-1.5 rounded-[2px] bg-signal px-2.5 font-mono text-[0.75rem] text-white">
+          <span className="inline-flex min-h-8 items-center gap-1.5 rounded-[2px] bg-signal px-2.5 font-mono text-[0.75rem] text-signal-foreground">
             {selectedName ?? `#${selectedId}`}
             <button
               type="button"

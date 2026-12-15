@@ -40,8 +40,9 @@
   --glow: color-mix(in srgb, #d93f1f 10%, transparent);
   --hero-glow: color-mix(in srgb, #d93f1f 14%, transparent);
   --section-accent: #d93f1f;
-  --signal: #d93f1f;
+  --signal: #c73517;
   --signal-strong: #b93215;
+  --signal-foreground: #fff8f4;
   --signal-soft: color-mix(in srgb, #d93f1f 10%, transparent);
   --score-high: #4f7a3a;
   --score-mid: #a16a14;
@@ -80,6 +81,7 @@
   --section-accent: #ff5433;
   --signal: #ff5433;
   --signal-strong: #e13a1a;
+  --signal-foreground: #0b0b0b;
   --signal-soft: color-mix(in srgb, #ff5433 12%, transparent);
   --score-high: #a3c18d;
   --score-mid: #d9b26f;
@@ -118,6 +120,7 @@
   --color-section-accent: var(--section-accent);
   --color-signal: var(--signal);
   --color-signal-strong: var(--signal-strong);
+  --color-signal-foreground: var(--signal-foreground);
   --color-signal-soft: var(--signal-soft);
   --color-score-high: var(--score-high);
   --color-score-mid: var(--score-mid);

@@ -93,7 +93,7 @@ export async function ActivityFeedSection({
             className={cn(
               tabClass,
               type === tab.value
-                ? "bg-signal text-white"
+                ? "bg-signal text-signal-foreground"
                 : "text-muted-foreground hover:text-foreground",
             )}
           >

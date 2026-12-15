@@ -124,9 +124,8 @@ function canonicalValues<T extends string>(
  * Parse filter state from any search-param source.
  *
  * Unknown or malformed values are dropped rather than forwarded upstream, so an
- * AniList query can never receive an argument its schema rejects. A param the
- * app deliberately does not support (e.g. `studio`) is ignored here and never
- * reaches the cache key.
+ * AniList query can never receive an argument its schema rejects. Unknown query
+ * params are ignored here and never reach the cache key.
  */
 export function readFilters(source: SearchParamSource): AnimeFilters {
   const filters: AnimeFilters = {};
@@ -155,6 +154,12 @@ export function readFilters(source: SearchParamSource): AnimeFilters {
 
   const status = canonicalValues(source.getAll("status"), STATUS_BY_LOWER);
   if (status.length) filters.status = status;
+
+  const formatExclude = canonicalValues(source.getAll("formatExclude"), FORMAT_BY_LOWER);
+  if (formatExclude.length) filters.formatExclude = formatExclude;
+
+  const statusExclude = canonicalValues(source.getAll("statusExclude"), STATUS_BY_LOWER);
+  if (statusExclude.length) filters.statusExclude = statusExclude;
 
   const season = SEASON_BY_LOWER.get((source.get("season") ?? "").trim().toLowerCase());
   if (season) filters.season = season;
@@ -297,6 +302,8 @@ const LOWERCASE_PARAM_KEYS = new Set([
   "genreExclude",
   "format",
   "status",
+  "formatExclude",
+  "statusExclude",
   "season",
   "country",
   "length",
@@ -347,6 +354,8 @@ export function buildFilterHash(filters: AnimeFilters): string {
   addList("tagExclude", filters.tagExclude);
   addList("format", filters.format);
   addList("status", filters.status);
+  addList("formatExclude", filters.formatExclude);
+  addList("statusExclude", filters.statusExclude);
   if (filters.season) parts.push(`season=${encodeURIComponent(filters.season)}`);
   if (filters.year) parts.push(`year=${filters.year}`);
   if (filters.country) parts.push(`country=${encodeURIComponent(filters.country)}`);

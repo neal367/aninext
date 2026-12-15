@@ -62,7 +62,7 @@ export function SeasonRankingsContent({
               {...(mediaType === type ? { "aria-current": "page" as const } : {})}
               className={
                 mediaType === type
-                  ? "inline-flex min-h-8 items-center rounded-[2px] bg-signal px-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-white transition-colors focus-ring"
+                  ? "inline-flex min-h-8 items-center rounded-[2px] bg-signal px-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-signal-foreground transition-colors focus-ring"
                   : "inline-flex min-h-8 items-center rounded-[2px] px-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:text-foreground focus-ring"
               }
             >
