@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
 import {
-  airingDayBatchResponseSchema,
+  airingCalendarBatchResponseSchema,
+  airingWeekCountsBatchResponseSchema,
   animePageBatchResponseSchema,
   advancedMediaSearchResponseSchema,
   advancedPeopleSearchResponseSchema,
@@ -867,16 +868,34 @@ describe("AniList schemas", () => {
     expect(franchise.Page.media).toHaveLength(1);
     expect(franchise.Page.media[0]?.id).toBe(21);
 
-    const airing = parseAniList(airingDayBatchResponseSchema, {
+    const counts = parseAniList(airingWeekCountsBatchResponseSchema, {
       p0: {
         pageInfo: { hasNextPage: true },
-        airingSchedules: [{ episode: 1, airingAt: 1_700_000_000 }],
+        airingSchedules: [{ airingAt: 1_700_000_000 }],
       },
       p1: { pageInfo: { hasNextPage: false }, airingSchedules: [] },
       p2: { pageInfo: { hasNextPage: false }, airingSchedules: null },
     });
-    expect(airing.p0.airingSchedules[0]?.episode).toBe(1);
-    expect(airing.p2.airingSchedules).toEqual([]);
+    expect(counts.p0.airingSchedules[0]?.airingAt).toBe(1_700_000_000);
+    expect(counts.p2.airingSchedules).toEqual([]);
+
+    const calendar = parseAniList(airingCalendarBatchResponseSchema, {
+      p0: {
+        pageInfo: { hasNextPage: false },
+        airingSchedules: [
+          {
+            episode: 1,
+            airingAt: 1_700_000_000,
+            media: { id: 21, title: { romaji: "One Piece" } },
+          },
+          { episode: 2, airingAt: 1_700_000_100, media: null },
+        ],
+      },
+      p1: { pageInfo: { hasNextPage: false }, airingSchedules: [] },
+      p2: { pageInfo: { hasNextPage: false }, airingSchedules: [] },
+    });
+    expect(calendar.p0.airingSchedules[0]?.media?.id).toBe(21);
+    expect(calendar.p0.airingSchedules[1]?.media).toBeUndefined();
 
     const collections = parseAniList(mediaListCollectionBatchResponseSchema, {
       anime: { hasNextChunk: false, lists: [] },

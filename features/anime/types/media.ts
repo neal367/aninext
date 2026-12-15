@@ -185,6 +185,13 @@ export interface AiringScheduleNode {
     | undefined;
 }
 
+/** Lean airing row used by the iCalendar feed: identity and title only. */
+export interface AiringCalendarItem {
+  episode: number;
+  airingAt: number;
+  media?: { id: number; title: MediaTitle } | undefined;
+}
+
 /** A schedule row whose media passed the null/adult-content filters. */
 export type VisibleAiringSchedule = AiringScheduleNode & {
   media: NonNullable<AiringScheduleNode["media"]>;

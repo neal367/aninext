@@ -15,12 +15,15 @@ import { getAiringDayBounds } from "../lib/airing";
 import { compact } from "../lib/anime-nodes";
 import {
   parseAniList,
-  airingDayBatchResponseSchema,
+  airingCalendarBatchResponseSchema,
+  airingCalendarPageResponseSchema,
   airingDayResponseSchema,
+  airingWeekCountsBatchResponseSchema,
+  airingWeekCountsPageResponseSchema,
 } from "../lib/anime-schemas";
 import { AIRING_MEDIA_FIELDS } from "./shared";
 
-import type { AiringScheduleNode } from "../types/anime";
+import type { AiringCalendarItem, AiringScheduleNode } from "../types/anime";
 
 const AIRING_DAY_PAGE_FIELDS = `
   pageInfo {
@@ -45,42 +48,79 @@ const AIRING_DAY_QUERY = `
   }
 `;
 
-// Three page aliases per request. A typical week fits in 2–3 pages, so the
-// shared schedule costs one origin call instead of three paced ones.
-const AIRING_DAY_BATCH_QUERY = `
-  query AiringDayBatch($start: Int, $end: Int, $p0: Int, $p1: Int, $p2: Int) {
-    p0: Page(page: $p0, perPage: 50) {
-      ${AIRING_DAY_PAGE_FIELDS}
-    }
-    p1: Page(page: $p1, perPage: 50) {
-      ${AIRING_DAY_PAGE_FIELDS}
-    }
-    p2: Page(page: $p2, perPage: 50) {
-      ${AIRING_DAY_PAGE_FIELDS}
-    }
+// The week rail only needs one timestamp per schedule. Pulling a 9-day week of
+// full media payloads into one request made AniList take 20-30 s and time out;
+// a timestamps-only week read takes about a second. The selected day is fetched
+// separately with the full row (media + streaming links) it renders.
+const AIRING_COUNT_FIELDS = `
+  pageInfo { hasNextPage }
+  airingSchedules(airingAt_greater: $start, airingAt_lesser: $end, sort: [TIME]) {
+    airingAt
   }
 `;
 
-// NOTE: AniList's `pageInfo.total` for airingSchedules is unreliable (returns a
-// capped 5000 for single-day windows), so day counts are derived by fetching a
-// week's schedules once and bucketing by day in getAiringWeek.
+const AIRING_WEEK_COUNTS_QUERY = `
+  query AiringWeekCounts($start: Int, $end: Int, $p0: Int, $p1: Int, $p2: Int) {
+    p0: Page(page: $p0, perPage: 50) { ${AIRING_COUNT_FIELDS} }
+    p1: Page(page: $p1, perPage: 50) { ${AIRING_COUNT_FIELDS} }
+    p2: Page(page: $p2, perPage: 50) { ${AIRING_COUNT_FIELDS} }
+  }
+`;
 
+const AIRING_WEEK_COUNTS_PAGE_QUERY = `
+  query AiringWeekCountsPage($start: Int, $end: Int, $page: Int) {
+    Page(page: $page, perPage: 50) { ${AIRING_COUNT_FIELDS} }
+  }
+`;
+
+// The iCalendar feed only needs the episode, time, id and title.
+const AIRING_CALENDAR_FIELDS = `
+  pageInfo { hasNextPage }
+  airingSchedules(airingAt_greater: $start, airingAt_lesser: $end, sort: [TIME]) {
+    episode
+    airingAt
+    media { id title { romaji english userPreferred } }
+  }
+`;
+
+const AIRING_CALENDAR_QUERY = `
+  query AiringCalendarWeek($start: Int, $end: Int, $p0: Int, $p1: Int, $p2: Int) {
+    p0: Page(page: $p0, perPage: 50) { ${AIRING_CALENDAR_FIELDS} }
+    p1: Page(page: $p1, perPage: 50) { ${AIRING_CALENDAR_FIELDS} }
+    p2: Page(page: $p2, perPage: 50) { ${AIRING_CALENDAR_FIELDS} }
+  }
+`;
+
+const AIRING_CALENDAR_PAGE_QUERY = `
+  query AiringCalendarWeekPage($start: Int, $end: Int, $page: Int) {
+    Page(page: $page, perPage: 50) { ${AIRING_CALENDAR_FIELDS} }
+  }
+`;
+
+// Three page aliases per request let a typical week fit in one origin call.
 // 10 pages = 500 schedules/week. Measured weeks are well under that (a sample
 // week was 109), while the old 6-page (300) cap was the first thing a busy
-// season could hit. If even 500 is exceeded, getAiringWeek re-fetches the
-// selected day on its own so the visible timeline is complete.
+// season could hit.
 const MAX_AIRING_PAGES = 10;
 
 const AIRING_BATCH_PAGES = 3;
 
 const MAX_AIRING_DAY_PAGES = 6;
 
-interface AiringPageData {
-  items: AiringScheduleNode[];
+// NOTE: AniList pageInfo.total for airingSchedules is unreliable (returns a
+// capped 5000 for single-day windows), so day counts come from bucketing the
+// week timestamps returned by getAiringWeekCounts.
+
+interface AiringPageData<T> {
+  items: T[];
   hasNextPage: boolean;
 }
 
-async function fetchAiringPage(start: number, end: number, page: number): Promise<AiringPageData> {
+async function fetchAiringPage(
+  start: number,
+  end: number,
+  page: number,
+): Promise<AiringPageData<AiringScheduleNode>> {
   const data = await anilistFetch<unknown>(AIRING_DAY_QUERY, { start, end, page });
   const parsed = parseAniList(airingDayResponseSchema, data);
   return {
@@ -89,20 +129,54 @@ async function fetchAiringPage(start: number, end: number, page: number): Promis
   };
 }
 
-async function fetchAiringBatch(
+async function fetchWeekCountsBatch(
   start: number,
   end: number,
   startPage: number,
-): Promise<AiringPageData> {
-  const data = await anilistFetch<unknown>(AIRING_DAY_BATCH_QUERY, {
+): Promise<AiringPageData<number>> {
+  const data = await anilistFetch<unknown>(AIRING_WEEK_COUNTS_QUERY, {
     start,
     end,
     p0: startPage,
     p1: startPage + 1,
     p2: startPage + 2,
   });
-  const parsed = parseAniList(airingDayBatchResponseSchema, data);
-  const items: AiringScheduleNode[] = [];
+  const parsed = parseAniList(airingWeekCountsBatchResponseSchema, data);
+  const items: number[] = [];
+  for (const page of [parsed.p0, parsed.p1, parsed.p2]) {
+    for (const schedule of compact(page.airingSchedules)) items.push(schedule.airingAt);
+    if (!page.pageInfo.hasNextPage) return { items, hasNextPage: false };
+  }
+  return { items, hasNextPage: true };
+}
+
+async function fetchWeekCountsPage(
+  start: number,
+  end: number,
+  page: number,
+): Promise<AiringPageData<number>> {
+  const data = await anilistFetch<unknown>(AIRING_WEEK_COUNTS_PAGE_QUERY, { start, end, page });
+  const parsed = parseAniList(airingWeekCountsPageResponseSchema, data);
+  return {
+    items: compact(parsed.Page.airingSchedules).map((schedule) => schedule.airingAt),
+    hasNextPage: parsed.Page.pageInfo.hasNextPage,
+  };
+}
+
+async function fetchCalendarBatch(
+  start: number,
+  end: number,
+  startPage: number,
+): Promise<AiringPageData<AiringCalendarItem>> {
+  const data = await anilistFetch<unknown>(AIRING_CALENDAR_QUERY, {
+    start,
+    end,
+    p0: startPage,
+    p1: startPage + 1,
+    p2: startPage + 2,
+  });
+  const parsed = parseAniList(airingCalendarBatchResponseSchema, data);
+  const items: AiringCalendarItem[] = [];
   for (const page of [parsed.p0, parsed.p1, parsed.p2]) {
     items.push(...compact(page.airingSchedules));
     if (!page.pageInfo.hasNextPage) return { items, hasNextPage: false };
@@ -110,53 +184,94 @@ async function fetchAiringBatch(
   return { items, hasNextPage: true };
 }
 
-interface AiringWeekItems {
-  items: AiringScheduleNode[];
-  truncated: boolean;
+async function fetchCalendarPage(
+  start: number,
+  end: number,
+  page: number,
+): Promise<AiringPageData<AiringCalendarItem>> {
+  const data = await anilistFetch<unknown>(AIRING_CALENDAR_PAGE_QUERY, { start, end, page });
+  const parsed = parseAniList(airingCalendarPageResponseSchema, data);
+  return {
+    items: compact(parsed.Page.airingSchedules),
+    hasNextPage: parsed.Page.pageInfo.hasNextPage,
+  };
 }
 
-/** All schedules across [start, end) — used to derive accurate per-day counts. */
-export async function getAiringWeekItems(start: number, end: number): Promise<AiringWeekItems> {
-  "use cache: remote";
-  cacheTag(ANIME_CACHE.all, ANIME_CACHE.airingWeekItems(start));
-  cacheLife("airing");
-
-  const allSchedules: AiringScheduleNode[] = [];
-
-  // Three-page batches cover the common week in one origin call. If the batch
-  // limit is not a multiple of three, the leftover page falls back to the
-  // single-page query.
+/**
+ * Page through a 9-day airing window in three-page batches. The leftover page
+ * (when the cap is not a multiple of three) falls back to the single-page query.
+ */
+async function paginateAiringWeek<T>(
+  fetchBatch: (startPage: number) => Promise<AiringPageData<T>>,
+  fetchPage: (page: number) => Promise<AiringPageData<T>>,
+): Promise<{ items: T[]; truncated: boolean }> {
+  const items: T[] = [];
   let page = 1;
   let hasNextPage = true;
 
   while (hasNextPage && page <= MAX_AIRING_PAGES) {
     if (MAX_AIRING_PAGES - page + 1 >= AIRING_BATCH_PAGES) {
-      const result = await fetchAiringBatch(start, end, page);
-      allSchedules.push(...result.items);
+      const result = await fetchBatch(page);
+      items.push(...result.items);
       hasNextPage = result.hasNextPage;
       page += AIRING_BATCH_PAGES;
     } else {
-      const result = await fetchAiringPage(start, end, page);
-      allSchedules.push(...result.items);
+      const result = await fetchPage(page);
+      items.push(...result.items);
       hasNextPage = result.hasNextPage;
       page += 1;
     }
   }
 
-  // The cap is a deliberate origin-budget tradeoff, but a silently truncated
-  // week undercounts every day rail. Leave a trace when it actually bites.
-  if (hasNextPage) {
+  return { items, truncated: hasNextPage };
+}
+
+/** Timestamps across [start, end) - enough to derive accurate per-day counts. */
+export async function getAiringWeekCounts(
+  start: number,
+  end: number,
+): Promise<{ airingAts: number[]; truncated: boolean }> {
+  "use cache: remote";
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.airingWeekItems(start));
+  cacheLife("airing");
+
+  const { items, truncated } = await paginateAiringWeek(
+    (startPage) => fetchWeekCountsBatch(start, end, startPage),
+    (page) => fetchWeekCountsPage(start, end, page),
+  );
+  if (truncated) {
     console.warn(
-      `[airing] week ${start}..${end} hit MAX_AIRING_PAGES (${MAX_AIRING_PAGES}); day counts are truncated`,
+      `[airing] week counts ${start}..${end} hit MAX_AIRING_PAGES (${MAX_AIRING_PAGES}); day counts are truncated`,
     );
   }
+  return { airingAts: items, truncated };
+}
 
-  return { items: allSchedules, truncated: hasNextPage };
+/** The week of episodes with just the identity/title the iCalendar feed uses. */
+export async function getAiringCalendarItems(
+  start: number,
+  end: number,
+): Promise<{ items: AiringCalendarItem[]; truncated: boolean }> {
+  "use cache: remote";
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.airingWeekItems(start));
+  cacheLife("airing");
+
+  const { items, truncated } = await paginateAiringWeek(
+    (startPage) => fetchCalendarBatch(start, end, startPage),
+    (page) => fetchCalendarPage(start, end, page),
+  );
+  if (truncated) {
+    console.warn(
+      `[airing] calendar week ${start}..${end} hit MAX_AIRING_PAGES (${MAX_AIRING_PAGES}); calendar events are truncated`,
+    );
+  }
+  return { items, truncated };
 }
 
 /**
- * Complete selected-day fetch used only when the week response was capped.
- * This keeps the visible timeline correct even if the week counts are short.
+ * Full schedule rows for one day window, paged up to the day cap. This is the
+ * only airing query that pulls full media rows (with streaming links) for the
+ * day the reader actually sees.
  */
 export async function getAiringDayItems(start: number, end: number): Promise<AiringScheduleNode[]> {
   "use cache: remote";
@@ -184,12 +299,12 @@ export async function getAiringDayItems(start: number, end: number): Promise<Air
 }
 
 /**
- * The seven-day rail shown above the schedule, plus every schedule in that
- * window bucketed per local day. The window is anchored at the visitor's today
- * (so TODAY stays in reach) unless the selected day is more than a week out —
- * or in the past — in which case the selection anchors it. Because the window
- * always contains the selected day, day switches can slice this data
- * client-side instead of re-fetching.
+ * The seven-day rail shown above the schedule plus the selected day's full
+ * schedule rows. Counts come from a timestamps-only week read (the rail needs
+ * no media payloads); the selected day is fetched separately in full so a
+ * slow week roll-up never blocks the timeline. The window is anchored at the
+ * visitor's today (so TODAY stays in reach) unless the selected day is more
+ * than a week out - or in the past - in which case the selection anchors it.
  */
 export async function getAiringWeek(
   day: string,
@@ -219,42 +334,39 @@ export async function getAiringWeek(
   // local-day window shifts by the visitor offset, which made every timezone
   // create its own copy of the same week (and its own origin request). A
   // UTC day with one day of padding covers the full local week for every
-  // offset (±14h), so all visitors share the cached week.
+  // offset (+-14h), so all visitors share the cached week.
   const windowStartDate = calendarDayToUtc(addDays(anchor, -1));
   if (!windowStartDate) {
     return { days: days.map((d) => ({ day: d, count: 0 })), schedules: {} };
   }
   const windowStart = Math.floor(windowStartDate.getTime() / 1000);
-  const { items: weekItems, truncated } = await getAiringWeekItems(
-    windowStart,
-    windowStart + 86400 * 9,
-  );
+  const selectedBounds = getAiringDayBounds(day, safeOffset);
+  const [weekCounts, daySchedules] = await Promise.all([
+    getAiringWeekCounts(windowStart, windowStart + 86400 * 9),
+    selectedBounds
+      ? getAiringDayItems(selectedBounds.start, selectedBounds.end)
+      : Promise.resolve<AiringScheduleNode[]>([]),
+  ]);
 
   const counts = new Array<number>(7).fill(0);
   const schedules: Record<string, AiringScheduleNode[]> = {};
-  for (const s of weekItems) {
+  for (const airingAt of weekCounts.airingAts) {
     // Match the zone the window was fetched in: a visitor offset when known,
     // otherwise the runtime's zone (see calendarDayFromEpochLocal).
     const dayStr =
       safeOffset === undefined
-        ? calendarDayFromEpochLocal(s.airingAt)
-        : calendarDayFromEpoch(s.airingAt, safeOffset);
+        ? calendarDayFromEpochLocal(airingAt)
+        : calendarDayFromEpoch(airingAt, safeOffset);
     const idx = days.indexOf(dayStr);
     if (idx >= 0) counts[idx] = (counts[idx] ?? 0) + 1;
-    (schedules[dayStr] ??= []).push(s);
   }
 
-  if (truncated) {
-    // The week cap only affects the counts; the selected day is the part the
-    // reader actually sees, so fetch it separately rather than render a
-    // silently incomplete timeline.
-    const selectedBounds = getAiringDayBounds(day, safeOffset);
-    if (selectedBounds) {
-      const selectedIndex = days.indexOf(day);
-      const daySchedules = await getAiringDayItems(selectedBounds.start, selectedBounds.end);
-      if (selectedIndex >= 0) counts[selectedIndex] = daySchedules.length;
-      schedules[day] = daySchedules;
-    }
+  const selectedIndex = days.indexOf(day);
+  if (selectedIndex >= 0 && selectedBounds) {
+    // The selected day comes from its own light fetch, so its count and rows
+    // stay exact even when the week roll-up hit its page cap.
+    counts[selectedIndex] = daySchedules.length;
+    schedules[day] = daySchedules;
   }
 
   for (const d of days) schedules[d] ??= [];

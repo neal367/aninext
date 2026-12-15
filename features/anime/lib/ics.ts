@@ -1,9 +1,9 @@
 import { animeHref } from "@/lib/routes";
 import { SITE_URL } from "@/lib/site";
 
-import { getMediaTitle } from "./media-helpers";
+import { getTitle } from "./media-helpers";
 
-import type { AiringScheduleNode } from "../types/anime";
+import type { AiringCalendarItem } from "../types/anime";
 
 const EVENT_DURATION_SECONDS = 30 * 60;
 const LINE_LIMIT = 75;
@@ -39,7 +39,7 @@ function foldLine(line: string): string {
 }
 
 /** A seven-day airing feed; UTC timestamps keep the events timezone-independent. */
-export function airingCalendar(items: AiringScheduleNode[], now: number): string {
+export function airingCalendar(items: AiringCalendarItem[], now: number): string {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -58,7 +58,7 @@ export function airingCalendar(items: AiringScheduleNode[], now: number): string
     if (seen.has(key)) continue;
     seen.add(key);
 
-    const title = getMediaTitle(media);
+    const title = getTitle(media.title);
     lines.push(
       "BEGIN:VEVENT",
       `UID:aninext-${key}@aninext`,

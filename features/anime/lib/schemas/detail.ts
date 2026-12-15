@@ -23,6 +23,7 @@ import {
 } from "./shared";
 
 import type {
+  AiringCalendarItem,
   AiringScheduleNode,
   Media,
   RecommendationNode,
@@ -201,10 +202,48 @@ export const airingDayResponseSchema = type({
   Page: airingDayPage,
 });
 
-export const airingDayBatchResponseSchema = type({
-  p0: airingDayPage,
-  p1: airingDayPage,
-  p2: airingDayPage,
+const airingCountPage = type({
+  pageInfo: type({ hasNextPage: "boolean" }),
+  airingSchedules: type({ airingAt: "number.integer" })
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value) => value ?? []),
+});
+
+export const airingWeekCountsBatchResponseSchema = type({
+  p0: airingCountPage,
+  p1: airingCountPage,
+  p2: airingCountPage,
+});
+
+export const airingWeekCountsPageResponseSchema = type({
+  Page: airingCountPage,
+});
+
+const airingCalendarPage = type({
+  pageInfo: type({ hasNextPage: "boolean" }),
+  airingSchedules: type({
+    episode: "number.integer",
+    airingAt: "number.integer",
+    "media?": type({ id: "number.integer", title })
+      .or("null")
+      .pipe((value): AiringCalendarItem["media"] => value ?? undefined),
+  })
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value) => value ?? []),
+});
+
+export const airingCalendarBatchResponseSchema = type({
+  p0: airingCalendarPage,
+  p1: airingCalendarPage,
+  p2: airingCalendarPage,
+});
+
+export const airingCalendarPageResponseSchema = type({
+  Page: airingCalendarPage,
 });
 
 export const mediaReviewsResponseSchema = type({

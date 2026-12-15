@@ -14,7 +14,14 @@ const files = readdirSync(QUERY_DIR)
   .sort();
 
 /** Private helpers that fetch on behalf of one or more cached callers. */
-const UNCACHED_HELPERS = new Set(["fetchAiringPage", "fetchAiringBatch", "getDateWindowLanding"]);
+const UNCACHED_HELPERS = new Set([
+  "fetchAiringPage",
+  "fetchWeekCountsBatch",
+  "fetchWeekCountsPage",
+  "fetchCalendarBatch",
+  "fetchCalendarPage",
+  "getDateWindowLanding",
+]);
 
 interface FunctionStart {
   name: string;

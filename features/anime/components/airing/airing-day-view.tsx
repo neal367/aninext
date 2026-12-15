@@ -26,8 +26,8 @@ export async function AiringDayView(props: {
   await connection();
   const context = createAiringContext(day, props.offsetMinutes);
 
-  // One week-long fetch covers the rail AND the selected day — switching days
-  // (within the week) re-renders from this cached slice instead of re-fetching.
+  // The rail's counts and the selected day's full rows come from two light
+  // cached reads fetched together; switching days reuses the shared counts cache.
   // The route resolves an invalid/missing day to a redirect before rendering
   // this, so a failure here is the source being down, never a bad URL.
   const result = await safeRead(() => getAiringWeek(day, props.offsetMinutes, context.today));

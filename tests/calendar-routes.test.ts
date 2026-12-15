@@ -39,7 +39,7 @@ void mock.module("next/server", () => ({
   connection: async () => {},
 }));
 void mock.module("@/features/anime/anime-queries", () => ({
-  getAiringWeekItems: (start: number, end: number) => handlers.airingWeek(start, end),
+  getAiringCalendarItems: (start: number, end: number) => handlers.airingWeek(start, end),
   getAnimeCalendar: (id: number) => handlers.animeCalendar(id),
 }));
 

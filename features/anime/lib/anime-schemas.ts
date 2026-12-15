@@ -16,8 +16,11 @@ export {
   threadsResponseSchema,
 } from "./schemas/community";
 export {
-  airingDayBatchResponseSchema,
+  airingCalendarBatchResponseSchema,
+  airingCalendarPageResponseSchema,
   airingDayResponseSchema,
+  airingWeekCountsBatchResponseSchema,
+  airingWeekCountsPageResponseSchema,
   animeCalendarResponseSchema,
   animePageBatchResponseSchema,
   franchiseBatchResponseSchema,

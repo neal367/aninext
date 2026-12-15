@@ -74,6 +74,7 @@ const fixture = {
 let originCalls = 0;
 let operations: string[] = [];
 let priorities: Array<string | undefined> = [];
+let calls: Array<{ query: string; variables?: Record<string, unknown> | undefined }> = [];
 
 void mock.module("@/lib/anilist", () => ({
   anilistFetch: async (
@@ -85,6 +86,7 @@ void mock.module("@/lib/anilist", () => ({
     originCalls += 1;
     operations.push(/query\s+([A-Za-z_][A-Za-z0-9_]*)/.exec(query)?.[1] ?? "anonymous");
     priorities.push(priority);
+    calls.push({ query, variables: _variables as Record<string, unknown> | undefined });
     return fixture;
   },
 }));
@@ -133,8 +135,8 @@ const budgets: OriginBudget[] = [
     run: () => detail.getMangaPageBatch(1),
   },
   {
-    name: "airing day on a normal week",
-    maxOriginCalls: 1,
+    name: "airing day (week counts + selected-day schedules)",
+    maxOriginCalls: 2,
     run: () => airing.getAiringWeek("2026-12-15", 0, "2026-12-15"),
   },
   {
@@ -219,5 +221,21 @@ describe("cold-render origin budgets", () => {
 
     expect(priorities.length).toBeGreaterThan(0);
     expect(priorities.every((priority) => priority === "low")).toBe(true);
+  });
+
+  test("airing week reads counts for the rail and full media for one selected day", async () => {
+    calls = [];
+    await airing.getAiringWeek("2026-12-15", 0, "2026-12-15");
+
+    const scheduleCalls = calls.filter((call) => call.query.includes("airingSchedules"));
+    const mediaCalls = scheduleCalls.filter((call) => /\bmedia\s*\{/.test(call.query));
+    const countCalls = scheduleCalls.filter((call) => !/\bmedia\s*\{/.test(call.query));
+
+    expect(countCalls.length).toBeGreaterThan(0);
+    expect(mediaCalls).toHaveLength(1);
+    const span = (call: { variables?: Record<string, unknown> | undefined }): number =>
+      Number(call.variables?.["end"]) - Number(call.variables?.["start"]);
+    expect(span(mediaCalls[0] ?? {})).toBe(86_400);
+    for (const call of countCalls) expect(span(call)).toBe(9 * 86_400);
   });
 });
