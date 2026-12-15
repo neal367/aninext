@@ -1,6 +1,16 @@
 import "server-only";
 import { AniListError } from "./anilist-errors";
+import {
+  emptyOriginStats,
+  hasOriginActivity,
+  recordOriginEvent,
+  recordOriginLatency,
+  summarizeOriginStats,
+  type OriginEvent,
+  type OriginStats,
+} from "./anilist-metrics";
 import { env } from "./env";
+import { logMetric } from "./metrics";
 
 const ENDPOINT = env.anilistEndpoint;
 const USER_AGENT = "AniNext/0.1 (+https://ani-next.vercel.app)";
@@ -59,6 +69,18 @@ interface QueueEntry {
   timer: ReturnType<typeof setTimeout> | undefined;
 }
 
+// Emit at most one summary per 30s (or immediately once 50 origin requests
+// accumulate), so low-traffic instances still report and bursts stay bounded.
+const ORIGIN_METRICS_WINDOW = 50;
+const ORIGIN_SUMMARY_INTERVAL_MS = 30_000;
+
+type FailureReason = "timeout" | "network" | "outage" | "graphql" | "rate_limited";
+
+function operationName(query: string): string {
+  const match = /(?:query|mutation)\s+([A-Za-z_][A-Za-z0-9_]*)/.exec(query);
+  return match?.[1] ?? "anonymous";
+}
+
 interface AniListRuntimeState {
   activeRequestCount: number;
   requestQueue: QueueEntry[];
@@ -74,7 +96,10 @@ interface AniListRuntimeState {
   currentOpenDurationMs: number;
   inFlightMap: Map<string, Promise<unknown>>;
   staleResponses: Map<string, { data: unknown; storedAt: number }>;
-  originStats: { requests: number; retries429: number; dedupHits: number; circuitOpens: number };
+  originStats: OriginStats;
+  windowStats: OriginStats;
+  originSummaryStartedAt: number;
+  originSummaryLastAt: number;
 }
 
 // `globalThis` so every server bundle/module copy in this process shares one
@@ -99,24 +124,40 @@ const state = (globalForAniList.__aniNextAniListState ??= {
   currentOpenDurationMs: OPEN_DURATION_MS,
   inFlightMap: new Map<string, Promise<unknown>>(),
   staleResponses: new Map(),
-  originStats: { requests: 0, retries429: 0, dedupHits: 0, circuitOpens: 0 },
+  originStats: emptyOriginStats(),
+  windowStats: emptyOriginStats(),
+  originSummaryStartedAt: Date.now(),
+  originSummaryLastAt: 0,
 });
 
-function noteOriginEvent(event: "request" | "retry429" | "dedupHit" | "circuitOpen") {
-  if (process.env.NODE_ENV === "production") return;
-  if (event === "request") state.originStats.requests += 1;
-  else if (event === "retry429") state.originStats.retries429 += 1;
-  else if (event === "dedupHit") state.originStats.dedupHits += 1;
-  else state.originStats.circuitOpens += 1;
-  // Logged every 20th request and on every circuit open, so the totals are the
-  // true running counts but the line itself is a sample, not every event.
-  if (state.originStats.requests % 20 === 0 || event === "circuitOpen") {
-    console.debug(
-      `[AniList] origin pressure (sampled): ${state.originStats.requests} req, ` +
-        `${state.originStats.retries429} 429-retries, ${state.originStats.dedupHits} dedup hits, ` +
-        `${state.originStats.circuitOpens} circuit opens (limit ${state.effectiveLimit}/min)`,
-    );
+function trackOriginEvent(event: OriginEvent, operation: string) {
+  recordOriginEvent(state.originStats, event, operation);
+  recordOriginEvent(state.windowStats, event, operation);
+}
+
+function noteLatency(operation: string, durationMs: number) {
+  recordOriginLatency(state.originStats, operation, durationMs);
+  recordOriginLatency(state.windowStats, operation, durationMs);
+}
+
+function maybeEmitOriginSummary() {
+  if (!hasOriginActivity(state.windowStats)) return;
+  const now = Date.now();
+  if (
+    state.windowStats.requests < ORIGIN_METRICS_WINDOW &&
+    now - state.originSummaryLastAt < ORIGIN_SUMMARY_INTERVAL_MS
+  ) {
+    return;
   }
+
+  logMetric("anilist.origin.summary", {
+    ...summarizeOriginStats(state.windowStats),
+    windowSeconds: Math.max(1, Math.round((now - state.originSummaryStartedAt) / 1000)),
+    localLimit: state.effectiveLimit,
+  });
+  state.windowStats = emptyOriginStats();
+  state.originSummaryStartedAt = now;
+  state.originSummaryLastAt = now;
 }
 
 function wait(ms: number) {
@@ -235,7 +276,7 @@ function pumpQueue() {
   }
 }
 
-function acquirePermit(priority: RequestPriority): Promise<void> {
+function acquirePermit(priority: RequestPriority, operation: string): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     const entry: QueueEntry = {
       priority,
@@ -247,6 +288,7 @@ function acquirePermit(priority: RequestPriority): Promise<void> {
       const index = state.requestQueue.indexOf(entry);
       if (index !== -1) state.requestQueue.splice(index, 1);
       if (state.requestQueue.length === 0) clearPumpTimer();
+      trackOriginEvent("queueFull", operation);
       reject(new AniListError("AniList request queue is full", "busy"));
     }, MAX_QUEUE_WAIT_MS);
     state.requestQueue.push(entry);
@@ -303,7 +345,7 @@ function onSuccess() {
   }
 }
 
-function onRateLimitHit(retryAfterSeconds?: number) {
+function onRateLimitHit(retryAfterSeconds: number | undefined, operation: string) {
   state.effectiveLimit = Math.max(MIN_LIMIT, Math.floor(state.effectiveLimit * 0.7));
   state.lastLimitAdjustMs = Date.now();
   // Shared gate: one 429 pauses every queued request, not just the unlucky one.
@@ -316,10 +358,19 @@ function onRateLimitHit(retryAfterSeconds?: number) {
   // inline; anything longer fails fast (or serves stale) while the gate holds.
   const gateMs = Math.min(Math.max(retryAfterMs, 1000), 120_000);
   state.rateLimitedUntilMs = Math.max(state.rateLimitedUntilMs, Date.now() + gateMs);
+  trackOriginEvent("rateLimited", operation);
   // Always logged, not just in dev: a 429 burst is exactly the production signal
   // that the origin budget is being overspent, and Vercel captures console.warn.
-  console.warn(
-    `[AniList] rate limited: pausing ${Math.round(gateMs / 1000)}s, local limit now ${state.effectiveLimit}/min`,
+  logMetric(
+    "anilist.rate_limited",
+    {
+      operation,
+      retryAfterSeconds: retryAfterSeconds ?? 5,
+      gateSeconds: Math.round(gateMs / 1000),
+      localLimit: state.effectiveLimit,
+      queueDepth: state.requestQueue.length,
+    },
+    "warn",
   );
   // Wake queued work only after the gate, instead of letting it spin through
   // the pacing check while the shared gate is still active.
@@ -327,7 +378,9 @@ function onRateLimitHit(retryAfterSeconds?: number) {
   pumpQueue();
 }
 
-function onUltimateFailure() {
+function onUltimateFailure(operation: string, reason: FailureReason) {
+  const timedOut = reason === "timeout";
+  trackOriginEvent(timedOut ? "timeout" : "failure", operation);
   const now = Date.now();
   state.failureTimestamps.push(now);
   while (
@@ -337,11 +390,40 @@ function onUltimateFailure() {
     state.failureTimestamps.shift();
   }
 
+  // A 429 already emits its own warning in onRateLimitHit; avoid doubling it.
+  if (reason !== "rate_limited") {
+    logMetric(
+      "anilist.request_failed",
+      {
+        operation,
+        reason,
+        recentFailures: state.failureTimestamps.length,
+        requestsInWindow: state.windowStats.requests,
+        failuresInWindow: state.windowStats.failures,
+        timeoutsInWindow: state.windowStats.timeouts,
+        queueDepth: state.requestQueue.length,
+        localLimit: state.effectiveLimit,
+      },
+      "warn",
+    );
+  }
+
   if (state.failureTimestamps.length >= FAILURE_THRESHOLD || state.isHalfOpen) {
     state.circuitOpenUntil = now + state.currentOpenDurationMs;
-    noteOriginEvent("circuitOpen");
-    console.error(
-      `[AniList] circuit opened for ${Math.round(state.currentOpenDurationMs / 1000)}s after repeated failures`,
+    trackOriginEvent("circuitOpen", operation);
+    logMetric(
+      "anilist.circuit_open",
+      {
+        operation,
+        reason,
+        openSeconds: Math.round(state.currentOpenDurationMs / 1000),
+        failures: state.failureTimestamps.length,
+        windowRequests: state.windowStats.requests,
+        windowFailures: state.windowStats.failures,
+        windowTimeouts: state.windowStats.timeouts,
+        queueDepth: state.requestQueue.length,
+      },
+      "error",
     );
     state.failureTimestamps.length = 0;
     state.isHalfOpen = false;
@@ -391,8 +473,12 @@ function checkCircuitBreaker() {
   }
 }
 
-async function track<T>(run: () => Promise<T>, priority: RequestPriority = "high"): Promise<T> {
-  await acquirePermit(priority);
+async function track<T>(
+  run: () => Promise<T>,
+  operation: string,
+  priority: RequestPriority = "high",
+): Promise<T> {
+  await acquirePermit(priority, operation);
   // The permit reserves a start slot; stamp the actual dispatch time here so a
   // microtask/timer delay between grant and fetch cannot shorten the gap the
   // next paced request measures.
@@ -415,6 +501,7 @@ export async function anilistFetch<T>(
   priority: RequestPriority = "high",
 ): Promise<T> {
   const key = `${query}:${JSON.stringify(variables)}`;
+  const operation = operationName(query);
 
   // Dedup first, gate second. The circuit breaker is about spending budget on
   // *new* origin work: a request that already left the wire may still succeed
@@ -423,7 +510,7 @@ export async function anilistFetch<T>(
   // the identical call was in flight and about to return data.
   const existing = state.inFlightMap.get(key);
   if (existing) {
-    noteOriginEvent("dedupHit");
+    trackOriginEvent("dedupHit", operation);
     return existing as Promise<T>;
   }
 
@@ -432,7 +519,11 @@ export async function anilistFetch<T>(
   } catch (error) {
     if (canServeStale(error)) {
       const stale = staleResponse(key);
-      if (stale !== undefined) return stale as T;
+      if (stale !== undefined) {
+        trackOriginEvent("staleHit", operation);
+        maybeEmitOriginSummary();
+        return stale as T;
+      }
     }
     throw error;
   }
@@ -450,22 +541,30 @@ export async function anilistFetch<T>(
       const attemptTimeoutMs = Math.max(1_000, TOTAL_BUDGET_MS - spentMs);
 
       try {
-        res = await track(() => {
-          noteOriginEvent("request");
-          const dispatchedAt = Date.now();
-          return fetch(ENDPOINT, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Accept: "application/json",
-              "User-Agent": USER_AGENT,
-            },
-            body: JSON.stringify({ query, variables }),
-            signal: AbortSignal.timeout(Math.min(REQUEST_TIMEOUT_MS, attemptTimeoutMs)),
-          }).finally(() => {
-            spentMs += Date.now() - dispatchedAt;
-          });
-        }, priority);
+        res = await track(
+          async () => {
+            trackOriginEvent("request", operation);
+            const dispatchedAt = Date.now();
+            try {
+              return await fetch(ENDPOINT, {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  Accept: "application/json",
+                  "User-Agent": USER_AGENT,
+                },
+                body: JSON.stringify({ query, variables }),
+                signal: AbortSignal.timeout(Math.min(REQUEST_TIMEOUT_MS, attemptTimeoutMs)),
+              });
+            } finally {
+              const durationMs = Date.now() - dispatchedAt;
+              spentMs += durationMs;
+              noteLatency(operation, durationMs);
+            }
+          },
+          operation,
+          priority,
+        );
       } catch (error) {
         fetchError = error;
       }
@@ -483,6 +582,7 @@ export async function anilistFetch<T>(
         // request fails fast instead of hanging the render twice over.
         const retryFits = !timedOut || spentMs + REQUEST_TIMEOUT_MS <= TOTAL_BUDGET_MS;
         if (remaining > 0 && spentMs < TOTAL_BUDGET_MS && retryFits) {
+          trackOriginEvent("retry", operation);
           const attemptIndex = retries - remaining;
           const backoff = timedOut
             ? jitter(250)
@@ -491,28 +591,28 @@ export async function anilistFetch<T>(
           spentMs += backoff;
           return attempt(remaining - 1);
         }
-        onUltimateFailure();
+        onUltimateFailure(operation, timedOut ? "timeout" : "network");
         throw toNetworkError(fetchError);
       }
 
       if (res.status === 429) {
         const retryAfter = retryAfterSeconds(res.headers, 5);
-        onRateLimitHit(retryAfter);
+        onRateLimitHit(retryAfter, operation);
         const retryAfterMs = retryAfter * 1000;
 
         if (retryAfterMs <= MAX_WORTH_RETRYING_MS && remaining > 0 && spentMs < TOTAL_BUDGET_MS) {
-          noteOriginEvent("retry429");
+          trackOriginEvent("retry429", operation);
           const backoff = jitter(retryAfterMs);
           await wait(backoff);
           spentMs += backoff;
           return attempt(remaining - 1);
         }
-        onUltimateFailure();
+        onUltimateFailure(operation, "rate_limited");
         throw new AniListError("AniList rate limit hit", "rate_limited", retryAfter, 429);
       }
 
       if (res.status === 403) {
-        onUltimateFailure();
+        onUltimateFailure(operation, "outage");
         let msg = "AniList API temporarily unavailable";
         try {
           const json = (await res.json()) as { errors?: { message: string }[] };
@@ -527,13 +627,14 @@ export async function anilistFetch<T>(
 
       if (res.status >= 500 && res.status < 600) {
         if (remaining > 0 && spentMs < TOTAL_BUDGET_MS) {
+          trackOriginEvent("retry", operation);
           const attemptIndex = retries - remaining;
           const backoff = jitter(Math.min(3000, Math.round(300 * Math.pow(2, attemptIndex))));
           await wait(backoff);
           spentMs += backoff;
           return attempt(remaining - 1);
         }
-        onUltimateFailure();
+        onUltimateFailure(operation, "outage");
         let msg = `AniList server error (${res.status})`;
         try {
           const json = (await res.json()) as { errors?: { message: string }[] };
@@ -547,7 +648,7 @@ export async function anilistFetch<T>(
       }
 
       if (!res.ok) {
-        onUltimateFailure();
+        onUltimateFailure(operation, "network");
         throw new AniListError(
           `AniList request failed (${res.status})`,
           "network",
@@ -563,13 +664,15 @@ export async function anilistFetch<T>(
       } catch (error) {
         spentMs += Date.now() - parseStartedAt;
         if (remaining > 0 && spentMs < TOTAL_BUDGET_MS) {
+          trackOriginEvent("retry", operation);
           const attemptIndex = retries - remaining;
           const backoff = jitter(Math.min(3000, Math.round(300 * Math.pow(2, attemptIndex))));
           await wait(backoff);
           spentMs += backoff;
           return attempt(remaining - 1);
         }
-        onUltimateFailure();
+        const timedOut = isTimeoutError(error);
+        onUltimateFailure(operation, timedOut ? "timeout" : "network");
         throw toNetworkError(error, res.status);
       }
       spentMs += Date.now() - parseStartedAt;
@@ -581,7 +684,7 @@ export async function anilistFetch<T>(
       }
 
       if (json.errors?.length) {
-        onUltimateFailure();
+        onUltimateFailure(operation, "graphql");
         throw new AniListError(
           json.errors[0]?.message ?? "AniList returned a GraphQL error",
           "graphql",
@@ -590,7 +693,7 @@ export async function anilistFetch<T>(
         );
       }
 
-      onUltimateFailure();
+      onUltimateFailure(operation, "outage");
       throw new AniListError("AniList returned an empty response", "outage", undefined, res.status);
     };
 
@@ -600,10 +703,12 @@ export async function anilistFetch<T>(
       if (!canServeStale(error)) throw error;
       const stale = staleResponse(key);
       if (stale === undefined) throw error;
+      trackOriginEvent("staleHit", operation);
       return stale as T;
     });
   })().finally(() => {
     state.inFlightMap.delete(key);
+    maybeEmitOriginSummary();
   });
 
   state.inFlightMap.set(key, promise);

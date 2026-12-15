@@ -6,6 +6,7 @@
   "include": [
     "../next-env.d.ts",
     "../tests/**/*.ts",
+    "../tests/**/*.tsx",
     "../scripts/**/*.ts",
     "../features/**/*.ts",
     "../features/**/*.tsx",

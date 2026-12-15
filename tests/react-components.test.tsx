@@ -1,0 +1,96 @@
+import { afterEach, beforeAll, describe, expect, test } from "bun:test";
+
+import { ErrorBoundary, InlineErrorBoundary } from "@/components/ui/error-boundary";
+import { CollectionNav } from "@/features/anime/components/browse/collection-nav";
+import { AniListError } from "@/lib/anilist-errors";
+
+import { installDom } from "./dom";
+
+let rtl: typeof import("@testing-library/react/pure");
+
+beforeAll(async () => {
+  installDom();
+  rtl = await import("@testing-library/react/pure");
+});
+
+afterEach(() => {
+  rtl.cleanup();
+});
+
+describe("CollectionNav", () => {
+  test("marks the active collection passed by the server, without reading pathname", () => {
+    const { getByRole, rerender } = rtl.render(<CollectionNav activeCollection="popular" />);
+    expect(getByRole("navigation", { name: "Anime collections" })).toBeTruthy();
+    expect(getByRole("link", { name: "Season" }).getAttribute("aria-current")).toBe("page");
+    expect(getByRole("link", { name: "Trending" }).getAttribute("aria-current")).toBeNull();
+
+    rerender(<CollectionNav activeCollection="top100" />);
+    expect(getByRole("link", { name: "Top 100" }).getAttribute("aria-current")).toBe("page");
+    expect(getByRole("link", { name: "Season" }).getAttribute("aria-current")).toBeNull();
+  });
+
+  test("switches labels for manga collections", () => {
+    const { getByRole } = rtl.render(<CollectionNav activeCollection="newest" mediaType="MANGA" />);
+    expect(getByRole("navigation", { name: "Manga collections" })).toBeTruthy();
+    expect(getByRole("link", { name: "Newest" }).getAttribute("aria-current")).toBe("page");
+  });
+});
+
+function Thrower({ error }: { error: Error }): never {
+  throw error;
+}
+
+describe("ErrorBoundary", () => {
+  test("classifies AniList errors structurally and shows a retry countdown", async () => {
+    const originalError = console.error;
+    console.error = () => {};
+    try {
+      const error = new AniListError("rate limited", "rate_limited", 5, 429);
+      const { findByText } = rtl.render(
+        <ErrorBoundary title="Fallback title">
+          <Thrower error={error} />
+        </ErrorBoundary>,
+      );
+
+      expect(await findByText("Rate limited")).toBeTruthy();
+      expect(await findByText("Retrying in 5s")).toBeTruthy();
+    } finally {
+      console.error = originalError;
+    }
+  });
+
+  test("shows generic errors with a retry action instead of hiding the message", async () => {
+    const originalError = console.error;
+    console.error = () => {};
+    try {
+      const { findByText, getByRole } = rtl.render(
+        <ErrorBoundary title="Section unavailable">
+          <Thrower error={new Error("boom")} />
+        </ErrorBoundary>,
+      );
+
+      expect(await findByText("Section unavailable")).toBeTruthy();
+      expect(await findByText("boom")).toBeTruthy();
+      expect(getByRole("button", { name: "Try again" })).toBeTruthy();
+    } finally {
+      console.error = originalError;
+    }
+  });
+
+  test("InlineErrorBoundary renders compact copy and retry", async () => {
+    const originalError = console.error;
+    console.error = () => {};
+    try {
+      const { findByText, getByRole } = rtl.render(
+        <InlineErrorBoundary title="Filters unavailable">
+          <Thrower error={new Error("boom")} />
+        </InlineErrorBoundary>,
+      );
+
+      expect(await findByText("Filters unavailable")).toBeTruthy();
+      expect(getByRole("button", { name: "Retry" })).toBeTruthy();
+    } finally {
+      console.error = originalError;
+    }
+  });
+});

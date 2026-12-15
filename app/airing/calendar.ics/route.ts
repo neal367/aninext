@@ -2,6 +2,7 @@ import { connection } from "next/server";
 
 import { getAiringWeekItems } from "@/features/anime/anime-queries";
 import { airingCalendar } from "@/features/anime/lib/ics";
+import { calendarErrorResponse } from "@/lib/calendar-response";
 import { calendarDayToUtc, epochSecondsForDayStart, formatUtcDay } from "@/lib/date";
 
 /**
@@ -23,8 +24,17 @@ export async function GET() {
   const paddedStart = paddedStartDate
     ? Math.floor(paddedStartDate.getTime() / 1000) - 86_400
     : start - 86_400;
-  const { items } = await getAiringWeekItems(paddedStart, paddedStart + 9 * 86_400);
-  const feedItems = items.filter((item) => item.airingAt >= start && item.airingAt < end);
+
+  let airing: Awaited<ReturnType<typeof getAiringWeekItems>>;
+  try {
+    airing = await getAiringWeekItems(paddedStart, paddedStart + 9 * 86_400);
+  } catch (error) {
+    const response = calendarErrorResponse(error);
+    if (response) return response;
+    throw error;
+  }
+
+  const feedItems = airing.items.filter((item) => item.airingAt >= start && item.airingAt < end);
   const body = airingCalendar(feedItems, now);
 
   return new Response(body, {
