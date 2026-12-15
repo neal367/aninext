@@ -511,6 +511,29 @@ describe("anilistFetch — rate limiting", () => {
     expect((stub.callTimes[1] ?? 0) - (stub.callTimes[0] ?? 0)).toBeGreaterThanOrEqual(2_500);
   });
 
+  test("caps the local window to the server-advertised rate limit header", async () => {
+    const client = await freshClient();
+    const reset = Math.floor(Date.now() / 1000) + 60;
+    const stub = stubFetch([
+      () =>
+        new Response(JSON.stringify({ data: { first: true } }), {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json",
+            "X-RateLimit-Limit": "1",
+            "X-RateLimit-Remaining": "10",
+            "X-RateLimit-Reset": String(reset),
+          },
+        }),
+      ok({ second: true }),
+    ]);
+
+    expect(await settle(client.anilistFetch("limit-1", {}, 0))).toEqual({ first: true });
+    const error = await captureError(settle(client.anilistFetch("limit-2", {}, 0), 120_000, 100));
+    expect(error.kind).toBe("busy");
+    expect(stub.count).toBe(1);
+  });
+
   test("reserves reported tokens locally so concurrent calls cannot overspend them", async () => {
     const client = await freshClient();
     const reset = Math.floor(Date.now() / 1000) + 120;

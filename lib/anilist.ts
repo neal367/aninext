@@ -49,10 +49,13 @@ type RequestPriority = "high" | "low";
 // shared 429 backoff.
 const MIN_START_INTERVAL_MS = 300;
 
-// Sliding window rate limiter (adaptive limit starting at 30, floor 10, ceiling 30)
+// Sliding window rate limiter. Starts at AniList's current 30/min budget and
+// follows `X-RateLimit-Limit` when the origin reports a different ceiling
+// (bounded to MAX_LIMIT so a bad header cannot open a huge burst window).
 const WINDOW_MS = 60_000;
+const DEFAULT_LIMIT = 30;
 const MIN_LIMIT = 10;
-const MAX_LIMIT = 30;
+const MAX_LIMIT = 120;
 const RECOVERY_INTERVAL_MS = 120_000;
 
 // Circuit breaker
@@ -64,9 +67,11 @@ const MAX_WORTH_RETRYING_MS = 8_000;
 
 interface QueueEntry {
   priority: RequestPriority;
+  operation: string;
   resolve: () => void;
   reject: (error: AniListError) => void;
   timer: ReturnType<typeof setTimeout> | undefined;
+  quotaDeferred?: boolean | undefined;
 }
 
 // Emit at most one summary per 30s (or immediately once 50 origin requests
@@ -90,6 +95,8 @@ interface AniListRuntimeState {
   requestLog: number[];
   effectiveLimit: number;
   lastLimitAdjustMs: number;
+  /** Most recent server-advertised per-minute limit, if headers provided it. */
+  serverLimit: number | null;
   /** Server-reported quota for the current reset window, when headers provide it. */
   quotaResetAtMs: number;
   quotaRemaining: number | null;
@@ -119,8 +126,9 @@ const state = (globalForAniList.__aniNextAniListState ??= {
   lastRequestStartMs: 0,
   rateLimitedUntilMs: 0,
   requestLog: [],
-  effectiveLimit: 30,
+  effectiveLimit: DEFAULT_LIMIT,
   lastLimitAdjustMs: 0,
+  serverLimit: null,
   quotaResetAtMs: 0,
   quotaRemaining: null,
   failureTimestamps: [],
@@ -159,6 +167,7 @@ function maybeEmitOriginSummary() {
     ...summarizeOriginStats(state.windowStats),
     windowSeconds: Math.max(1, Math.round((now - state.originSummaryStartedAt) / 1000)),
     localLimit: state.effectiveLimit,
+    serverLimit: state.serverLimit ?? DEFAULT_LIMIT,
   });
   state.windowStats = emptyOriginStats();
   state.originSummaryStartedAt = now;
@@ -194,7 +203,21 @@ function rateLimitInteger(headers: Headers, name: string): number | null {
  * for the same reset window keep the lowest observed value (in-flight responses
  * can arrive out of order), and reserve a token locally when admitting a start.
  */
+function noteServerLimit(reportedLimit: number | null) {
+  if (reportedLimit === null || reportedLimit <= 0) return;
+  const limit = Math.min(MAX_LIMIT, Math.max(1, Math.floor(reportedLimit)));
+  if (state.serverLimit === limit) return;
+  state.serverLimit = limit;
+  if (state.effectiveLimit > limit) {
+    state.effectiveLimit = limit;
+  } else if (state.lastLimitAdjustMs === 0) {
+    // No 429 has forced a conservative limit yet: adopt the origin's ceiling.
+    state.effectiveLimit = limit;
+  }
+}
+
 function noteQuotaHeaders(headers: Headers) {
+  noteServerLimit(rateLimitInteger(headers, "X-RateLimit-Limit"));
   const remaining = rateLimitInteger(headers, "X-RateLimit-Remaining");
   if (remaining === null) return;
   const resetSeconds = rateLimitInteger(headers, "X-RateLimit-Reset");
@@ -304,10 +327,16 @@ function pumpQueue() {
         );
         for (const entry of state.requestQueue.splice(0)) {
           if (entry.timer) clearTimeout(entry.timer);
+          trackOriginEvent("quotaBlocked", entry.operation);
           entry.reject(error);
         }
         clearPumpTimer();
         return;
+      }
+      for (const entry of state.requestQueue) {
+        if (entry.quotaDeferred) continue;
+        entry.quotaDeferred = true;
+        trackOriginEvent("quotaDeferred", entry.operation);
       }
       schedulePump(quotaWait);
       return;
@@ -348,6 +377,7 @@ function acquirePermit(priority: RequestPriority, operation: string): Promise<vo
   return new Promise<void>((resolve, reject) => {
     const entry: QueueEntry = {
       priority,
+      operation,
       resolve,
       reject,
       timer: undefined,
@@ -407,14 +437,19 @@ function onSuccess() {
   state.currentOpenDurationMs = OPEN_DURATION_MS;
 
   const now = Date.now();
-  if (now - state.lastLimitAdjustMs > RECOVERY_INTERVAL_MS && state.effectiveLimit < MAX_LIMIT) {
-    state.effectiveLimit = Math.min(MAX_LIMIT, state.effectiveLimit + 5);
+  const targetLimit = state.serverLimit ?? DEFAULT_LIMIT;
+  if (now - state.lastLimitAdjustMs > RECOVERY_INTERVAL_MS && state.effectiveLimit < targetLimit) {
+    state.effectiveLimit = Math.min(targetLimit, state.effectiveLimit + 5);
     state.lastLimitAdjustMs = now;
   }
 }
 
 function onRateLimitHit(retryAfterSeconds: number | undefined, operation: string) {
-  state.effectiveLimit = Math.max(MIN_LIMIT, Math.floor(state.effectiveLimit * 0.7));
+  const floorLimit = Math.min(MIN_LIMIT, state.serverLimit ?? MIN_LIMIT);
+  state.effectiveLimit = Math.max(
+    floorLimit,
+    Math.min(state.serverLimit ?? MAX_LIMIT, Math.floor(state.effectiveLimit * 0.7)),
+  );
   state.lastLimitAdjustMs = Date.now();
   // Shared gate: one 429 pauses every queued request, not just the unlucky one.
   const retryAfterMs =
@@ -436,6 +471,7 @@ function onRateLimitHit(retryAfterSeconds: number | undefined, operation: string
       retryAfterSeconds: retryAfterSeconds ?? 5,
       gateSeconds: Math.round(gateMs / 1000),
       localLimit: state.effectiveLimit,
+      serverLimit: state.serverLimit ?? DEFAULT_LIMIT,
       queueDepth: state.requestQueue.length,
     },
     "warn",

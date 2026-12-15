@@ -35,6 +35,8 @@ describe("AniList origin metrics", () => {
     recordOriginEvent(stats, "request", "BrowseMedia");
     recordOriginLatency(stats, "BrowseMedia", 50);
     recordOriginEvent(stats, "rateLimited", "BrowseMedia");
+    recordOriginEvent(stats, "quotaBlocked", "BrowseMedia");
+    recordOriginEvent(stats, "quotaDeferred", "MediaHeader");
     recordOriginEvent(stats, "queueFull", "BrowseMedia");
     recordOriginEvent(stats, "circuitOpen", "BrowseMedia");
 
@@ -46,6 +48,8 @@ describe("AniList origin metrics", () => {
       dedupHits: 1,
       staleHits: 1,
       rateLimited: 1,
+      quotaBlocked: 1,
+      quotaDeferred: 1,
       queueFull: 1,
       failures: 1,
       timeouts: 1,
@@ -59,6 +63,8 @@ describe("AniList origin metrics", () => {
           staleHits: 1,
           retries: 1,
           retries429: 1,
+          quotaBlocked: 0,
+          quotaDeferred: 1,
           failures: 0,
           timeouts: 1,
           avgLatencyMs: 180,
@@ -70,6 +76,8 @@ describe("AniList origin metrics", () => {
           staleHits: 0,
           retries: 0,
           retries429: 0,
+          quotaBlocked: 1,
+          quotaDeferred: 0,
           failures: 1,
           timeouts: 0,
           avgLatencyMs: 50,

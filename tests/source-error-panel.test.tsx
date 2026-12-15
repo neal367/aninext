@@ -58,6 +58,57 @@ describe("SourceErrorPanel recovery", () => {
     unmount();
   });
 
+  test("pauses auto-retry while the tab is hidden and resumes when visible", () => {
+    jest.useFakeTimers();
+    let visibility: DocumentVisibilityState = "visible";
+    const original = Object.getOwnPropertyDescriptor(document, "visibilityState");
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => visibility,
+    });
+    const setVisibility = (next: DocumentVisibilityState) => {
+      visibility = next;
+      rtl.act(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+    };
+
+    try {
+      const { getByText, unmount } = rtl.render(
+        <SourceErrorPanel info={{ kind: "rate_limited", message: "busy", retryAfterSeconds: 3 }} />,
+      );
+      rtl.act(() => {
+        jest.advanceTimersByTime(1_000);
+      });
+      expect(getByText("Retrying in 2s")).toBeTruthy();
+
+      setVisibility("hidden");
+      rtl.act(() => {
+        jest.advanceTimersByTime(5_000);
+      });
+      expect(getByText("Retrying in 2s")).toBeTruthy();
+      expect(refreshCount).toBe(0);
+
+      setVisibility("visible");
+      rtl.act(() => {
+        jest.advanceTimersByTime(1_000);
+      });
+      expect(getByText("Retrying in 1s")).toBeTruthy();
+      rtl.act(() => {
+        jest.advanceTimersByTime(1_000);
+      });
+      rtl.act(() => {
+        jest.advanceTimersByTime(250);
+      });
+      expect(refreshCount).toBe(1);
+      expect(getByText("Retrying in 3s")).toBeTruthy();
+      unmount();
+    } finally {
+      if (original) Object.defineProperty(document, "visibilityState", original);
+      else Reflect.deleteProperty(document, "visibilityState");
+    }
+  });
+
   test("clamps long retry hints to 60 seconds", () => {
     const { getByText } = rtl.render(
       <SourceErrorPanel

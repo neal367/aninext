@@ -76,7 +76,7 @@ bun run audit:a11y  # axe WCAG audit on home, browse, detail, and airing
 - Vercel Analytics and Speed Insights are deferred to the browser, so they never enter the static shell or compete with first paint.
 - Server errors and AniList origin signals are structured `[metric]` JSON lines (one event per line), so they show up in Vercel runtime logs without an SDK or client bundle:
   - `request.error` — captured server/route errors via `instrumentation.ts` (includes route path and error digest). Set `ERROR_REPORT_URL` (and optionally `ERROR_REPORT_TOKEN`) to also POST the payload to an external collector.
-  - `anilist.origin.summary` — bounded to at most one line per 30 s or 50 origin requests per instance, with requests, dedup hits, stale fallback hits, retries, 429 retries, failures, timeouts, circuit opens, latency, and per-operation counts/latency.
+  - `anilist.origin.summary` — bounded to at most one line per 30 s or 50 origin requests per instance, with requests, dedup hits, stale fallback hits, retries, 429 retries, quota blocks/defers, failures, timeouts, circuit opens, latency, local/server limits, and per-operation counts/latency.
   - `anilist.rate_limited`, `anilist.request_failed`, `anilist.circuit_open` — immediate warn/error events for upstream pressure and breaker transitions.
 - Good alert candidates in Vercel logs: `anilist.circuit_open`, `anilist.rate_limited`, and `request.error`.
 - `"use cache: remote"` hit/miss accounting is provided by Vercel Runtime Cache; there is no self-hosted cache handler in this app. Origin calls logged above correspond to remote-cache misses or background refreshes.

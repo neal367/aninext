@@ -15,6 +15,8 @@ export type OriginEvent =
   | "staleHit"
   | "circuitOpen"
   | "rateLimited"
+  | "quotaBlocked"
+  | "quotaDeferred"
   | "queueFull"
   | "failure"
   | "timeout";
@@ -25,6 +27,8 @@ export interface OriginOperationStats {
   staleHits: number;
   retries: number;
   retries429: number;
+  quotaBlocked: number;
+  quotaDeferred: number;
   failures: number;
   timeouts: number;
   latencySamples: number;
@@ -39,6 +43,8 @@ export interface OriginStats {
   dedupHits: number;
   staleHits: number;
   rateLimited: number;
+  quotaBlocked: number;
+  quotaDeferred: number;
   queueFull: number;
   failures: number;
   timeouts: number;
@@ -56,6 +62,8 @@ function emptyOperationStats(): OriginOperationStats {
     staleHits: 0,
     retries: 0,
     retries429: 0,
+    quotaBlocked: 0,
+    quotaDeferred: 0,
     failures: 0,
     timeouts: 0,
     latencySamples: 0,
@@ -72,6 +80,8 @@ export function emptyOriginStats(): OriginStats {
     dedupHits: 0,
     staleHits: 0,
     rateLimited: 0,
+    quotaBlocked: 0,
+    quotaDeferred: 0,
     queueFull: 0,
     failures: 0,
     timeouts: 0,
@@ -115,6 +125,14 @@ export function recordOriginEvent(stats: OriginStats, event: OriginEvent, operat
     case "rateLimited":
       stats.rateLimited += 1;
       break;
+    case "quotaBlocked":
+      stats.quotaBlocked += 1;
+      operationStats(stats, operation).quotaBlocked += 1;
+      break;
+    case "quotaDeferred":
+      stats.quotaDeferred += 1;
+      operationStats(stats, operation).quotaDeferred += 1;
+      break;
     case "queueFull":
       stats.queueFull += 1;
       break;
@@ -147,6 +165,8 @@ export function hasOriginActivity(stats: OriginStats): boolean {
     stats.dedupHits > 0 ||
     stats.staleHits > 0 ||
     stats.rateLimited > 0 ||
+    stats.quotaBlocked > 0 ||
+    stats.quotaDeferred > 0 ||
     stats.queueFull > 0 ||
     stats.failures > 0 ||
     stats.timeouts > 0 ||
@@ -166,6 +186,8 @@ export function summarizeOriginStats(stats: OriginStats) {
     dedupHits: stats.dedupHits,
     staleHits: stats.staleHits,
     rateLimited: stats.rateLimited,
+    quotaBlocked: stats.quotaBlocked,
+    quotaDeferred: stats.quotaDeferred,
     queueFull: stats.queueFull,
     failures: stats.failures,
     timeouts: stats.timeouts,
@@ -181,6 +203,8 @@ export function summarizeOriginStats(stats: OriginStats) {
           staleHits: op.staleHits,
           retries: op.retries,
           retries429: op.retries429,
+          quotaBlocked: op.quotaBlocked,
+          quotaDeferred: op.quotaDeferred,
           failures: op.failures,
           timeouts: op.timeouts,
           avgLatencyMs: averageLatency(op.latencyMs, op.latencySamples),

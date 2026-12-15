@@ -17,6 +17,7 @@ import { RetryButton } from "./error-panel";
 export function SourceErrorRetry({ seconds }: { seconds?: number | undefined }) {
   const router = useRouter();
   const [remaining, setRemaining] = useState(seconds ?? 0);
+  const [visible, setVisible] = useState(true);
 
   useEffect(() => {
     if (seconds === undefined) return;
@@ -24,7 +25,14 @@ export function SourceErrorRetry({ seconds }: { seconds?: number | undefined }) 
   }, [seconds]);
 
   useEffect(() => {
-    if (seconds === undefined) return;
+    const updateVisibility = () => setVisible(document.visibilityState === "visible");
+    updateVisibility();
+    document.addEventListener("visibilitychange", updateVisibility);
+    return () => document.removeEventListener("visibilitychange", updateVisibility);
+  }, []);
+
+  useEffect(() => {
+    if (seconds === undefined || !visible) return;
     if (remaining > 0) {
       const timer = setTimeout(() => setRemaining(remaining - 1), 1000);
       return () => clearTimeout(timer);
@@ -34,7 +42,7 @@ export function SourceErrorRetry({ seconds }: { seconds?: number | undefined }) 
       setRemaining(seconds);
     }, 250);
     return () => clearTimeout(timer);
-  }, [remaining, router, seconds]);
+  }, [remaining, router, seconds, visible]);
 
   if (seconds === undefined) {
     return <RetryButton onRetry={() => router.refresh()} />;
