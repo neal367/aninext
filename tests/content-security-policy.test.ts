@@ -10,8 +10,9 @@ describe("contentSecurityPolicy", () => {
       "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://va.vercel-scripts.com",
     );
     expect(csp).toContain(
-      "connect-src 'self' https://graphql.anilist.co https://vitals.vercel-insights.com https://va.vercel-scripts.com",
+      "connect-src 'self' https://vitals.vercel-insights.com https://va.vercel-scripts.com",
     );
+    expect(csp).not.toContain("graphql.anilist.co");
     expect(csp).not.toContain("upgrade-insecure-requests");
   });
 

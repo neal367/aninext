@@ -15,14 +15,16 @@
  *   images   — AniList covers/banners, YouTube poster frames, and the favicon
  *              service used for streaming links.
  *   frames   — the trailer embed; it plays through youtube-nocookie.
+ *   connect  — this origin plus Vercel's vitals endpoint. AniList is called
+ *              only from the server, so the browser never needs its origin.
  */
 export function contentSecurityPolicy(development: boolean): string {
   const scriptSrc = development
     ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://va.vercel-scripts.com"
     : "script-src 'self' 'unsafe-inline'";
   const connectSrc = development
-    ? "connect-src 'self' https://graphql.anilist.co https://vitals.vercel-insights.com https://va.vercel-scripts.com"
-    : "connect-src 'self' https://graphql.anilist.co https://vitals.vercel-insights.com";
+    ? "connect-src 'self' https://vitals.vercel-insights.com https://va.vercel-scripts.com"
+    : "connect-src 'self' https://vitals.vercel-insights.com";
 
   return [
     "default-src 'self'",
