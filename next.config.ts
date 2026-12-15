@@ -163,6 +163,42 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        source: "/review/:id(\\d+)",
+        headers: [
+          {
+            key: "Vercel-CDN-Cache-Control",
+            value: "public, max-age=0, s-maxage=21600, stale-while-revalidate=604800",
+          },
+        ],
+      },
+      {
+        source: "/search",
+        headers: [
+          {
+            key: "Vercel-CDN-Cache-Control",
+            value: "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
+          },
+        ],
+      },
+      {
+        source: "/user/:name",
+        headers: [
+          {
+            key: "Vercel-CDN-Cache-Control",
+            value: "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
+          },
+        ],
+      },
+      {
+        source: "/user/:name/:tab(activity|favourites)",
+        headers: [
+          {
+            key: "Vercel-CDN-Cache-Control",
+            value: "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
+          },
+        ],
+      },
+      {
         source: "/(genre|year|decade|format|source|country|tag)/:slug",
         headers: [
           {

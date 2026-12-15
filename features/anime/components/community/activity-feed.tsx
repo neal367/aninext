@@ -6,7 +6,7 @@ import { Crossfade } from "@/components/ui/crossfade";
 import { MediaImage } from "@/components/ui/media-image";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SourceErrorPanel } from "@/components/ui/source-error";
-import { getActivityFeed, getUserProfile } from "@/features/anime/anime-queries";
+import { getActivityFeed, getUserId } from "@/features/anime/anime-queries";
 import { formatCount } from "@/features/anime/lib/entity-format";
 import { formatFormat } from "@/features/anime/lib/labels";
 import {
@@ -169,7 +169,7 @@ export async function UserActivitySection({
 }) {
   if (name === null) notFound();
 
-  const profile = await safeRead(() => getUserProfile(name));
+  const profile = await safeRead(() => getUserId(name));
   if ("error" in profile) return <SourceErrorPanel info={profile.error} />;
   if (!profile.data) notFound();
 

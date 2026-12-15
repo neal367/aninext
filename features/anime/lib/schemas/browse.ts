@@ -102,7 +102,6 @@ export const homeFeedResponseSchema = type({
   trending: pageMedia,
   popular: pageMedia,
   upcoming: pageMedia,
-  alltimepopular: pageMedia,
   top100: pageMedia,
   mangaTrending: pageMedia,
   reviews: type({

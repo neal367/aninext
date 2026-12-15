@@ -5,11 +5,7 @@ import { notFound } from "next/navigation";
 import { Crossfade } from "@/components/ui/crossfade";
 import { MediaImage } from "@/components/ui/media-image";
 import { SourceErrorPanel } from "@/components/ui/source-error";
-import {
-  getAnimePageBatch,
-  getMangaPageBatch,
-  getMediaReviews,
-} from "@/features/anime/anime-queries";
+import { getMediaHeader, getMediaReviews } from "@/features/anime/anime-queries";
 import { getMediaCover, getMediaTitle } from "@/features/anime/lib/media-helpers";
 import { safeRead } from "@/features/anime/lib/safe-read";
 import { mediaHref, mediaReviewsHref } from "@/lib/routes";
@@ -39,15 +35,15 @@ export async function MediaReviewsSection({
 }) {
   if (id === null) notFound();
 
-  const [batchResult, reviewsResult] = await Promise.all([
-    safeRead(() => (mediaType === "MANGA" ? getMangaPageBatch(id) : getAnimePageBatch(id))),
+  const [headerResult, reviewsResult] = await Promise.all([
+    safeRead(() => getMediaHeader(id, mediaType)),
     safeRead(() => getMediaReviews(id, sort, page)),
   ]);
-  if ("error" in batchResult) return <SourceErrorPanel info={batchResult.error} />;
+  if ("error" in headerResult) return <SourceErrorPanel info={headerResult.error} />;
   if ("error" in reviewsResult) return <SourceErrorPanel info={reviewsResult.error} />;
-  if (!batchResult.data.media) notFound();
+  if (!headerResult.data) notFound();
 
-  const media = batchResult.data.media;
+  const media = headerResult.data;
   const { items, pageInfo } = reviewsResult.data;
   const title = getMediaTitle(media);
   const cover = getMediaCover(media, "medium");

@@ -16,13 +16,16 @@ export {
   threadsResponseSchema,
 } from "./schemas/community";
 export {
+  airingDayBatchResponseSchema,
   airingDayResponseSchema,
   animeCalendarResponseSchema,
   animePageBatchResponseSchema,
+  franchiseBatchResponseSchema,
   franchiseResponseSchema,
   mangaPageBatchResponseSchema,
   mediaCastResponseSchema,
   mediaEpisodesResponseSchema,
+  mediaHeaderResponseSchema,
   mediaReviewsResponseSchema,
 } from "./schemas/detail";
 export {
@@ -58,7 +61,9 @@ export {
   tagCollectionResponseSchema,
 } from "./schemas/search";
 export {
+  mediaListCollectionBatchResponseSchema,
   mediaListCollectionResponseSchema,
+  userIdResponseSchema,
   userFavouritesPageResponseSchema,
   userInsightsResponseSchema,
   userListResponseSchema,

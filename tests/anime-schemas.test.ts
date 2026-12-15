@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  airingDayBatchResponseSchema,
   animePageBatchResponseSchema,
   advancedMediaSearchResponseSchema,
   advancedPeopleSearchResponseSchema,
@@ -11,10 +12,12 @@ import {
   browseResponseSchema,
   characterProfileResponseSchema,
   externalLinkSourcesResponseSchema,
+  franchiseBatchResponseSchema,
   franchiseResponseSchema,
   genreLandingResponseSchema,
   globalSearchResponseSchema,
   mangaPageBatchResponseSchema,
+  mediaListCollectionBatchResponseSchema,
   mediaListCollectionResponseSchema,
   mediaSchema,
   parseAniList,
@@ -29,6 +32,7 @@ import {
   studioProfileResponseSchema,
   tagCollectionResponseSchema,
   userFavouritesPageResponseSchema,
+  userIdResponseSchema,
   userInsightsResponseSchema,
   userListResponseSchema,
   userProfileResponseSchema,
@@ -755,12 +759,53 @@ describe("AniList schemas", () => {
             releaseYears: [],
           },
         },
+        stats: {
+          activityHistory: [{ date: 1_700_000_000, amount: 4, level: 3 }],
+          favouredGenres: [{ genre: "Action", amount: 12 }],
+          favouredTags: [],
+          favouredActors: [],
+          favouredStaff: [],
+          favouredStudios: [],
+        },
       },
     });
 
     expect(parsed.User?.statistics.anime.statuses?.[0]?.count).toBe(5);
     expect(parsed.User?.statistics.anime.releaseYears?.[0]?.releaseYear).toBe(2020);
     expect(parsed.User?.statistics.manga.releaseYears).toEqual([]);
+    expect(parsed.User?.stats?.favouredGenres[0]?.value).toBe("Action");
+  });
+
+  test("parses batched franchise, airing, custom-list, and user-id responses", () => {
+    const franchise = parseAniList(franchiseBatchResponseSchema, {
+      Page: {
+        media: [{ ...media, relations: { edges: [] } }, null],
+      },
+    });
+    expect(franchise.Page.media).toHaveLength(1);
+    expect(franchise.Page.media[0]?.id).toBe(21);
+
+    const airing = parseAniList(airingDayBatchResponseSchema, {
+      p0: {
+        pageInfo: { hasNextPage: true },
+        airingSchedules: [{ episode: 1, airingAt: 1_700_000_000 }],
+      },
+      p1: { pageInfo: { hasNextPage: false }, airingSchedules: [] },
+      p2: { pageInfo: { hasNextPage: false }, airingSchedules: null },
+    });
+    expect(airing.p0.airingSchedules[0]?.episode).toBe(1);
+    expect(airing.p2.airingSchedules).toEqual([]);
+
+    const collections = parseAniList(mediaListCollectionBatchResponseSchema, {
+      anime: { hasNextChunk: false, lists: [] },
+      manga: null,
+    });
+    expect(collections.anime?.hasNextChunk).toBe(false);
+    expect(collections.manga).toBeNull();
+
+    const user = parseAniList(userIdResponseSchema, { User: { id: 7, name: "Rei" } });
+    expect(user.User?.id).toBe(7);
+    expect(parseAniList(userIdResponseSchema, { User: null }).User).toBeNull();
   });
 
   test("parses the sitemap id page and drops removed entries", () => {

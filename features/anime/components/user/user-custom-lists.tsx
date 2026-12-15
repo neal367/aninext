@@ -17,25 +17,17 @@ import { SectionHeader } from "../shared/section-header";
 import type { MediaType, UserListEntry, UserListGroup } from "@/features/anime/types/anime";
 
 export async function UserCustomListsSection({ name }: { name: string }) {
-  const [animeResult, mangaResult] = await Promise.all([
-    safeRead(() => getUserCustomLists(name, "ANIME")),
-    safeRead(() => getUserCustomLists(name, "MANGA")),
-  ]);
+  const result = await safeRead(() => getUserCustomLists(name));
+  if ("error" in result) return <SourceErrorPanel info={result.error} />;
 
-  const anime = "data" in animeResult ? animeResult.data : null;
-  const manga = "data" in mangaResult ? mangaResult.data : null;
-  if (!anime && !manga) {
-    if ("error" in animeResult) return <SourceErrorPanel info={animeResult.error} />;
-    if ("error" in mangaResult) return <SourceErrorPanel info={mangaResult.error} />;
-    return null;
-  }
-  if (anime?.length === 0 && manga?.length === 0) return null;
+  const { anime, manga } = result.data;
+  if (anime.length === 0 && manga.length === 0) return null;
 
   return (
     <section id="custom-lists" aria-label="Custom lists" className="scroll-mt-32 pt-12">
       <SectionHeader title="Custom lists" />
-      {anime && anime.length > 0 && <CustomGroups title="Anime" groups={anime} mediaType="ANIME" />}
-      {manga && manga.length > 0 && <CustomGroups title="Manga" groups={manga} mediaType="MANGA" />}
+      {anime.length > 0 && <CustomGroups title="Anime" groups={anime} mediaType="ANIME" />}
+      {manga.length > 0 && <CustomGroups title="Manga" groups={manga} mediaType="MANGA" />}
     </section>
   );
 }
@@ -55,29 +47,32 @@ function CustomGroups({
         {title}
       </h3>
       <div className="mt-4 space-y-8">
-        {groups.map((group) => (
-          <div key={group.name}>
-            <p className="flex items-baseline gap-3">
-              <span className="flex items-center gap-1.5 font-serif text-lg text-foreground">
-                <ListOrderedIcon aria-hidden="true" className="size-4 text-signal" />
-                {group.name}
-              </span>
-              <span className="font-mono text-[0.6875rem] tabular-nums text-muted-foreground">
-                {group.entries.length}
-              </span>
-            </p>
-            <div className="mt-2 space-y-0.5">
-              {group.entries.slice(0, 10).map((entry) => (
-                <CustomEntryRow key={entry.id} entry={entry} mediaType={mediaType} />
-              ))}
-            </div>
-            {group.entries.length > 10 && (
-              <p className="mt-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground">
-                +{group.entries.length - 10} more
+        {groups.map((group) => {
+          const total = group.totalEntries ?? group.entries.length;
+          return (
+            <div key={group.name}>
+              <p className="flex items-baseline gap-3">
+                <span className="flex items-center gap-1.5 font-serif text-lg text-foreground">
+                  <ListOrderedIcon aria-hidden="true" className="size-4 text-signal" />
+                  {group.name}
+                </span>
+                <span className="font-mono text-[0.6875rem] tabular-nums text-muted-foreground">
+                  {total}
+                </span>
               </p>
-            )}
-          </div>
-        ))}
+              <div className="mt-2 space-y-0.5">
+                {group.entries.slice(0, 10).map((entry) => (
+                  <CustomEntryRow key={entry.id} entry={entry} mediaType={mediaType} />
+                ))}
+              </div>
+              {total > 10 && (
+                <p className="mt-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground">
+                  +{total - 10} more
+                </p>
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );

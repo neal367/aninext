@@ -6,9 +6,18 @@ import { anilistFetch } from "@/lib/anilist";
 import { ANIME_CACHE } from "../anime-cache";
 import { compact } from "../lib/anime-nodes";
 import { homeFeedResponseSchema, parseAniList } from "../lib/anime-schemas";
-import { MEDIA_CARD_FIELDS, trimCardList, AIRING_MEDIA_FIELDS } from "./shared";
+import { MEDIA_CARD_FIELDS, MEDIA_SUMMARY_FIELDS, trimCardList } from "./shared";
 
 import type { AiringScheduleNode, Media, MediaSeason, Review } from "../types/anime";
+
+// Timeline rows render only a tiny cover and title; the full card/airing field
+// sets (descriptions, banners, streaming links) were pure payload weight.
+const HOME_AIRING_MEDIA_FIELDS = `
+  id
+  title { romaji english userPreferred }
+  coverImage { medium }
+  genres
+`;
 
 // One request for the whole homepage feed. The sections used to make four
 // separate calls (primary, secondary, top-100 preview, genres), which on a cold
@@ -17,7 +26,7 @@ const HOME_FEED_QUERY = `
   query HomeFeed(
     $season: MediaSeason, $seasonYear: Int, $airingStart: Int, $airingEnd: Int
   ) {
-    trending: Page(page: 1, perPage: 14) {
+    trending: Page(page: 1, perPage: 7) {
       media(type: ANIME, sort: [TRENDING_DESC], isAdult: false) {
         ${MEDIA_CARD_FIELDS}
       }
@@ -27,27 +36,22 @@ const HOME_FEED_QUERY = `
         ${MEDIA_CARD_FIELDS}
       }
     }
-    upcoming: Page(page: 1, perPage: 7) {
+    upcoming: Page(page: 1, perPage: 4) {
       media(type: ANIME, status: NOT_YET_RELEASED, sort: [POPULARITY_DESC], isAdult: false) {
-        ${MEDIA_CARD_FIELDS}
-      }
-    }
-    alltimepopular: Page(page: 1, perPage: 7) {
-      media(type: ANIME, sort: [POPULARITY_DESC], isAdult: false) {
-        ${MEDIA_CARD_FIELDS}
+        ${MEDIA_SUMMARY_FIELDS}
       }
     }
     top100: Page(page: 1, perPage: 10) {
       media(type: ANIME, sort: [SCORE_DESC], isAdult: false) {
-        ${MEDIA_CARD_FIELDS}
+        ${MEDIA_SUMMARY_FIELDS}
       }
     }
-    mangaTrending: Page(page: 1, perPage: 7) {
+    mangaTrending: Page(page: 1, perPage: 5) {
       media(type: MANGA, sort: [TRENDING_DESC], isAdult: false) {
         ${MEDIA_CARD_FIELDS}
       }
     }
-    reviews: Page(page: 1, perPage: 5) {
+    reviews: Page(page: 1, perPage: 4) {
       reviews(sort: [RATING_DESC]) {
         id
         summary
@@ -66,8 +70,7 @@ const HOME_FEED_QUERY = `
         episode
         airingAt
         media {
-          ${AIRING_MEDIA_FIELDS}
-          externalLinks { url site type icon color }
+          ${HOME_AIRING_MEDIA_FIELDS}
         }
       }
     }
@@ -78,7 +81,6 @@ export interface HomeFeed {
   trending: Media[];
   popular: Media[];
   upcoming: Media[];
-  alltimepopular: Media[];
   top100: Media[];
   mangaTrending: Media[];
   reviews: Review[];
@@ -121,7 +123,6 @@ export async function getHomeFeed(
     trending: trimCardList(parsed.trending.media),
     popular: trimCardList(parsed.popular.media),
     upcoming: trimCardList(parsed.upcoming.media),
-    alltimepopular: trimCardList(parsed.alltimepopular.media),
     top100: trimCardList(parsed.top100.media),
     mangaTrending: trimCardList(parsed.mangaTrending.media),
     reviews: parsed.reviews.reviews,

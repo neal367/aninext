@@ -43,21 +43,33 @@ export const relationEdge = type({
   node: relationNode.or("null").pipe((value): RelationEdge["node"] => value ?? null),
 });
 
-export const franchiseResponseSchema = type({
-  Media: type({
-    ...mediaDefinition,
-    relations: type({
-      "edges?": relationEdge
-        .or("null")
-        .array()
-        .or("null")
-        .pipe((value) => compact(value)),
-    })
-      .or("null")
-      .pipe((value): { edges: RelationEdge[] } => ({ edges: value?.edges ?? [] })),
-  })
+const franchiseRelations = type({
+  "edges?": relationEdge
     .or("null")
-    .pipe((value) => value ?? null),
+    .array()
+    .or("null")
+    .pipe((value) => compact(value)),
+})
+  .or("null")
+  .pipe((value): { edges: RelationEdge[] } => ({ edges: value?.edges ?? [] }));
+
+const franchiseMedia = type({
+  ...mediaDefinition,
+  relations: franchiseRelations,
+});
+
+export const franchiseResponseSchema = type({
+  Media: franchiseMedia.or("null").pipe((value) => value ?? null),
+});
+
+export const franchiseBatchResponseSchema = type({
+  Page: type({
+    media: franchiseMedia
+      .or("null")
+      .array()
+      .or("null")
+      .pipe((value) => compact(value)),
+  }),
 });
 
 export const recommendationNode = type({
@@ -154,6 +166,10 @@ export const animePageBatchResponseSchema = type({
     .pipe((value) => value ?? null),
 });
 
+export const mediaHeaderResponseSchema = type({
+  Media: mediaSchema.or("null").pipe((value) => value ?? null),
+});
+
 export const mangaWithSectionsDefinition = {
   ...mediaDefinition,
   ...mediaConnectionsDefinition,
@@ -165,15 +181,23 @@ export const mangaPageBatchResponseSchema = type({
     .pipe((value) => value ?? null),
 });
 
+const airingDayPage = type({
+  pageInfo: type({ hasNextPage: "boolean" }),
+  airingSchedules: airingSchedule
+    .or("null")
+    .array()
+    .or("null")
+    .pipe((value) => value ?? []),
+});
+
 export const airingDayResponseSchema = type({
-  Page: type({
-    pageInfo: type({ hasNextPage: "boolean" }),
-    airingSchedules: airingSchedule
-      .or("null")
-      .array()
-      .or("null")
-      .pipe((value) => value ?? []),
-  }),
+  Page: airingDayPage,
+});
+
+export const airingDayBatchResponseSchema = type({
+  p0: airingDayPage,
+  p1: airingDayPage,
+  p2: airingDayPage,
 });
 
 export const mediaReviewsResponseSchema = type({

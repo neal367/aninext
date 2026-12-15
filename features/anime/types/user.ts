@@ -93,6 +93,8 @@ export interface UserListGroup {
   isCustomList: boolean;
   status?: string | undefined;
   entries: UserListEntry[];
+  /** Total entries before the cache-friendly top-N slice in `entries`. */
+  totalEntries?: number | undefined;
 }
 
 export interface UserActivityPoint {

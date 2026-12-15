@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 
 import { MediaImage } from "@/components/ui/media-image";
 import { SourceErrorPanel } from "@/components/ui/source-error";
-import { getAnimePageBatch, getMangaPageBatch, getMediaCast } from "@/features/anime/anime-queries";
+import { getMediaCast, getMediaHeader } from "@/features/anime/anime-queries";
 import { getMediaCover, getMediaTitle } from "@/features/anime/lib/media-helpers";
 import { safeRead } from "@/features/anime/lib/safe-read";
 import { mediaCastHref, mediaHref } from "@/lib/routes";
@@ -23,15 +23,15 @@ export async function MediaCastSection({
 }) {
   if (id === null) notFound();
 
-  const [batchResult, castResult] = await Promise.all([
-    safeRead(() => (mediaType === "MANGA" ? getMangaPageBatch(id) : getAnimePageBatch(id))),
+  const [headerResult, castResult] = await Promise.all([
+    safeRead(() => getMediaHeader(id, mediaType)),
     safeRead(() => getMediaCast(id, mediaType, page)),
   ]);
-  if ("error" in batchResult) return <SourceErrorPanel info={batchResult.error} />;
+  if ("error" in headerResult) return <SourceErrorPanel info={headerResult.error} />;
   if ("error" in castResult) return <SourceErrorPanel info={castResult.error} />;
-  if (!batchResult.data.media) notFound();
+  if (!headerResult.data) notFound();
 
-  const media = batchResult.data.media;
+  const media = headerResult.data;
   const { edges, pageInfo } = castResult.data;
   const title = getMediaTitle(media);
   const cover = getMediaCover(media, "medium");

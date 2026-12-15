@@ -11,7 +11,9 @@ import {
   mangaPageBatchResponseSchema,
   mediaCastResponseSchema,
   mediaEpisodesResponseSchema,
+  mediaHeaderResponseSchema,
   parseAniList,
+  franchiseBatchResponseSchema,
   franchiseResponseSchema,
   animeCalendarResponseSchema,
   animePageBatchResponseSchema,
@@ -484,26 +486,81 @@ export async function getMangaPageBatch(id: number): Promise<MangaPageBatch> {
   }
 }
 
-// The franchise view only needs the current title and its relation graph; the
-// full detail batch would drag characters, staff, and recommendations along.
-const FRANCHISE_QUERY = `
-  query Franchise($id: Int, $type: MediaType) {
+// Sub-pages (cast, reviews, episodes, watch order) and their metadata only
+// need the title block, artwork, and synopsis. They used to reuse the full
+// detail batch, which pulled trends, stats, cast, staff, relations, and
+// recommendations just to render a 56px cover and heading.
+const MEDIA_HEADER_QUERY = `
+  query MediaHeader($id: Int, $type: MediaType) {
     Media(id: $id, type: $type) {
       id
       type
-      title { romaji english userPreferred }
-      coverImage { large medium color }
+      title { romaji english native userPreferred }
+      coverImage { extraLarge large medium color }
+      bannerImage
+      description(asHtml: true)
       format
-      seasonYear
+      status
       episodes
       chapters
       volumes
-      status
-      averageScore
+      seasonYear
       startDate { year month day }
       genres
-      relations {
-        ${RELATIONS_SUBFIELDS}
+    }
+  }
+`;
+
+export async function getMediaHeader(
+  id: number,
+  mediaType: MediaType = "ANIME",
+): Promise<Media | null> {
+  "use cache: remote";
+  cacheTag(ANIME_CACHE.all, ANIME_CACHE.detail(id));
+  cacheLife("detail");
+
+  const data = await anilistFetch<unknown>(MEDIA_HEADER_QUERY, { id, type: mediaType });
+  return parseAniList(mediaHeaderResponseSchema, data).Media;
+}
+
+// The franchise view only needs the current title and its relation graph; the
+// full detail batch would drag characters, staff, and recommendations along.
+const FRANCHISE_MEDIA_FIELDS = `
+  id
+  type
+  title { romaji english userPreferred }
+  coverImage { large medium color }
+  format
+  seasonYear
+  episodes
+  chapters
+  volumes
+  status
+  averageScore
+  startDate { year month day }
+  genres
+  relations {
+    ${RELATIONS_SUBFIELDS}
+  }
+`;
+
+const FRANCHISE_QUERY = `
+  query Franchise($id: Int, $type: MediaType) {
+    Media(id: $id, type: $type) {
+      ${FRANCHISE_MEDIA_FIELDS}
+    }
+  }
+`;
+
+// One request expands a whole frontier of the franchise graph. The old walk
+// fetched each node separately (up to 15 sequential origin calls, paced apart);
+// `Page.media(id_in:)` returns the same relation fields for a batch of ids,
+// cutting a cold watch-order page to a handful of requests.
+const FRANCHISE_BATCH_QUERY = `
+  query FranchiseBatch($ids: [Int], $page: Int, $perPage: Int) {
+    Page(page: $page, perPage: $perPage) {
+      media(id_in: $ids) {
+        ${FRANCHISE_MEDIA_FIELDS}
       }
     }
   }
@@ -544,6 +601,10 @@ const FRANCHISE_MAX_DEPTH = 3;
 
 const FRANCHISE_MAX_EXPANSIONS = 15;
 
+// Each batch request carries this many frontier nodes. Two batches at the cap
+// cover the same 15 expansions as 15 individual calls.
+const FRANCHISE_BATCH_SIZE = 8;
+
 // Main-chain relations expand before side content, so the expansion budget
 // is spent reaching sequels/prequels rather than specials and spin-offs.
 const FRANCHISE_RELATION_PRIORITY: Record<string, number> = {
@@ -574,13 +635,13 @@ function relationPriority(relationType: string): number {
  * chains only connect through their neighbours, so one hop from a mid-chain
  * title misses cousins. Expansion is a priority walk (main-chain relations
  * first, earliest releases next): every discovered title is included in the
- * timeline, while upstream fetches are capped at 15 expansions — a hub like
+ * timeline, while upstream expansions are capped at 15 nodes — a hub like
  * One Piece lists ~65 direct relations, all shown, without paying an
  * unbounded crawl. Side branches stop at depth 3; sequel/prequel chains
- * keep expanding past it within the same budget. Each expansion is the
- * cached `getFranchise`
- * read; a failed expansion (rate limit, timeout) degrades that node to a
- * leaf and marks the graph truncated instead of failing the page.
+ * keep expanding past it within the same budget. Expansions are fetched in
+ * batches of `FRANCHISE_BATCH_SIZE` via `Page.media(id_in:)`; a failed batch
+ * (rate limit, timeout) degrades the remaining frontier to leaves and marks
+ * the graph truncated instead of failing the page.
  */
 export async function getFranchiseGraph(
   id: number,
@@ -634,31 +695,48 @@ export async function getFranchiseGraph(
     pending.sort(
       (a, b) => a.priority - b.priority || compareFranchiseNodes(a.entry.node, b.entry.node),
     );
-    const next = pending.shift()!;
-    // Depth caps side branches only: main-chain sequel/prequel links keep
-    // expanding (long-running chains exceed depth 3 from their first title).
-    if (next.entry.depth >= FRANCHISE_MAX_DEPTH && next.priority > 1) continue;
-    const nodeType = next.entry.node.type;
-    if (nodeType !== "ANIME" && nodeType !== "MANGA") continue;
-    expansions++;
-    let expanded: Awaited<ReturnType<typeof getFranchise>> | null = null;
+
+    const batch: Pending[] = [];
+    while (
+      pending.length > 0 &&
+      batch.length < FRANCHISE_BATCH_SIZE &&
+      expansions + batch.length < FRANCHISE_MAX_EXPANSIONS
+    ) {
+      const next = pending.shift()!;
+      // Depth caps side branches only: main-chain sequel/prequel links keep
+      // expanding (long-running chains exceed depth 3 from their first title).
+      if (next.entry.depth >= FRANCHISE_MAX_DEPTH && next.priority > 1) continue;
+      const nodeType = next.entry.node.type;
+      if (nodeType !== "ANIME" && nodeType !== "MANGA") continue;
+      batch.push(next);
+    }
+    if (batch.length === 0) break;
+
+    expansions += batch.length;
+    const ids = batch.map((item) => item.entry.node.id);
+    let expandedById: Map<number, Awaited<ReturnType<typeof getFranchise>>>;
     try {
-      expanded = await getFranchise(next.entry.node.id, nodeType);
+      const data = await anilistFetch<unknown>(FRANCHISE_BATCH_QUERY, {
+        ids,
+        page: 1,
+        perPage: Math.max(ids.length, 1),
+      });
+      const parsed = parseAniList(franchiseBatchResponseSchema, data);
+      expandedById = new Map(
+        parsed.Page.media.map((media) => [
+          media.id,
+          { media, relations: compactEdges(media.relations.edges) },
+        ]),
+      );
     } catch {
       truncated = true;
-      continue;
+      break;
     }
-    for (const edge of expanded.relations) {
-      const node = edge.node;
-      if (!node || visited.has(node.id) || !eligible(node.type)) continue;
-      const entry: FranchiseEntry = {
-        node,
-        relation: edge.relationType.replaceAll("_", " "),
-        current: false,
-        depth: next.entry.depth + 1,
-      };
-      visited.set(node.id, entry);
-      pending.push({ entry, priority: relationPriority(edge.relationType) });
+
+    for (const item of batch) {
+      const expanded = expandedById.get(item.entry.node.id);
+      if (!expanded) continue;
+      enqueue(expanded.relations, item.entry.depth + 1);
     }
   }
   if (pending.some((p) => p.entry.depth < FRANCHISE_MAX_DEPTH || p.priority <= 1)) truncated = true;

@@ -546,6 +546,21 @@ describe("anilistFetch — start pacing", () => {
     // window and is what the pacer exists to prevent.
     for (const gap of gaps) expect(gap).toBeGreaterThanOrEqual(300);
   });
+
+  test("concurrent callers cannot burst past the start interval", async () => {
+    const client = await freshClient();
+    const stub = stubFetch([ok({ a: 1 })]);
+
+    await settleAll(
+      Array.from({ length: 3 }, (_, i) => client.anilistFetch(`burst-${i}`, {}, 0)),
+      120_000,
+      10,
+    );
+
+    expect(stub.callTimes).toHaveLength(3);
+    const gaps = stub.callTimes.slice(1).map((time, i) => time - (stub.callTimes[i] ?? time));
+    for (const gap of gaps) expect(gap).toBeGreaterThanOrEqual(300);
+  });
 });
 
 describe("anilistFetch — concurrency", () => {

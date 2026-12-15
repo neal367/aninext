@@ -13,26 +13,50 @@ import {
 import { ANIME_CACHE } from "../anime-cache";
 import { getAiringDayBounds } from "../lib/airing";
 import { compact } from "../lib/anime-nodes";
-import { parseAniList, airingDayResponseSchema } from "../lib/anime-schemas";
+import {
+  parseAniList,
+  airingDayBatchResponseSchema,
+  airingDayResponseSchema,
+} from "../lib/anime-schemas";
 import { AIRING_MEDIA_FIELDS } from "./shared";
 
 import type { AiringScheduleNode } from "../types/anime";
 
+const AIRING_DAY_PAGE_FIELDS = `
+  pageInfo {
+    hasNextPage
+    total
+  }
+  airingSchedules(airingAt_greater: $start, airingAt_lesser: $end, sort: [TIME]) {
+    episode
+    airingAt
+    media {
+      ${AIRING_MEDIA_FIELDS}
+      externalLinks { url site type icon color }
+    }
+  }
+`;
+
 const AIRING_DAY_QUERY = `
   query AiringDay($start: Int, $end: Int, $page: Int) {
     Page(page: $page, perPage: 50) {
-      pageInfo {
-        hasNextPage
-        total
-      }
-      airingSchedules(airingAt_greater: $start, airingAt_lesser: $end, sort: [TIME]) {
-        episode
-        airingAt
-        media {
-          ${AIRING_MEDIA_FIELDS}
-          externalLinks { url site type icon color }
-        }
-      }
+      ${AIRING_DAY_PAGE_FIELDS}
+    }
+  }
+`;
+
+// Three page aliases per request. A typical week fits in 2–3 pages, so the
+// shared schedule costs one origin call instead of three paced ones.
+const AIRING_DAY_BATCH_QUERY = `
+  query AiringDayBatch($start: Int, $end: Int, $p0: Int, $p1: Int, $p2: Int) {
+    p0: Page(page: $p0, perPage: 50) {
+      ${AIRING_DAY_PAGE_FIELDS}
+    }
+    p1: Page(page: $p1, perPage: 50) {
+      ${AIRING_DAY_PAGE_FIELDS}
+    }
+    p2: Page(page: $p2, perPage: 50) {
+      ${AIRING_DAY_PAGE_FIELDS}
     }
   }
 `;
@@ -47,7 +71,7 @@ const AIRING_DAY_QUERY = `
 // selected day on its own so the visible timeline is complete.
 const MAX_AIRING_PAGES = 10;
 
-const AIRING_PARALLEL_PAGES = 2;
+const AIRING_BATCH_PAGES = 3;
 
 const MAX_AIRING_DAY_PAGES = 6;
 
@@ -65,6 +89,27 @@ async function fetchAiringPage(start: number, end: number, page: number): Promis
   };
 }
 
+async function fetchAiringBatch(
+  start: number,
+  end: number,
+  startPage: number,
+): Promise<AiringPageData> {
+  const data = await anilistFetch<unknown>(AIRING_DAY_BATCH_QUERY, {
+    start,
+    end,
+    p0: startPage,
+    p1: startPage + 1,
+    p2: startPage + 2,
+  });
+  const parsed = parseAniList(airingDayBatchResponseSchema, data);
+  const items: AiringScheduleNode[] = [];
+  for (const page of [parsed.p0, parsed.p1, parsed.p2]) {
+    items.push(...compact(page.airingSchedules));
+    if (!page.pageInfo.hasNextPage) return { items, hasNextPage: false };
+  }
+  return { items, hasNextPage: true };
+}
+
 interface AiringWeekItems {
   items: AiringScheduleNode[];
   truncated: boolean;
@@ -78,25 +123,24 @@ export async function getAiringWeekItems(start: number, end: number): Promise<Ai
 
   const allSchedules: AiringScheduleNode[] = [];
 
-  // Fetch page 1 first so a quiet week costs a single request, then fetch any
-  // remaining pages in bounded parallel waves. The fetch client already caps
-  // concurrency, so Promise.all can't fan out past that limit.
-  const first = await fetchAiringPage(start, end, 1);
-  allSchedules.push(...first.items);
-
-  let page = 2;
-  let hasNextPage = first.hasNextPage;
+  // Three-page batches cover the common week in one origin call. If the batch
+  // limit is not a multiple of three, the leftover page falls back to the
+  // single-page query.
+  let page = 1;
+  let hasNextPage = true;
 
   while (hasNextPage && page <= MAX_AIRING_PAGES) {
-    const waveSize = Math.min(AIRING_PARALLEL_PAGES, MAX_AIRING_PAGES - page + 1);
-    const pages = Array.from({ length: waveSize }, (_, i) => page + i);
-    const results = await Promise.all(pages.map((p) => fetchAiringPage(start, end, p)));
-
-    for (const data of results) allSchedules.push(...data.items);
-    const lastPage = results[results.length - 1];
-    if (!lastPage) break;
-    hasNextPage = lastPage.hasNextPage;
-    page += waveSize;
+    if (MAX_AIRING_PAGES - page + 1 >= AIRING_BATCH_PAGES) {
+      const result = await fetchAiringBatch(start, end, page);
+      allSchedules.push(...result.items);
+      hasNextPage = result.hasNextPage;
+      page += AIRING_BATCH_PAGES;
+    } else {
+      const result = await fetchAiringPage(start, end, page);
+      allSchedules.push(...result.items);
+      hasNextPage = result.hasNextPage;
+      page += 1;
+    }
   }
 
   // The cap is a deliberate origin-budget tradeoff, but a silently truncated

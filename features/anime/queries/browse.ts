@@ -436,7 +436,7 @@ export interface GenreLanding {
 export async function getGenreLanding(genre: string): Promise<GenreLanding> {
   "use cache: remote";
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.genre(genre));
-  cacheLife("home");
+  cacheLife("static");
 
   const data = await anilistFetch<unknown>(GENRE_LANDING_QUERY, { genre });
   const parsed = parseAniList(genreLandingResponseSchema, data);
@@ -473,7 +473,7 @@ const COUNTRY_LANDING_QUERY = `
 export async function getCountryLanding(country: MediaCountry): Promise<FacetLanding> {
   "use cache: remote";
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.country(country));
-  cacheLife("home");
+  cacheLife("static");
 
   const data = await anilistFetch<unknown>(COUNTRY_LANDING_QUERY, { country });
   const parsed = parseAniList(countryLandingResponseSchema, data);
@@ -498,7 +498,7 @@ const FORMAT_LANDING_QUERY = `
 export async function getFormatLanding(format: MediaFormat): Promise<FacetLanding> {
   "use cache: remote";
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.formatLanding(format));
-  cacheLife("home");
+  cacheLife("static");
 
   const data = await anilistFetch<unknown>(FORMAT_LANDING_QUERY, { format });
   const parsed = parseAniList(formatLandingResponseSchema, data);
@@ -523,7 +523,7 @@ const SOURCE_LANDING_QUERY = `
 export async function getSourceLanding(source: MediaSource): Promise<FacetLanding> {
   "use cache: remote";
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.sourceLanding(source));
-  cacheLife("home");
+  cacheLife("static");
 
   const data = await anilistFetch<unknown>(SOURCE_LANDING_QUERY, { source });
   const parsed = parseAniList(sourceLandingResponseSchema, data);
@@ -575,13 +575,13 @@ const RECOMMENDATIONS_QUERY = `
         id
         rating
         user { id name avatar { medium } }
+        # Recommendation rows only render id/type/title/cover/format. Asking
+        # for the full list-media fields doubled this heavy query's payload.
         media {
-          id type title { romaji english userPreferred } coverImage { large medium color }
-          format status episodes chapters volumes averageScore
+          id type title { romaji english userPreferred } coverImage { medium color } format
         }
         mediaRecommendation {
-          id type title { romaji english userPreferred } coverImage { large medium color }
-          format status episodes chapters volumes averageScore
+          id type title { romaji english userPreferred } coverImage { medium color } format
         }
       }
     }
@@ -603,7 +603,9 @@ export async function getRecommendations(
     ANIME_CACHE.recommendations(mediaId, currentPage),
     ...(mediaId !== null ? [ANIME_CACHE.detail(mediaId)] : []),
   );
-  cacheLife("home");
+  // Community recommendation pairs change slowly and the global query is one
+  // of AniList's heaviest; refreshing hourly burned origin time for no gain.
+  cacheLife("static");
 
   const variables: Record<string, unknown> = { page: currentPage };
   if (mediaId !== null) variables["mediaId"] = mediaId;

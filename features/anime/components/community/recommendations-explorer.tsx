@@ -6,11 +6,7 @@ import { Crossfade } from "@/components/ui/crossfade";
 import { MediaImage } from "@/components/ui/media-image";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SourceErrorPanel } from "@/components/ui/source-error";
-import {
-  getAnimePageBatch,
-  getMangaPageBatch,
-  getRecommendations,
-} from "@/features/anime/anime-queries";
+import { getMediaHeader, getRecommendations } from "@/features/anime/anime-queries";
 import { formatCount } from "@/features/anime/lib/entity-format";
 import { formatFormat } from "@/features/anime/lib/labels";
 import { getCover, getTitle } from "@/features/anime/lib/media-helpers";
@@ -29,16 +25,17 @@ export async function RecommendationsSection({
   page: number;
 }) {
   // Anchor resolution: media ids are unique across types, so try anime then
-  // manga (both cached detail batches).
+  // manga with the lightweight header query (the full detail batch is far too
+  // heavy for a title line).
   let anchor: Media | null = null;
   if (mediaId !== null) {
-    const anime = await safeRead(() => getAnimePageBatch(mediaId));
+    const anime = await safeRead(() => getMediaHeader(mediaId, "ANIME"));
     if ("error" in anime) return <SourceErrorPanel info={anime.error} />;
-    anchor = anime.data.media;
+    anchor = anime.data;
     if (!anchor) {
-      const manga = await safeRead(() => getMangaPageBatch(mediaId));
+      const manga = await safeRead(() => getMediaHeader(mediaId, "MANGA"));
       if ("error" in manga) return <SourceErrorPanel info={manga.error} />;
-      anchor = manga.data.media;
+      anchor = manga.data;
     }
     if (!anchor) notFound();
   }

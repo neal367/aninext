@@ -167,17 +167,6 @@ export const userInsightsBucket = type({
     .pipe((value) => value ?? []),
 });
 
-export const userInsightsResponseSchema = type({
-  User: type({
-    statistics: type({
-      anime: userInsightsBucket,
-      manga: userInsightsBucket,
-    }),
-  })
-    .or("null")
-    .pipe((value) => value ?? null),
-});
-
 export const userStatsInsights = type({
   activityHistory: type({
     date: "number.integer",
@@ -264,6 +253,26 @@ export const userStatsInsightsResponseSchema = type({
     .pipe((value) => value ?? null),
 });
 
+// One profile request carries both the status/year buckets and the aggregate
+// `stats` block. They used to be two separate heavy queries on the same User.
+export const userInsightsResponseSchema = type({
+  User: type({
+    statistics: type({
+      anime: userInsightsBucket,
+      manga: userInsightsBucket,
+    }),
+    "stats?": userStatsInsights,
+  })
+    .or("null")
+    .pipe((value) => value ?? null),
+});
+
+export const userIdResponseSchema = type({
+  User: type({ id: "number.integer", name: "string" })
+    .or("null")
+    .pipe((value) => value ?? null),
+});
+
 export const mediaListGroup = type({
   name: "string",
   isCustomList: "boolean",
@@ -275,17 +284,24 @@ export const mediaListGroup = type({
     .pipe((value): UserListEntry[] => compact(value)),
 });
 
-export const mediaListCollectionResponseSchema = type({
-  MediaListCollection: type({
-    "hasNextChunk?": type("boolean | null").pipe((value) => value ?? false),
-    lists: mediaListGroup
-      .or("null")
-      .array()
-      .or("null")
-      .pipe((value): UserListGroup[] => compact(value)),
-  })
+const mediaListCollection = type({
+  "hasNextChunk?": type("boolean | null").pipe((value) => value ?? false),
+  lists: mediaListGroup
     .or("null")
-    .pipe((value) => value ?? null),
+    .array()
+    .or("null")
+    .pipe((value): UserListGroup[] => compact(value)),
+});
+
+const mediaListCollectionField = mediaListCollection.or("null").pipe((value) => value ?? null);
+
+export const mediaListCollectionResponseSchema = type({
+  MediaListCollection: mediaListCollectionField,
+});
+
+export const mediaListCollectionBatchResponseSchema = type({
+  anime: mediaListCollectionField,
+  manga: mediaListCollectionField,
 });
 
 export const userFavouritesPageResponseSchema = type({

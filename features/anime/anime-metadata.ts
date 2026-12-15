@@ -2,6 +2,7 @@ import {
   getAnimePageBatch,
   getCharacterProfile,
   getMangaPageBatch,
+  getMediaHeader,
   getReview,
   getStaffProfile,
   getStudioProfile,
@@ -61,8 +62,11 @@ export async function mediaMetadata(
   suffix?: MediaMetadataSuffix | undefined,
 ): Promise<Metadata> {
   try {
-    const batch = mediaType === "MANGA" ? await getMangaPageBatch(id) : await getAnimePageBatch(id);
-    const media = batch.media;
+    const media = suffix
+      ? await getMediaHeader(id, mediaType)
+      : mediaType === "MANGA"
+        ? (await getMangaPageBatch(id)).media
+        : (await getAnimePageBatch(id)).media;
     if (!media) return {};
 
     const baseTitle = getTitle(media.title);

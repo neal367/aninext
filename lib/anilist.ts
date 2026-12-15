@@ -20,11 +20,11 @@ const MAX_QUEUE_WAIT_MS = 8_000;
 
 // Last successful payload per query/variables. This is a process-local safety
 // net, not a freshness contract: it is read only when a later origin attempt
-// fails transiently, and only for six hours. Next's remote cache remains the
-// primary cache; this keeps a warm instance serving the last known schedule
-// instead of turning an AniList timeout into an error page.
-const STALE_RESPONSE_MAX_AGE_MS = 6 * 60 * 60 * 1000;
-const STALE_RESPONSE_LIMIT = 40;
+// fails transiently, and only for a day. Next's remote cache remains the
+// primary cache; this keeps a long-lived instance serving the last known
+// payload instead of turning an AniList timeout into an error page.
+const STALE_RESPONSE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const STALE_RESPONSE_LIMIT = 64;
 // A 429 gate longer than this is surfaced as rate_limited instead of being
 // slept through.
 const MAX_RATE_LIMIT_WAIT_MS = 10_000;
@@ -52,9 +52,17 @@ const OPEN_DURATION_MS = 12_000;
 const MAX_OPEN_DURATION_MS = 60_000;
 const MAX_WORTH_RETRYING_MS = 8_000;
 
+interface QueueEntry {
+  priority: RequestPriority;
+  resolve: () => void;
+  reject: (error: AniListError) => void;
+  timer: ReturnType<typeof setTimeout> | undefined;
+}
+
 interface AniListRuntimeState {
   activeRequestCount: number;
-  requestQueue: { wake: () => void; priority: RequestPriority }[];
+  requestQueue: QueueEntry[];
+  pumpTimer: ReturnType<typeof setTimeout> | null;
   lastRequestStartMs: number;
   rateLimitedUntilMs: number;
   requestLog: number[];
@@ -79,6 +87,7 @@ const globalForAniList = globalThis as typeof globalThis & {
 const state = (globalForAniList.__aniNextAniListState ??= {
   activeRequestCount: 0,
   requestQueue: [],
+  pumpTimer: null,
   lastRequestStartMs: 0,
   rateLimitedUntilMs: 0,
   requestLog: [],
@@ -118,9 +127,16 @@ function jitter(ms: number) {
   return Math.round(ms * (0.6 + Math.random() * 0.8));
 }
 
-async function respectLocalBudget(): Promise<void> {
-  const now = Date.now();
-  if (now < state.rateLimitedUntilMs) {
+function pruneRequestLog(now: number) {
+  while (state.requestLog.length > 0 && now - (state.requestLog[0] ?? 0) > WINDOW_MS) {
+    state.requestLog.shift();
+  }
+}
+
+async function waitForRateLimitGate(): Promise<void> {
+  for (;;) {
+    const now = Date.now();
+    if (now >= state.rateLimitedUntilMs) return;
     const gateRemaining = state.rateLimitedUntilMs - now;
     if (gateRemaining > MAX_RATE_LIMIT_WAIT_MS) {
       throw new AniListError(
@@ -131,26 +147,118 @@ async function respectLocalBudget(): Promise<void> {
       );
     }
     await wait(gateRemaining);
+  }
+}
+
+function clearPumpTimer() {
+  if (state.pumpTimer) {
+    clearTimeout(state.pumpTimer);
+    state.pumpTimer = null;
+  }
+}
+
+function schedulePump(delayMs: number) {
+  if (state.pumpTimer) return;
+  state.pumpTimer = setTimeout(
+    () => {
+      state.pumpTimer = null;
+      pumpQueue();
+    },
+    Math.max(1, delayMs),
+  );
+}
+
+/**
+ * Single admission gate for origin requests.
+ *
+ * Concurrency, start pacing and the sliding-window budget are decided in one
+ * serialized place: a request is only stamped into `requestLog` and handed a
+ * slot once it can actually start. Previously pacing ran before the queue and
+ * was not serialized, so concurrent callers could wake together and burst past
+ * the pacing interval while queued callers burned window tokens before they
+ * ever touched the network.
+ */
+function pumpQueue() {
+  if (state.requestQueue.length === 0) {
+    clearPumpTimer();
     return;
   }
-  const sinceLastStart = now - state.lastRequestStartMs;
-  if (state.lastRequestStartMs > 0 && sinceLastStart < MIN_START_INTERVAL_MS) {
-    await wait(MIN_START_INTERVAL_MS - sinceLastStart);
-    return respectLocalBudget();
+
+  while (state.requestQueue.length > 0 && state.activeRequestCount < MAX_CONCURRENT) {
+    const now = Date.now();
+
+    if (now < state.rateLimitedUntilMs) {
+      const remaining = state.rateLimitedUntilMs - now;
+      if (remaining > MAX_RATE_LIMIT_WAIT_MS) {
+        const error = new AniListError(
+          "AniList rate limit hit",
+          "rate_limited",
+          Math.ceil(remaining / 1000),
+          429,
+        );
+        for (const entry of state.requestQueue.splice(0)) {
+          if (entry.timer) clearTimeout(entry.timer);
+          entry.reject(error);
+        }
+        clearPumpTimer();
+        return;
+      }
+      schedulePump(remaining);
+      return;
+    }
+
+    const sinceLastStart =
+      state.lastRequestStartMs > 0 ? now - state.lastRequestStartMs : MIN_START_INTERVAL_MS;
+    if (sinceLastStart < MIN_START_INTERVAL_MS) {
+      schedulePump(MIN_START_INTERVAL_MS - sinceLastStart);
+      return;
+    }
+
+    pruneRequestLog(now);
+    if (state.requestLog.length >= state.effectiveLimit) {
+      const oldest = state.requestLog[0] ?? now;
+      const waitMs = WINDOW_MS - (now - oldest) + 10 + Math.floor(Math.random() * 40);
+      schedulePump(waitMs);
+      return;
+    }
+
+    // Page data outranks palette/crawler work, regardless of arrival order.
+    const highIndex = state.requestQueue.findIndex((entry) => entry.priority === "high");
+    const next = state.requestQueue.splice(highIndex >= 0 ? highIndex : 0, 1)[0];
+    if (!next) return;
+    if (next.timer) clearTimeout(next.timer);
+
+    state.activeRequestCount += 1;
+    state.lastRequestStartMs = now;
+    state.requestLog.push(now);
+    next.resolve();
   }
-  while (state.requestLog.length > 0 && now - (state.requestLog[0] ?? 0) > WINDOW_MS) {
-    state.requestLog.shift();
-  }
-  if (state.requestLog.length >= state.effectiveLimit) {
-    const oldest = state.requestLog[0] ?? now;
-    const rawWait = WINDOW_MS - (now - oldest) + Math.floor(Math.random() * 50) + 10;
-    const waitMs = Math.min(rawWait, 1500);
-    await wait(waitMs);
-    return respectLocalBudget();
-  }
-  const stamped = Date.now();
-  state.requestLog.push(stamped);
-  state.lastRequestStartMs = stamped;
+}
+
+function acquirePermit(priority: RequestPriority): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const entry: QueueEntry = {
+      priority,
+      resolve,
+      reject,
+      timer: undefined,
+    };
+    entry.timer = setTimeout(() => {
+      const index = state.requestQueue.indexOf(entry);
+      if (index !== -1) state.requestQueue.splice(index, 1);
+      if (state.requestQueue.length === 0) clearPumpTimer();
+      reject(new AniListError("AniList request queue is full", "network"));
+    }, MAX_QUEUE_WAIT_MS);
+    state.requestQueue.push(entry);
+    // `pumpQueue` resolves synchronously when a permit is available, and
+    // schedules a single timer otherwise.
+    pumpQueue();
+  });
+}
+
+function releasePermit() {
+  state.activeRequestCount = Math.max(0, state.activeRequestCount - 1);
+  pumpQueue();
 }
 
 function retryAfterSeconds(headers: Headers, fallback: number) {
@@ -203,13 +311,20 @@ function onRateLimitHit(retryAfterSeconds?: number) {
     typeof retryAfterSeconds === "number" && Number.isFinite(retryAfterSeconds)
       ? retryAfterSeconds * 1000
       : 5000;
-  const gateMs = Math.min(Math.max(retryAfterMs, 1000), 30_000);
+  // Respect the origin's full retry hint: capping at 30s when AniList asks
+  // for 38s only earned another 429. Requests wait at most MAX_RATE_LIMIT_WAIT_MS
+  // inline; anything longer fails fast (or serves stale) while the gate holds.
+  const gateMs = Math.min(Math.max(retryAfterMs, 1000), 120_000);
   state.rateLimitedUntilMs = Math.max(state.rateLimitedUntilMs, Date.now() + gateMs);
   // Always logged, not just in dev: a 429 burst is exactly the production signal
   // that the origin budget is being overspent, and Vercel captures console.warn.
   console.warn(
     `[AniList] rate limited: pausing ${Math.round(gateMs / 1000)}s, local limit now ${state.effectiveLimit}/min`,
   );
+  // Wake queued work only after the gate, instead of letting it spin through
+  // the pacing check while the shared gate is still active.
+  clearPumpTimer();
+  pumpQueue();
 }
 
 function onUltimateFailure() {
@@ -277,44 +392,19 @@ function checkCircuitBreaker() {
 }
 
 async function track<T>(run: () => Promise<T>, priority: RequestPriority = "high"): Promise<T> {
-  let acquired = false;
-  if (state.activeRequestCount >= MAX_CONCURRENT || state.requestQueue.length > 0) {
-    await new Promise<void>((resolve, reject) => {
-      const entry = {
-        priority,
-        wake: () => {
-          clearTimeout(timer);
-          resolve();
-        },
-      };
-      const timer = setTimeout(() => {
-        const index = state.requestQueue.indexOf(entry);
-        if (index !== -1) state.requestQueue.splice(index, 1);
-        reject(new AniListError("AniList request queue is full", "network"));
-      }, MAX_QUEUE_WAIT_MS);
-      state.requestQueue.push(entry);
-    });
-    // A wake() hands its slot over; a timeout never did.
-    acquired = true;
-  } else {
-    state.activeRequestCount += 1;
-    acquired = true;
+  await acquirePermit(priority);
+  // The permit reserves a start slot; stamp the actual dispatch time here so a
+  // microtask/timer delay between grant and fetch cannot shorten the gap the
+  // next paced request measures.
+  const startedAt = Date.now();
+  state.lastRequestStartMs = startedAt;
+  if (state.requestLog.length > 0) {
+    state.requestLog[state.requestLog.length - 1] = startedAt;
   }
-
   try {
     return await run();
   } finally {
-    // Only a caller that holds a slot may release one. Releasing on a queue
-    // timeout dropped state.activeRequestCount below the real in-flight count, so the
-    // next request skipped the queue while MAX_CONCURRENT were still running.
-    if (acquired) {
-      // Page data outranks palette type-ahead. A queued high-priority read can
-      // overtake queued low-priority work instead of inheriting its wait.
-      const highIndex = state.requestQueue.findIndex((entry) => entry.priority === "high");
-      const next = state.requestQueue.splice(highIndex >= 0 ? highIndex : 0, 1)[0];
-      if (next) next.wake();
-      else state.activeRequestCount -= 1;
-    }
+    releasePermit();
   }
 }
 
@@ -353,15 +443,15 @@ export async function anilistFetch<T>(
     let spentMs = 0;
 
     const attempt = async (remaining: number): Promise<T> => {
-      await respectLocalBudget();
+      await waitForRateLimitGate();
 
       let res: Response | null = null;
       let fetchError: unknown = null;
       const attemptTimeoutMs = Math.max(1_000, TOTAL_BUDGET_MS - spentMs);
 
       try {
-        noteOriginEvent("request");
         res = await track(() => {
+          noteOriginEvent("request");
           const dispatchedAt = Date.now();
           return fetch(ENDPOINT, {
             method: "POST",
