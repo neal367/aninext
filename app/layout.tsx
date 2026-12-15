@@ -11,6 +11,7 @@ import { ScrollToTopButton } from "@/components/ui/scroll-to-top-button";
 import { SiteAnalytics } from "@/components/ui/site-analytics";
 import { SearchCommand } from "@/features/anime/components/search/search-command";
 import { SITE_URL } from "@/lib/site";
+import { VIEW_TRANSITION_GUARD_SCRIPT } from "@/lib/view-transition-guard";
 
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
@@ -57,6 +58,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <head>
+        {/* Must run before the streamed HTML's inline reveal scripts call
+            document.startViewTransition(); see lib/view-transition-guard.ts. */}
+        <script dangerouslySetInnerHTML={{ __html: VIEW_TRANSITION_GUARD_SCRIPT }} />
         {/* Every cover, banner and trailer poster comes straight from a remote
             host (images are unoptimized), so warm DNS+TLS before the first <img>
             is parsed. Verified against a live payload: artwork is s4.anilist.co,

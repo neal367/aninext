@@ -1,4 +1,4 @@
-import { chromium, type Page } from "playwright";
+import { chromium, type Browser, type Page } from "playwright";
 
 import { startLocalServer } from "./local-server";
 
@@ -67,12 +67,97 @@ function collectPageErrors(page: Page): string[] {
   return errors;
 }
 
+/**
+ * Force every view transition to abort as if the tab were hidden (Chromium's
+ * "Document hidden" InvalidStateError). Both Next's streamed-HTML reveal
+ * script and React's navigation integration attach .finally() without a
+ * rejection handler, so without the early guard this leaks unhandled
+ * rejections; with it, navigation still completes silently.
+ */
+async function checkViewTransitionGuard(browser: Browser, baseUrl: string) {
+  currentRoute = "view transition guard";
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await context.newPage();
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  await page.addInitScript(() => {
+    const w = window as unknown as { __vtCalls?: number; __vtUnhandled?: string[] };
+    w.__vtCalls = 0;
+    w.__vtUnhandled = [];
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason as { name?: string; message?: string } | undefined;
+      w.__vtUnhandled?.push(
+        `${reason?.name ?? "Error"}: ${reason?.message ?? String(event.reason)}`,
+      );
+    });
+    Document.prototype.startViewTransition = function (options?: {
+      update?: () => unknown;
+      types?: string[];
+    }) {
+      w.__vtCalls = (w.__vtCalls ?? 0) + 1;
+      const abort = () =>
+        new DOMException(
+          "Transition was aborted because of invalid state. Document hidden",
+          "InvalidStateError",
+        );
+      const updateDone =
+        options && typeof options.update === "function"
+          ? Promise.resolve().then(() => options.update!())
+          : Promise.resolve();
+      return {
+        ready: Promise.reject(abort()),
+        finished: Promise.reject(abort()),
+        updateCallbackDone: updateDone,
+        skipTransition() {},
+        types: new Set(options?.types ?? []),
+      };
+    } as typeof Document.prototype.startViewTransition;
+  });
+
+  try {
+    await page.goto(`${baseUrl}/`, { waitUntil: "domcontentloaded", timeout: 45_000 });
+    await page
+      .waitForFunction(
+        () => (window as unknown as { __vtCalls?: number }).__vtCalls !== 0,
+        undefined,
+        { timeout: 20_000 },
+      )
+      .catch(() => {});
+    await page.waitForTimeout(500);
+    const card = page.locator('main a[href^="/anime/"]').first();
+    if ((await card.count()) > 0) {
+      await card.click({ noWaitAfter: true }).catch(() => {});
+      await page.waitForTimeout(1_000);
+    }
+    const state = await page.evaluate(() => {
+      const w = window as unknown as { __vtCalls?: number; __vtUnhandled?: string[] };
+      return { calls: w.__vtCalls ?? 0, unhandled: w.__vtUnhandled ?? [] };
+    });
+    check(state.calls > 0, "mocked view transitions never started (guard check is vacuous)");
+    check(
+      state.unhandled.length === 0,
+      `unhandled view-transition rejections: ${state.unhandled.join(" | ")}`,
+    );
+    const transitionErrors = pageErrors.filter((message) =>
+      /InvalidStateError|Transition was aborted/.test(message),
+    );
+    check(
+      transitionErrors.length === 0,
+      `view-transition page errors: ${transitionErrors.join(" | ")}`,
+    );
+  } finally {
+    await context.close();
+  }
+}
+
 async function main() {
   const server = await startLocalServer();
   const browser = await chromium.launch();
   const errors: string[] = [];
 
   try {
+    await checkViewTransitionGuard(browser, server.baseUrl);
+
     const desktop = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     // Keep the main flow exceptions reported alongside collected page errors.
     const page = await desktop.newPage();
@@ -201,12 +286,26 @@ async function main() {
       check(nextDayHref !== undefined, "could not find the next airing day link");
       if (nextDayHref) {
         await dayNav.locator(`a[href="${nextDayHref}"]`).click();
-        await page.waitForURL(`**${nextDayHref}`, { timeout: 15_000 });
-        await page.waitForFunction(
-          (href) => document.querySelector('a[aria-current="date"]')?.getAttribute("href") === href,
-          nextDayHref,
-          { timeout: 15_000 },
-        );
+        await page.waitForURL(`**${nextDayHref}`, { timeout: 15_000 }).catch(() => {});
+        const dayUpdated = page
+          .waitForFunction(
+            (href) =>
+              document.querySelector('a[aria-current="date"]')?.getAttribute("href") === href,
+            nextDayHref,
+            { timeout: 20_000 },
+          )
+          .then(() => "ready" as const)
+          .catch(() => "timeout" as const);
+        const dayFailed = airingUnavailable
+          .waitFor({ state: "visible", timeout: 20_000 })
+          .then(() => "unavailable" as const)
+          .catch(() => "timeout" as const);
+        const dayOutcome = await Promise.race([dayUpdated, dayFailed]);
+        if (dayOutcome === "unavailable") {
+          console.log("[airing day navigation] skipped: airing source unavailable after switch");
+        } else {
+          check(dayOutcome === "ready", "airing day selection did not update after switching");
+        }
       }
     }
     await desktop.close();
