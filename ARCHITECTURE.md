@@ -1561,7 +1561,7 @@ export interface AnimeFilters {
 - [ ] When the circuit breaker opens, requests already in the queues are rejected with `circuit_open` rather than dispatched
 - [ ] Cookie-derived output (season from `tz_offset`) stays inside Suspense dynamic holes; the public `Vercel-CDN-Cache-Control` headers cache only the static PPR shell (see `OPERATIONS.md`)
 - [ ] Browser code never calls AniList directly; `connect-src` is self + Vercel vitals (`tests/content-security-policy.test.ts`)
-- [ ] `bun run verify` and `bun run build && bun run verify:build` pass; browser checks run in the scheduled `.github/workflows/browser.yml` or locally via `bun run e2e:smoke` / `bun run audit:a11y`
+- [ ] `bun run verify` and `bun run build && bun run verify:build` pass; browser checks are run locally/manually via `bun run e2e:smoke` / `bun run audit:a11y` (not in CI)
 
 ---
 

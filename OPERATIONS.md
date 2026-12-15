@@ -92,9 +92,7 @@ The browser scripts need a recent production build and Playwright Chromium.
 `bunx playwright install --with-deps chromium` installs both Chromium and its
 system libraries. They read live AniList data at runtime, so an upstream outage
 or a throttled shared runner IP can make them fail independently of the app; the
-JSON `[metric]` lines in the local server log show which side failed. That is
-why they live in the scheduled `.github/workflows/browser.yml` workflow
-(nightly plus manual dispatch) rather than gating every pull request. Push/PR
-CI (`.github/workflows/ci.yml`) runs `verify`, the production build and
-`verify:build`; the build degrades through AniList failures instead of failing,
-so an upstream outage does not block merges.
+JSON `[metric]` lines in the local server log show which side failed. They are
+local/manual checks today, not part of CI. `.github/workflows/ci.yml` runs
+`verify`, the production build and `verify:build`; the build degrades through
+AniList failures instead of failing, so an upstream outage does not block merges.
