@@ -1,4 +1,16 @@
 import "server-only";
+import {
+  DEFAULT_OPERATION_COST,
+  MAX_OPERATION_COST,
+  MAX_RATE_LIMIT_WAIT_MS,
+  TOKEN_BURST_CAPACITY,
+  evaluateAdmission,
+  nextOperationCost,
+  syncTokens,
+  tokenCapacity,
+  type AdmissionCandidate,
+  type RequestPriority,
+} from "./anilist-admission";
 import { AniListError } from "./anilist-errors";
 import {
   emptyOriginStats,
@@ -35,44 +47,17 @@ const MAX_QUEUE_WAIT_MS = 8_000;
 // payload instead of turning an AniList timeout into an error page.
 const STALE_RESPONSE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const STALE_RESPONSE_LIMIT = 64;
-// A 429 gate longer than this is surfaced as rate_limited instead of being
-// slept through.
-const MAX_RATE_LIMIT_WAIT_MS = 10_000;
 
 const MAX_CONCURRENT = 3;
 
-type RequestPriority = "high" | "low";
-
 // Degraded upstream: 30 req/min. Live header check on 2026-12-14 still reported
-// `X-RateLimit-Limit: 30`, so keep the conservative budget. MIN_START_INTERVAL
-// is a hard floor between starts, but sustained traffic is paced by the token
-// bucket below so a full minute's budget can't burst out back-to-back and trip
-// AniList's separate burst limiter.
-const MIN_START_INTERVAL_MS = 300;
-
-// Local token bucket. Starts at AniList's current 30/min budget and follows
-// `X-RateLimit-Limit` when the origin reports a different ceiling (bounded to
-// MAX_LIMIT so a bad header cannot open a huge burst window). A small burst
-// ceiling lets a cold page compose a few reads quickly, then refills smoothly
-// at effectiveLimit / 60s per second.
-const WINDOW_MS = 60_000;
+// `X-RateLimit-Limit: 30`, so keep the conservative budget. The admission
+// policy in `lib/anilist-admission.ts` owns pacing, token-bucket refill, quota
+// reserve and learned cost policy; this module owns queues, timers and state.
 const DEFAULT_LIMIT = 30;
 const MIN_LIMIT = 10;
 const MAX_LIMIT = 120;
-const TOKEN_BURST_CAPACITY = 3;
 const RECOVERY_INTERVAL_MS = 120_000;
-
-// AniList documents that complex queries can consume more than one unit of the
-// rate limit, so requests reserve an estimated cost and learn the real cost
-// from drops in `X-RateLimit-Remaining` across responses in one reset window.
-const DEFAULT_OPERATION_COST = 1;
-const MAX_OPERATION_COST = 6;
-const COST_LEARNING_FACTOR = 0.5;
-// Keep the tail of the reported quota for user-facing page reads. Speculative
-// work (palette type-ahead, sitemap regeneration) is rejected before dispatch
-// when spending another cost would dip into that reserve.
-const LOW_PRIORITY_RESERVE_RATIO = 0.2;
-const LOW_PRIORITY_TOKEN_RESERVE = 1;
 
 // Circuit breaker
 const FAILURE_WINDOW_MS = 30_000;
@@ -104,7 +89,9 @@ function operationName(query: string): string {
 
 interface AniListRuntimeState {
   activeRequestCount: number;
-  requestQueue: QueueEntry[];
+  /** Separate FIFO queues preserve strict priority without scanning/mixing. */
+  highQueue: QueueEntry[];
+  lowQueue: QueueEntry[];
   pumpTimer: ReturnType<typeof setTimeout> | null;
   pumpDueAtMs: number;
   lastRequestStartMs: number;
@@ -144,7 +131,8 @@ const globalForAniList = globalThis as typeof globalThis & {
 };
 const state = (globalForAniList.__aniNextAniListState ??= {
   activeRequestCount: 0,
-  requestQueue: [],
+  highQueue: [],
+  lowQueue: [],
   pumpTimer: null,
   pumpDueAtMs: 0,
   lastRequestStartMs: 0,
@@ -218,43 +206,16 @@ function rateLimitInteger(headers: Headers, name: string): number | null {
   return Number.isSafeInteger(value) ? value : null;
 }
 
-/**
- * Track AniList's reported quota so we slow down *before* the next request is
- * rejected with 429. `X-RateLimit-Remaining` is authoritative across instances;
- * for the same reset window keep the lowest observed value (in-flight responses
- * can arrive out of order), and reserve a token locally when admitting a start.
- */
-function tokenCapacity(): number {
-  return Math.max(1, Math.min(TOKEN_BURST_CAPACITY, state.effectiveLimit));
-}
-
-/**
- * Top up the local token bucket under the current effective limit. Returns the
- * tokens available now; `tokensUpdatedAt` is advanced only when time actually
- * moves so repeated calls in the same millisecond are idempotent.
- */
-function syncTokens(now: number): number {
-  const capacity = tokenCapacity();
-  if (now > state.tokensUpdatedAt) {
-    const rate = state.effectiveLimit / WINDOW_MS;
-    state.tokens = Math.min(capacity, state.tokens + (now - state.tokensUpdatedAt) * rate);
-    state.tokensUpdatedAt = now;
-  } else if (state.tokens > capacity) {
-    state.tokens = capacity;
-  }
-  return state.tokens;
-}
-
 function applyEffectiveLimit(limit: number) {
   const now = Date.now();
-  const previousCapacity = tokenCapacity();
-  const previousTokens = syncTokens(now);
+  const previousCapacity = tokenCapacity(state.effectiveLimit);
+  const synced = syncTokens(state.tokens, state.tokensUpdatedAt, state.effectiveLimit, now);
   state.effectiveLimit = Math.min(MAX_LIMIT, Math.max(1, limit));
-  const nextCapacity = tokenCapacity();
+  const nextCapacity = tokenCapacity(state.effectiveLimit);
   // A lower server limit must shrink the burst allowance too: tokens earned
   // under a larger ceiling must not let a burst exceed the new ceiling.
   const shrink = Math.max(0, previousCapacity - nextCapacity);
-  state.tokens = Math.max(0, Math.min(nextCapacity, previousTokens - shrink));
+  state.tokens = Math.max(0, Math.min(nextCapacity, synced.tokens - shrink));
   state.tokensUpdatedAt = now;
 }
 
@@ -278,13 +239,16 @@ function operationCost(operation: string): number {
 /** Nudge an operation's cost toward the drop AniList reported for it. */
 function learnOperationCost(operation: string, observedCost: number) {
   const current = operationCost(operation);
-  const next = Math.min(
-    MAX_OPERATION_COST,
-    Math.max(1, Math.round(current + (observedCost - current) * COST_LEARNING_FACTOR)),
-  );
+  const next = nextOperationCost(current, observedCost);
   if (next !== current) state.operationCosts.set(operation, next);
 }
 
+/**
+ * Track AniList's reported quota so we slow down *before* the next request is
+ * rejected with 429. `X-RateLimit-Remaining` is authoritative across instances;
+ * for the same reset window keep the lowest observed value (in-flight responses
+ * can arrive out of order); admission policy reserves the cost locally.
+ */
 function noteQuotaHeaders(headers: Headers, operation: string) {
   noteServerLimit(rateLimitInteger(headers, "X-RateLimit-Limit"));
   const remaining = rateLimitInteger(headers, "X-RateLimit-Remaining");
@@ -318,17 +282,6 @@ function noteQuotaHeaders(headers: Headers, operation: string) {
     previousObserved === null ? remaining : Math.min(previousObserved, remaining);
   state.quotaRemaining =
     state.quotaRemaining === null ? remaining : Math.min(state.quotaRemaining, remaining);
-}
-
-function quotaGateRemaining(now: number, cost: number): number {
-  if (state.quotaRemaining === null) return 0;
-  if (state.quotaResetAtMs <= now) return 0;
-  if (state.quotaRemaining >= cost) return 0;
-  return state.quotaResetAtMs - now;
-}
-
-function lowPriorityReserve(limit: number): number {
-  return Math.max(1, Math.ceil(limit * LOW_PRIORITY_RESERVE_RATIO));
 }
 
 async function waitForRateLimitGate(): Promise<void> {
@@ -374,149 +327,149 @@ function schedulePump(delayMs: number) {
   }, waitMs);
 }
 
+function queueFor(priority: RequestPriority): QueueEntry[] {
+  return priority === "high" ? state.highQueue : state.lowQueue;
+}
+
+function queueDepth(): number {
+  return state.highQueue.length + state.lowQueue.length;
+}
+
+function rejectAllQueued(error: AniListError) {
+  for (const queue of [state.highQueue, state.lowQueue]) {
+    for (const entry of queue.splice(0)) {
+      if (entry.timer) clearTimeout(entry.timer);
+      entry.reject(error);
+    }
+  }
+  clearPumpTimer();
+}
+
 /**
- * Single admission gate for origin requests.
+ * Admit the first eligible candidate from one FIFO priority queue.
  *
- * Concurrency, start pacing and the sliding-window budget are decided in one
- * serialized place: a request is only stamped into `requestLog` and handed a
- * slot once it can actually start. Previously pacing ran before the queue and
- * was not serialized, so concurrent callers could wake together and burst past
- * the pacing interval while queued callers burned window tokens before they
- * ever touched the network.
+ * A waiting head does not block a later eligible request in the same priority
+ * class (for example, a heavy learned-cost query waiting for tokens must not
+ * stall a light query beside it), while rejection removes the candidate and
+ * records its metric. If nothing can start, returns the earliest wake delay.
  */
+function tryAdmitFromQueue(queue: QueueEntry[], now: number): "admitted" | "empty" | number {
+  let earliestWait = Number.POSITIVE_INFINITY;
+
+  for (let index = 0; index < queue.length;) {
+    const entry = queue[index];
+    if (!entry) break;
+
+    const candidate: AdmissionCandidate = {
+      operation: entry.operation,
+      priority: entry.priority,
+      cost: operationCost(entry.operation),
+    };
+    const decision = evaluateAdmission(state, candidate, now);
+
+    if (decision.action === "reject") {
+      queue.splice(index, 1);
+      if (entry.timer) clearTimeout(entry.timer);
+      trackOriginEvent(decision.event, entry.operation);
+      entry.reject(
+        decision.error.kind === "busy"
+          ? new AniListError(decision.error.message, "busy")
+          : new AniListError(
+              decision.error.message,
+              "rate_limited",
+              decision.error.retryAfterSeconds,
+              decision.error.status,
+            ),
+      );
+      continue;
+    }
+
+    if (decision.action === "wait") {
+      state.tokens = decision.tokens;
+      state.tokensUpdatedAt = decision.tokensUpdatedAt;
+      if (decision.quotaDeferred && !entry.quotaDeferred) {
+        entry.quotaDeferred = true;
+        trackOriginEvent("quotaDeferred", entry.operation);
+      }
+      earliestWait = Math.min(earliestWait, decision.waitMs);
+      index += 1;
+      continue;
+    }
+
+    queue.splice(index, 1);
+    if (entry.timer) clearTimeout(entry.timer);
+    state.tokens = decision.tokens;
+    state.tokensUpdatedAt = decision.tokensUpdatedAt;
+    state.quotaRemaining = decision.quotaRemaining;
+    state.activeRequestCount += 1;
+    state.lastRequestStartMs = now;
+    entry.resolve();
+    return "admitted";
+  }
+
+  if (queue.length > 0) return earliestWait;
+  return "empty";
+}
+
+/**
+ * Strict priority: high-priority work is considered first; low priority only
+ * starts in the same tick if the high queue drained to empty. Once a queue has
+ * waiting entries, the scheduler waits rather than letting speculative work
+ * jump ahead and consume its tokens or quota.
+ */
+function tryAdmitNext(now: number): "admitted" | "empty" | number {
+  for (const queue of [state.highQueue, state.lowQueue]) {
+    if (queue.length === 0) continue;
+    const result = tryAdmitFromQueue(queue, now);
+    if (result === "admitted") return "admitted";
+    if (typeof result === "number") return result;
+  }
+  return "empty";
+}
+
+/** Drain queues while concurrency slots are free; schedule a wake-up on wait. */
 function pumpQueue() {
-  if (state.requestQueue.length === 0) {
+  if (queueDepth() === 0) {
     clearPumpTimer();
     return;
   }
 
-  while (state.requestQueue.length > 0 && state.activeRequestCount < MAX_CONCURRENT) {
+  while (state.activeRequestCount < MAX_CONCURRENT && queueDepth() > 0) {
     const now = Date.now();
 
     if (now < state.rateLimitedUntilMs) {
       const remaining = state.rateLimitedUntilMs - now;
       if (remaining > MAX_RATE_LIMIT_WAIT_MS) {
-        const error = new AniListError(
-          "AniList rate limit hit",
-          "rate_limited",
-          Math.ceil(remaining / 1000),
-          429,
+        rejectAllQueued(
+          new AniListError(
+            "AniList rate limit hit",
+            "rate_limited",
+            Math.ceil(remaining / 1000),
+            429,
+          ),
         );
-        for (const entry of state.requestQueue.splice(0)) {
-          if (entry.timer) clearTimeout(entry.timer);
-          entry.reject(error);
-        }
-        clearPumpTimer();
         return;
       }
       schedulePump(remaining);
       return;
     }
 
-    // Page data outranks palette/crawler work, regardless of arrival order.
-    const highIndex = state.requestQueue.findIndex((entry) => entry.priority === "high");
-    const candidateIndex = highIndex >= 0 ? highIndex : 0;
-    const next = state.requestQueue[candidateIndex];
-    if (!next) return;
-    const cost = operationCost(next.operation);
-
-    const quotaWait = quotaGateRemaining(now, cost);
-    if (quotaWait > 0) {
-      if (quotaWait > MAX_RATE_LIMIT_WAIT_MS) {
-        const error = new AniListError(
-          "AniList rate limit hit",
-          "rate_limited",
-          Math.ceil(quotaWait / 1000),
-          429,
-        );
-        for (const entry of state.requestQueue.splice(0)) {
-          if (entry.timer) clearTimeout(entry.timer);
-          trackOriginEvent("quotaBlocked", entry.operation);
-          entry.reject(error);
-        }
-        clearPumpTimer();
-        return;
-      }
-      for (const entry of state.requestQueue) {
-        if (entry.quotaDeferred) continue;
-        entry.quotaDeferred = true;
-        trackOriginEvent("quotaDeferred", entry.operation);
-      }
-      schedulePump(quotaWait);
+    const outcome = tryAdmitNext(now);
+    if (outcome === "admitted") continue;
+    if (outcome === "empty") {
+      clearPumpTimer();
       return;
     }
-
-    // Keep the tail of the reported quota for high-priority page reads:
-    // speculative work fails fast instead of spending the reserve.
-    if (
-      next.priority === "low" &&
-      state.quotaRemaining !== null &&
-      state.quotaResetAtMs > now &&
-      state.quotaRemaining - cost < lowPriorityReserve(state.serverLimit ?? state.effectiveLimit)
-    ) {
-      state.requestQueue.splice(candidateIndex, 1);
-      if (next.timer) clearTimeout(next.timer);
-      trackOriginEvent("priorityBlocked", next.operation);
-      next.reject(new AniListError("AniList quota reserve held for page reads", "busy"));
-      if (state.requestQueue.length === 0) clearPumpTimer();
-      continue;
-    }
-
-    const sinceLastStart =
-      state.lastRequestStartMs > 0 ? now - state.lastRequestStartMs : MIN_START_INTERVAL_MS;
-    if (sinceLastStart < MIN_START_INTERVAL_MS) {
-      schedulePump(MIN_START_INTERVAL_MS - sinceLastStart);
-      return;
-    }
-
-    const capacity = tokenCapacity();
-    if (next.priority === "low" && cost + LOW_PRIORITY_TOKEN_RESERVE > capacity) {
-      // The bucket is too small to hold a page-read reserve alongside this
-      // speculative request; reject it now instead of waiting for a timeout.
-      state.requestQueue.splice(candidateIndex, 1);
-      if (next.timer) clearTimeout(next.timer);
-      trackOriginEvent("priorityBlocked", next.operation);
-      next.reject(new AniListError("AniList quota reserve held for page reads", "busy"));
-      if (state.requestQueue.length === 0) clearPumpTimer();
-      continue;
-    }
-
-    const availableTokens = syncTokens(now);
-    // A single learned cost can exceed the ordinary burst ceiling (for example
-    // after the server limit drops). Wait for a full bucket and spend it rather
-    // than deadlocking on an unreachable token count.
-    const tokenCost = Math.min(capacity, cost);
-    const requiredTokens =
-      next.priority === "low"
-        ? Math.min(capacity, tokenCost + LOW_PRIORITY_TOKEN_RESERVE)
-        : tokenCost;
-    if (availableTokens < requiredTokens) {
-      const rate = state.effectiveLimit / WINDOW_MS;
-      const waitMs = Math.max(1, Math.ceil((requiredTokens - availableTokens) / rate) + 5);
-      schedulePump(waitMs);
-      return;
-    }
-
-    state.requestQueue.splice(candidateIndex, 1);
-    if (next.timer) clearTimeout(next.timer);
-
-    state.activeRequestCount += 1;
-    state.lastRequestStartMs = now;
-    state.tokens = Math.max(0, availableTokens - tokenCost);
-    state.tokensUpdatedAt = now;
-    if (
-      state.quotaResetAtMs > now &&
-      state.quotaRemaining !== null &&
-      state.quotaRemaining >= cost
-    ) {
-      state.quotaRemaining -= cost;
-    }
-    next.resolve();
+    schedulePump(outcome);
+    return;
   }
+
+  if (queueDepth() === 0) clearPumpTimer();
 }
 
 function acquirePermit(priority: RequestPriority, operation: string): Promise<void> {
   return new Promise<void>((resolve, reject) => {
+    const queue = queueFor(priority);
     const entry: QueueEntry = {
       priority,
       operation,
@@ -525,13 +478,13 @@ function acquirePermit(priority: RequestPriority, operation: string): Promise<vo
       timer: undefined,
     };
     entry.timer = setTimeout(() => {
-      const index = state.requestQueue.indexOf(entry);
-      if (index !== -1) state.requestQueue.splice(index, 1);
-      if (state.requestQueue.length === 0) clearPumpTimer();
+      const index = queue.indexOf(entry);
+      if (index !== -1) queue.splice(index, 1);
+      if (queueDepth() === 0) clearPumpTimer();
       trackOriginEvent("queueFull", operation);
       reject(new AniListError("AniList request queue is full", "busy"));
     }, MAX_QUEUE_WAIT_MS);
-    state.requestQueue.push(entry);
+    queue.push(entry);
     // `pumpQueue` resolves synchronously when a permit is available, and
     // schedules a single timer otherwise.
     pumpQueue();
@@ -616,7 +569,7 @@ function onRateLimitHit(retryAfterSeconds: number | undefined, operation: string
       gateSeconds: Math.round(gateMs / 1000),
       localLimit: state.effectiveLimit,
       serverLimit: state.serverLimit ?? DEFAULT_LIMIT,
-      queueDepth: state.requestQueue.length,
+      queueDepth: queueDepth(),
     },
     "warn",
   );
@@ -649,7 +602,7 @@ function onUltimateFailure(operation: string, reason: FailureReason) {
         requestsInWindow: state.windowStats.requests,
         failuresInWindow: state.windowStats.failures,
         timeoutsInWindow: state.windowStats.timeouts,
-        queueDepth: state.requestQueue.length,
+        queueDepth: queueDepth(),
         localLimit: state.effectiveLimit,
       },
       "warn",
@@ -669,7 +622,7 @@ function onUltimateFailure(operation: string, reason: FailureReason) {
         windowRequests: state.windowStats.requests,
         windowFailures: state.windowStats.failures,
         windowTimeouts: state.windowStats.timeouts,
-        queueDepth: state.requestQueue.length,
+        queueDepth: queueDepth(),
       },
       "error",
     );
