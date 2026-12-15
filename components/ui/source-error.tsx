@@ -1,4 +1,5 @@
 import { ErrorPanel } from "@/components/ui/error-panel";
+import { SourceErrorRetry } from "@/components/ui/source-error-retry";
 import { KIND_COPY, isRetryingKind, type SourceErrorInfo } from "@/lib/source-error";
 
 export type { SourceErrorInfo };
@@ -9,23 +10,16 @@ export type { SourceErrorInfo };
  */
 export function SourceErrorPanel({ info }: { info: SourceErrorInfo }) {
   const copy = KIND_COPY[info.kind];
-  const retrySeconds =
-    isRetryingKind(info.kind) && info.retryAfterSeconds !== undefined
-      ? Math.min(info.retryAfterSeconds, 60)
-      : undefined;
+  const retrySeconds = isRetryingKind(info.kind)
+    ? Math.max(1, Math.min(info.retryAfterSeconds ?? 30, 60))
+    : undefined;
 
   return (
     <div className="mx-auto flex w-full max-w-2xl justify-center py-8">
       <ErrorPanel
         title={copy.title}
         message={copy.body}
-        action={
-          retrySeconds !== undefined ? (
-            <p className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-muted-foreground">
-              Retrying in {retrySeconds}s
-            </p>
-          ) : undefined
-        }
+        action={<SourceErrorRetry seconds={retrySeconds} />}
       />
     </div>
   );
