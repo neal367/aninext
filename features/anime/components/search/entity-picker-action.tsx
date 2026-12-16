@@ -10,10 +10,10 @@ import {
 } from "@/features/anime/anime-queries";
 import { allowReadAction } from "@/features/anime/lib/allow-read-action";
 import { formatCount } from "@/features/anime/lib/entity-format";
+import { entityPickerHref } from "@/features/anime/lib/entity-picker-href";
 import { MAX_SEARCH_CHARS } from "@/features/anime/lib/filter-limits";
 import { safeRead } from "@/features/anime/lib/safe-read";
 
-import type { Route } from "next";
 import type { ReactNode } from "react";
 
 function safeQuery(value: unknown): string {
@@ -26,6 +26,10 @@ function safePathname(value: unknown): string {
     : "/anime/trending";
 }
 
+function safeSearch(value: unknown): string {
+  return typeof value === "string" ? value.slice(0, 2000) : "";
+}
+
 function safeId(value: unknown): number | null {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : null;
 }
@@ -34,10 +38,12 @@ function safeId(value: unknown): number | null {
 export async function renderStudioOptions(
   queryRaw: unknown,
   pathnameRaw: unknown,
+  searchRaw?: unknown,
 ): Promise<ReactNode> {
   if (!(await allowReadAction())) return null;
   const query = safeQuery(queryRaw);
   const pathname = safePathname(pathnameRaw);
+  const search = safeSearch(searchRaw);
   if (!query) return null;
 
   const result = await safeRead(() => getAdvancedSearch({ query, type: "studios", page: 1 }));
@@ -53,7 +59,7 @@ export async function renderStudioOptions(
       {data.studios.map((studio) => (
         <li key={studio.id}>
           <Link
-            href={`${pathname}?studio=${studio.id}` as Route<string>}
+            href={entityPickerHref(pathname, search, "studio", studio.id)}
             className="group flex items-center gap-2.5 py-2 focus-ring"
           >
             <span className="flex size-8 shrink-0 items-center justify-center rounded-[2px] bg-surface-2 font-serif text-sm text-muted-foreground">
@@ -79,10 +85,12 @@ export async function renderStudioOptions(
 export async function renderCharacterOptions(
   queryRaw: unknown,
   pathnameRaw: unknown,
+  searchRaw?: unknown,
 ): Promise<ReactNode> {
   if (!(await allowReadAction())) return null;
   const query = safeQuery(queryRaw);
   const pathname = safePathname(pathnameRaw);
+  const search = safeSearch(searchRaw);
   if (!query) return null;
 
   const result = await safeRead(() => getAdvancedSearch({ query, type: "characters", page: 1 }));
@@ -100,7 +108,7 @@ export async function renderCharacterOptions(
         return (
           <li key={person.id}>
             <Link
-              href={`${pathname}?character=${person.id}` as Route<string>}
+              href={entityPickerHref(pathname, search, "character", person.id)}
               className="group flex items-center gap-2.5 py-2 focus-ring"
             >
               <span className="relative size-10 shrink-0 overflow-hidden rounded-full bg-surface-2">

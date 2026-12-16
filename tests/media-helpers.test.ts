@@ -31,6 +31,7 @@ describe("stripHtml", () => {
       `Tom & Jerry "cartoon" it's fine`,
     );
     expect(stripHtml("a &hellip; b &mdash; c &ndash; d")).toBe("a … b — c – d");
+    expect(stripHtml("&amp;lt;b&amp;gt;")).toBe("&lt;b&gt;");
     expect(stripHtml("<script>alert(1)</script>safe")).toBe("alert(1)safe");
   });
 
@@ -107,6 +108,7 @@ describe("airing phase and countdown", () => {
     expect(formatCountdown(now - 5, now)).toBe("");
     expect(formatCountdown(now + 45 * 60, now)).toBe("45m");
     expect(formatCountdown(now + (2 * 3600 + 5 * 60), now)).toBe("2h 5m");
+    expect(formatCountdown(now + 24 * 3600, now)).toBe("1d 0h");
     expect(formatCountdown(now + 25 * 3600, now)).toBe("1d 1h");
     expect(formatCountdown(now + 49 * 3600, now)).toBe("2d 1h");
   });

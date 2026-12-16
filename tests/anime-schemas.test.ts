@@ -147,7 +147,7 @@ describe("AniList schemas", () => {
         id: 95672,
         name: { full: "Yuuki Kaji", native: "梶裕貴" },
         image: { large: "https://example.com/staff.jpg" },
-        languageV2: "Japanese",
+        language: "Japanese",
         primaryOccupations: ["Voice Actor"],
         dateOfBirth: { year: 1985, month: 9, day: 3 },
         yearsActive: [2004],
@@ -173,6 +173,7 @@ describe("AniList schemas", () => {
     });
 
     expect(staff.Staff?.name.full).toBe("Yuuki Kaji");
+    expect(staff.Staff?.language).toBe("Japanese");
     expect(staff.Staff?.staffMedia.edges[0]?.staffRole).toBe("Theme Song Performance");
     expect(staff.Staff?.characterMedia.edges[0]?.characters[0]?.name.full).toBe("Eren Yeager");
     expect(staff.Staff?.characterMedia.edges[0]?.characters[0]?.image?.large).toBe("cl.jpg");

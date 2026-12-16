@@ -17,7 +17,8 @@ function toSource(searchParams: Record<string, string | string[] | undefined>): 
   return {
     get: (name) => {
       const value = searchParams[name];
-      return typeof value === "string" ? value : null;
+      if (typeof value === "string") return value;
+      return Array.isArray(value) ? (value[0] ?? null) : null;
     },
     getAll: (name) => asList(searchParams[name]),
   };

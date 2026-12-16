@@ -24,7 +24,8 @@ Add a Custom Rule under Vercel → Project → Firewall → Configure → + New 
 2. If: `Request Path` `Starts with` `/search`
    Add OR conditions for the browse and landing prefixes you want covered:
    `/anime/`, `/manga/`, `/genre/`, `/tag/`, `/year/`, `/decade/`, `/format/`,
-   `/source/`, `/country/`, `/rankings`, `/recommendations`.
+   `/source/`, `/country/`, `/rankings`, `/recommendations`, `/airing/`, `/user/`,
+   `/character/`, `/staff/`, `/studio/`, `/thread/`, `/review/`.
 3. Then: `Rate Limit` — Fixed Window, 60 s, about 120 requests per IP, action
    `429` (or `Log` first for a few minutes to confirm real traffic stays well
    below it). A person browsing never comes close; a client forcing cache

@@ -115,6 +115,7 @@ interface AniListRuntimeState {
   failureTimestamps: number[];
   circuitOpenUntil: number;
   isHalfOpen: boolean;
+  halfOpenProbeInFlight: boolean;
   currentOpenDurationMs: number;
   inFlightMap: Map<string, Promise<unknown>>;
   staleResponses: Map<string, { data: unknown; storedAt: number }>;
@@ -151,6 +152,7 @@ const state = (globalForAniList.__aniNextAniListState ??= {
   failureTimestamps: [],
   circuitOpenUntil: 0,
   isHalfOpen: false,
+  halfOpenProbeInFlight: false,
   currentOpenDurationMs: OPEN_DURATION_MS,
   inFlightMap: new Map<string, Promise<unknown>>(),
   staleResponses: new Map(),
@@ -547,6 +549,7 @@ function onSuccess() {
   state.failureTimestamps.length = 0;
   state.circuitOpenUntil = 0;
   state.isHalfOpen = false;
+  state.halfOpenProbeInFlight = false;
   state.currentOpenDurationMs = OPEN_DURATION_MS;
 
   const now = Date.now();
@@ -646,6 +649,7 @@ function onUltimateFailure(operation: string, reason: FailureReason) {
     );
     state.failureTimestamps.length = 0;
     state.isHalfOpen = false;
+    state.halfOpenProbeInFlight = false;
     state.currentOpenDurationMs = Math.min(MAX_OPEN_DURATION_MS, state.currentOpenDurationMs * 2);
   }
 }
@@ -712,13 +716,23 @@ function circuitOpenError(now = Date.now()): AniListError {
   );
 }
 
-function checkCircuitBreaker() {
+function checkCircuitBreaker(): boolean {
   const now = Date.now();
   if (state.circuitOpenUntil > now) throw circuitOpenError(now);
+  if (state.isHalfOpen) {
+    if (state.halfOpenProbeInFlight) {
+      throw new AniListError("AniList is recovering", "circuit_open", 1);
+    }
+    state.halfOpenProbeInFlight = true;
+    return true;
+  }
   if (state.circuitOpenUntil > 0) {
     state.circuitOpenUntil = 0;
     state.isHalfOpen = true;
+    state.halfOpenProbeInFlight = true;
+    return true;
   }
+  return false;
 }
 
 async function track<T>(
@@ -759,8 +773,9 @@ export async function anilistFetch<T>(
     return existing as Promise<T>;
   }
 
+  let isProbe = false;
   try {
-    checkCircuitBreaker();
+    isProbe = checkCircuitBreaker();
   } catch (error) {
     const stale = await recoverStaleResponse(key, error, operation);
     if (stale !== undefined) {
@@ -950,6 +965,10 @@ export async function anilistFetch<T>(
       return stale as T;
     });
   })().finally(() => {
+    // A local rejection (queue full, aborted wait) never reaches onSuccess or
+    // onUltimateFailure; release the single half-open probe slot so the next
+    // caller can retry instead of locking the breaker half-open forever.
+    if (isProbe && state.halfOpenProbeInFlight) state.halfOpenProbeInFlight = false;
     state.inFlightMap.delete(key);
     maybeEmitOriginSummary();
   });

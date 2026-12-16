@@ -828,6 +828,35 @@ describe("anilistFetch — circuit breaker", () => {
     expect(stub.count).toBe(1);
   });
 
+  test("half-open admits one probe at a time and rejects concurrent callers", async () => {
+    const client = await freshClient();
+    stubFetch([() => new Response("boom", { status: 500 })]);
+    for (let i = 0; i < 12; i += 1) {
+      await captureError(settle(client.anilistFetch(`half-open-fail-${i}`, {}, 0)));
+    }
+    jest.advanceTimersByTime(20_000);
+
+    const probeStub = stubFetch([ok({ healed: true })], { delayMs: 100 });
+    const results = await settleAll([
+      client.anilistFetch("probe-a", {}, 0).then(
+        (value) => ({ ok: true as const, value }),
+        (error: unknown) => ({ ok: false as const, error }),
+      ),
+      client.anilistFetch("probe-b", {}, 0).then(
+        (value) => ({ ok: true as const, value }),
+        (error: unknown) => ({ ok: false as const, error }),
+      ),
+    ]);
+
+    expect(probeStub.count).toBe(1);
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    const rejected = results.find((result) => !result.ok);
+    expect(rejected && !rejected.ok ? rejected.error : null).toMatchObject({
+      kind: "circuit_open",
+      name: "AniListError",
+    });
+  });
+
   test("rejects queued work when the circuit opens instead of sending it", async () => {
     const client = await freshClient();
     const stub = stubFetch([() => new Response("boom", { status: 500 })]);

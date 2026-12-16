@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { ErrorBoundary } from "@/components/ui/error-boundary";
@@ -23,7 +24,8 @@ export async function generateMetadata({
 }: Pick<PageProps<"/anime/[id]">, "params">): Promise<Metadata> {
   const { id } = await params;
   const animeId = parseAnimeId(id);
-  return animeId === null ? {} : mediaMetadata(animeId, "ANIME");
+  if (animeId === null) notFound();
+  return mediaMetadata(animeId, "ANIME");
 }
 
 export default function AnimeDetailPage({ params }: PageProps<"/anime/[id]">) {

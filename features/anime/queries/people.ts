@@ -2,6 +2,7 @@ import "server-only";
 import { cacheTag, cacheLife } from "next/cache";
 
 import { anilistFetch } from "@/lib/anilist";
+import { AniListError } from "@/lib/anilist-errors";
 
 import { ANIME_CACHE } from "../anime-cache";
 import { compact } from "../lib/anime-nodes";
@@ -129,7 +130,7 @@ const STAFF_PROFILE_QUERY = `
       name { full native }
       image { large medium }
       description(asHtml: true)
-      languageV2
+      language: languageV2
       primaryOccupations
       gender
       dateOfBirth { year month day }
@@ -207,18 +208,23 @@ export async function getStaffProfile(id: number): Promise<StaffProfile | null> 
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.staffProfile(id));
   cacheLife("detail");
 
-  const data = await anilistFetch<unknown>(STAFF_PROFILE_QUERY, { id });
-  const parsed = parseAniList(staffProfileResponseSchema, data);
-  const staff = parsed.Staff;
-  if (!staff) return null;
+  try {
+    const data = await anilistFetch<unknown>(STAFF_PROFILE_QUERY, { id });
+    const parsed = parseAniList(staffProfileResponseSchema, data);
+    const staff = parsed.Staff;
+    if (!staff) return null;
 
-  const { staffMedia, characterMedia, ...profile } = staff;
-  return {
-    ...profile,
-    // Manga credits belong on the profile too; voice roles are anime-only.
-    staffMedia: staffMedia.edges,
-    characterMedia: characterMedia.edges.filter(isAnimeEntity),
-  };
+    const { staffMedia, characterMedia, ...profile } = staff;
+    return {
+      ...profile,
+      // Manga credits belong on the profile too; voice roles are anime-only.
+      staffMedia: staffMedia.edges,
+      characterMedia: characterMedia.edges.filter(isAnimeEntity),
+    };
+  } catch (error) {
+    if (error instanceof AniListError && error.status === 404) return null;
+    throw error;
+  }
 }
 
 export async function getCharacterProfile(id: number): Promise<CharacterProfile | null> {
@@ -226,16 +232,21 @@ export async function getCharacterProfile(id: number): Promise<CharacterProfile 
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.characterProfile(id));
   cacheLife("detail");
 
-  const data = await anilistFetch<unknown>(CHARACTER_PROFILE_QUERY, { id });
-  const parsed = parseAniList(characterProfileResponseSchema, data);
-  const character = parsed.Character;
-  if (!character) return null;
+  try {
+    const data = await anilistFetch<unknown>(CHARACTER_PROFILE_QUERY, { id });
+    const parsed = parseAniList(characterProfileResponseSchema, data);
+    const character = parsed.Character;
+    if (!character) return null;
 
-  const { media, ...profile } = character;
-  return {
-    ...profile,
-    appearances: media.edges,
-  };
+    const { media, ...profile } = character;
+    return {
+      ...profile,
+      appearances: media.edges,
+    };
+  } catch (error) {
+    if (error instanceof AniListError && error.status === 404) return null;
+    throw error;
+  }
 }
 
 export async function getStudioProfile(
@@ -250,20 +261,27 @@ export async function getStudioProfile(
   );
   cacheLife("detail");
 
-  const data = await anilistFetch<unknown>(STUDIO_PROFILE_QUERY, {
-    id,
-    page: params.page,
-    sort: [studioSortToApi(params.sort)],
-    isMain: params.all ? undefined : true,
-  });
-  const parsed = parseAniList(studioProfileResponseSchema, data);
-  const studio = parsed.Studio;
-  if (!studio) return null;
+  try {
+    const data = await anilistFetch<unknown>(STUDIO_PROFILE_QUERY, {
+      id,
+      page: params.page,
+      sort: [studioSortToApi(params.sort)],
+      isMain: params.all ? undefined : true,
+    });
+    const parsed = parseAniList(studioProfileResponseSchema, data);
+    const studio = parsed.Studio;
+    if (!studio) return null;
 
-  const { media, ...profile } = studio;
-  return {
-    ...profile,
-    productions: media.edges.filter(isAnimeEntity),
-    productionPageInfo: media.pageInfo,
-  };
+    const { media, ...profile } = studio;
+    return {
+      ...profile,
+      // Studio.media mixes anime and manga; keep the mixed list so totals and
+      // page links describe the rows actually rendered.
+      productions: media.edges,
+      productionPageInfo: media.pageInfo,
+    };
+  } catch (error) {
+    if (error instanceof AniListError && error.status === 404) return null;
+    throw error;
+  }
 }

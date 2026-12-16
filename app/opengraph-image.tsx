@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
 
 import { BRAND_SIGNAL } from "@/components/brand-mark";
+import { SITE_URL } from "@/lib/site";
 
 // Root-level file convention: every route that does not bring its own image
 // (home, airing, collections, 404) shares this card. Detail pages override it
@@ -60,7 +61,7 @@ export default function OpengraphImage() {
       <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
         <span style={{ flexGrow: 1, height: 1, background: HAIRLINE }} />
         <span style={{ fontSize: 18, letterSpacing: "0.18em", color: MUTED }}>
-          ANI-NEXT.VERCEL.APP
+          {new URL(SITE_URL).host.toUpperCase()}
         </span>
       </div>
     </div>,

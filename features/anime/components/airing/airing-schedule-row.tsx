@@ -14,7 +14,7 @@ import {
 import { animeHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
-import { FILTER_ADULT_GENRES } from "../../lib/filter-constants";
+import { isAdultAiringGenres } from "../../lib/airing";
 
 import type { AiringScheduleNode, VisibleAiringSchedule } from "@/features/anime/types/anime";
 
@@ -199,9 +199,5 @@ export function getPhase(airingAt: number, now: number): "aired" | "live" | "upc
 
 export function isAdultContent(media: AiringScheduleNode["media"]): boolean {
   if (!media) return false;
-  return (
-    media.genres?.some((genre) =>
-      FILTER_ADULT_GENRES.includes(genre as (typeof FILTER_ADULT_GENRES)[number]),
-    ) ?? false
-  );
+  return isAdultAiringGenres(media.genres);
 }

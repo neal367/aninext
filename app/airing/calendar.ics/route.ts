@@ -2,7 +2,7 @@ import { connection } from "next/server";
 
 import { getAiringCalendarItems } from "@/features/anime/anime-queries";
 import { airingCalendar } from "@/features/anime/lib/ics";
-import { calendarErrorResponse } from "@/lib/calendar-response";
+import { calendarErrorResponse, calendarUnavailableResponse } from "@/lib/calendar-response";
 import { calendarDayToUtc, epochSecondsForDayStart, formatUtcDay } from "@/lib/date";
 
 /**
@@ -17,7 +17,6 @@ export async function GET() {
   const now = Math.floor(Date.now() / 1000);
   const today = formatUtcDay(new Date(now * 1000));
   const start = epochSecondsForDayStart(today) ?? now;
-  const end = start + 7 * 86_400;
   // Share the airing page's padded 9-day UTC window, then trim to this feed's
   // seven-day range; a separate 7-day window was a second origin cache entry.
   const paddedStartDate = calendarDayToUtc(today);
@@ -33,8 +32,10 @@ export async function GET() {
     if (response) return response;
     throw error;
   }
+  if (airing.error) return calendarUnavailableResponse(airing.error);
 
-  const feedItems = airing.items.filter((item) => item.airingAt >= start && item.airingAt < end);
+  const feedEnd = now + 7 * 86_400;
+  const feedItems = airing.items.filter((item) => item.airingAt >= now && item.airingAt < feedEnd);
   const body = airingCalendar(feedItems, now);
 
   return new Response(body, {

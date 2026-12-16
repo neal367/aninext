@@ -113,7 +113,7 @@ export function parseSearchParams(
   const status = canonicalEnum(firstString(searchParams["status"]), FILTER_STATUSES);
 
   const rawSort = (firstString(searchParams["sort"]) ?? "").trim().toLowerCase();
-  const sort = rawSort in SEARCH_SORT_TO_API ? (rawSort as SearchSort) : undefined;
+  const sort = Object.hasOwn(SEARCH_SORT_TO_API, rawSort) ? (rawSort as SearchSort) : undefined;
 
   return { query, type, page, year, score, genre, format, status, sort };
 }

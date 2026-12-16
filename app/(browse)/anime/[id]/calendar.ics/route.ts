@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { getAnimeCalendar } from "@/features/anime/anime-queries";
 import { parseEntityId } from "@/features/anime/lib/entity";
 import { airingCalendar } from "@/features/anime/lib/ics";
-import { calendarErrorResponse } from "@/lib/calendar-response";
+import { calendarErrorResponse, calendarUnavailableResponse } from "@/lib/calendar-response";
 
 /** One anime's upcoming episodes as an iCalendar feed. */
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -21,6 +21,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     if (response) return response;
     throw error;
   }
+  if (calendar && "error" in calendar) return calendarUnavailableResponse(calendar.error);
   if (!calendar) return new Response("Not found", { status: 404 });
 
   const items = calendar.schedule.map((node) => ({ ...node, media: calendar.media }));

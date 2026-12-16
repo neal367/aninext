@@ -3,6 +3,7 @@ import { cacheTag, cacheLife } from "next/cache";
 
 import { anilistFetch } from "@/lib/anilist";
 import { AniListError } from "@/lib/anilist-errors";
+import { sourceErrorInfo, type SourceErrorInfo } from "@/lib/source-error";
 
 import { ANIME_CACHE } from "../anime-cache";
 import { downsampleProgression } from "../lib/airing-progression";
@@ -170,18 +171,25 @@ export async function getMediaCast(
   );
   cacheLife("detail");
 
-  const data = await anilistFetch<unknown>(MEDIA_CAST_QUERY, {
-    id,
-    page: currentPage,
-    type: mediaType,
-  });
-  const parsed = parseAniList(mediaCastResponseSchema, data);
+  try {
+    const data = await anilistFetch<unknown>(MEDIA_CAST_QUERY, {
+      id,
+      page: currentPage,
+      type: mediaType,
+    });
+    const parsed = parseAniList(mediaCastResponseSchema, data);
 
-  return {
-    media: parsed.Media,
-    edges: parsed.Media ? compactEdges(parsed.Media.characters.edges) : [],
-    pageInfo: parsed.Media?.characters.pageInfo ?? { total: 0, hasNextPage: false },
-  };
+    return {
+      media: parsed.Media,
+      edges: parsed.Media ? compactEdges(parsed.Media.characters.edges) : [],
+      pageInfo: parsed.Media?.characters.pageInfo ?? { total: 0, hasNextPage: false },
+    };
+  } catch (error) {
+    if (error instanceof AniListError && error.status === 404) {
+      return { media: null, edges: [], pageInfo: { total: 0, hasNextPage: false } };
+    }
+    throw error;
+  }
 }
 
 const STAFF_SUBFIELDS = `
@@ -376,20 +384,33 @@ interface AnimeCalendar {
   schedule: AiringScheduleNode[];
 }
 
-export async function getAnimeCalendar(id: number): Promise<AnimeCalendar | null> {
+export async function getAnimeCalendar(
+  id: number,
+): Promise<AnimeCalendar | { error: SourceErrorInfo } | null> {
   "use cache: remote";
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.detail(id), ANIME_CACHE.subSection(id, "airing"));
-  cacheLife("detail");
 
-  const data = await anilistFetch<unknown>(ANIME_CALENDAR_QUERY, { id });
-  const parsed = parseAniList(animeCalendarResponseSchema, data);
-  const media = parsed.Media;
-  if (!media) return null;
+  try {
+    const data = await anilistFetch<unknown>(ANIME_CALENDAR_QUERY, { id });
+    const parsed = parseAniList(animeCalendarResponseSchema, data);
+    const media = parsed.Media;
+    cacheLife("detail");
+    if (!media) return null;
 
-  return {
-    media,
-    schedule: compact(media.airingSchedule.nodes),
-  };
+    return {
+      media,
+      schedule: compact(media.airingSchedule.nodes),
+    };
+  } catch (error) {
+    if (error instanceof AniListError && error.status === 404) {
+      cacheLife("detail");
+      return null;
+    }
+    const info = sourceErrorInfo(error);
+    if (!info) throw error;
+    cacheLife({ stale: 30, revalidate: 60, expire: 300 });
+    return { error: info };
+  }
 }
 
 const MANGA_PAGE_BATCH_QUERY = `  query MangaPageBatch($id: Int) {
@@ -546,14 +567,19 @@ export async function getMediaHeader(
   "use cache: remote";
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.detail(id));
 
-  const data = await anilistFetch<unknown>(MEDIA_HEADER_QUERY, { id, type: mediaType });
-  const media = parseAniList(mediaHeaderResponseSchema, data).Media;
-  if (media?.status === "FINISHED" || media?.status === "CANCELLED") {
-    cacheLife("static");
-  } else {
-    cacheLife("detail");
+  try {
+    const data = await anilistFetch<unknown>(MEDIA_HEADER_QUERY, { id, type: mediaType });
+    const media = parseAniList(mediaHeaderResponseSchema, data).Media;
+    if (media?.status === "FINISHED" || media?.status === "CANCELLED") {
+      cacheLife("static");
+    } else {
+      cacheLife("detail");
+    }
+    return media;
+  } catch (error) {
+    if (error instanceof AniListError && error.status === 404) return null;
+    throw error;
   }
-  return media;
 }
 
 // The franchise view only needs the current title and its relation graph; the
@@ -615,13 +641,20 @@ export async function getFranchise(id: number, mediaType: MediaType = "ANIME"): 
   );
   cacheLife("detail");
 
-  const data = await anilistFetch<unknown>(FRANCHISE_QUERY, { id, type: mediaType });
-  const parsed = parseAniList(franchiseResponseSchema, data);
+  try {
+    const data = await anilistFetch<unknown>(FRANCHISE_QUERY, { id, type: mediaType });
+    const parsed = parseAniList(franchiseResponseSchema, data);
 
-  return {
-    media: parsed.Media,
-    relations: compactEdges(parsed.Media?.relations.edges),
-  };
+    return {
+      media: parsed.Media,
+      relations: compactEdges(parsed.Media?.relations.edges),
+    };
+  } catch (error) {
+    if (error instanceof AniListError && error.status === 404) {
+      return { media: null, relations: [] };
+    }
+    throw error;
+  }
 }
 
 interface FranchiseGraph {
@@ -817,7 +850,12 @@ export async function getMediaEpisodes(id: number) {
   );
   cacheLife("detail");
 
-  const data = await anilistFetch<unknown>(MEDIA_EPISODES_QUERY, { id });
-  const parsed = parseAniList(mediaEpisodesResponseSchema, data);
-  return parsed.Media;
+  try {
+    const data = await anilistFetch<unknown>(MEDIA_EPISODES_QUERY, { id });
+    const parsed = parseAniList(mediaEpisodesResponseSchema, data);
+    return parsed.Media;
+  } catch (error) {
+    if (error instanceof AniListError && error.status === 404) return null;
+    throw error;
+  }
 }

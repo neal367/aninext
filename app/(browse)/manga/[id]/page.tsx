@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { ErrorBoundary } from "@/components/ui/error-boundary";
@@ -16,7 +17,8 @@ export async function generateMetadata({
 }: Pick<PageProps<"/manga/[id]">, "params">): Promise<Metadata> {
   const { id } = await params;
   const mangaId = parseEntityId(id);
-  return mangaId === null ? {} : mediaMetadata(mangaId, "MANGA");
+  if (mangaId === null) notFound();
+  return mediaMetadata(mangaId, "MANGA");
 }
 
 export default function MangaDetailPage({ params }: PageProps<"/manga/[id]">) {

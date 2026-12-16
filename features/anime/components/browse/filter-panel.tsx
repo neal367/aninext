@@ -103,10 +103,13 @@ export function FilterPanel({
       <SheetContent
         side="right"
         showCloseButton={false}
+        aria-labelledby="filter-sheet-title"
         className="open:flex h-dvh w-full! max-w-none! flex-col overflow-hidden overscroll-contain bg-background sm:w-[min(26rem,100vw)]! md:w-[min(26rem,100vw)]!"
       >
         <SheetHeader className="shrink-0 flex-row items-center justify-between gap-2 text-left">
-          <SheetTitle className="font-serif text-xl font-normal">Filters</SheetTitle>
+          <SheetTitle id="filter-sheet-title" className="font-serif text-xl font-normal">
+            Filters
+          </SheetTitle>
           <div className="flex items-center gap-1">
             {facetCount > 0 && (
               <button

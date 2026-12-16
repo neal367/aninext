@@ -1,8 +1,8 @@
 "use client";
 
 import { SearchIcon, XIcon } from "lucide-react";
-import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useDebouncedCallback } from "../../hooks/use-debounced-callback";
 import { MAX_SEARCH_CHARS } from "../../lib/filter-limits";
@@ -28,9 +28,11 @@ export function EntityPicker({
 }) {
   "use memo";
   const pathname = usePathname() ?? "/anime/trending";
+  const searchParams = useSearchParams().toString();
   const [query, setQuery] = useState("");
   const [options, setOptions] = useState<ReactNode>(null);
   const [selectedName, setSelectedName] = useState<string | null>(null);
+  const requestIdRef = useRef(0);
 
   // Resolve the selected entity's display name once (cached server-side).
   useEffect(() => {
@@ -40,22 +42,40 @@ export function EntityPicker({
     }
     let cancelled = false;
     const resolve = kind === "studio" ? resolveStudioName : resolveCharacterName;
-    void resolve(Number(selectedId)).then((name) => {
-      if (!cancelled) setSelectedName(name);
-    });
+    void resolve(Number(selectedId))
+      .then((name) => {
+        if (!cancelled) setSelectedName(name);
+      })
+      .catch(() => {
+        if (!cancelled) setSelectedName(null);
+      });
     return () => {
       cancelled = true;
     };
   }, [kind, selectedId]);
 
   const search = useDebouncedCallback((value: string) => {
+    const requestId = requestIdRef.current;
     void (async () => {
       const render = kind === "studio" ? renderStudioOptions : renderCharacterOptions;
-      setOptions(await render(value, pathname));
+      try {
+        const nextOptions = await render(value, pathname, searchParams);
+        if (requestId === requestIdRef.current) setOptions(nextOptions);
+      } catch {
+        if (requestId === requestIdRef.current) {
+          setOptions(<p className="text-[0.8125rem] text-muted-foreground">Search unavailable.</p>);
+        }
+      }
     })();
   }, 300);
 
-  useEffect(() => () => search.cancel(), [search]);
+  useEffect(
+    () => () => {
+      requestIdRef.current += 1;
+      search.cancel();
+    },
+    [search],
+  );
 
   return (
     <div>
@@ -90,6 +110,7 @@ export function EntityPicker({
           onChange={(event) => {
             const next = event.target.value;
             setQuery(next);
+            requestIdRef.current += 1;
             if (!next.trim()) {
               search.cancel();
               setOptions(null);

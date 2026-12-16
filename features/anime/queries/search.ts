@@ -284,7 +284,11 @@ export async function getAdvancedSearch(params: SearchParamsState): Promise<Adva
         genreIn: params.genre ? [params.genre] : undefined,
         formatIn: params.format ? [params.format] : undefined,
         statusIn: params.status ? [params.status] : undefined,
-        sort: [params.sort ? SEARCH_SORT_TO_API[params.sort] : "SEARCH_MATCH"],
+        sort: [
+          params.sort && Object.hasOwn(SEARCH_SORT_TO_API, params.sort)
+            ? SEARCH_SORT_TO_API[params.sort]
+            : "SEARCH_MATCH",
+        ],
         year: isManga ? undefined : params.year,
         scoreGreater: params.score !== undefined ? Math.max(0, params.score - 1) : undefined,
         startDateGreater:

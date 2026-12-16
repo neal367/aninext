@@ -40,7 +40,8 @@ function urlSource(query: Query) {
   return {
     get: (name: string) => {
       const value = query[name];
-      return typeof value === "string" ? value : null;
+      if (typeof value === "string") return value;
+      return Array.isArray(value) ? (value[0] ?? null) : null;
     },
     getAll: (name: string) => list(query[name]),
   };
@@ -287,6 +288,13 @@ describe("parseFilters and getFilterState agree", () => {
   test("on a search that needs trimming", () => {
     expect(expectAgreement({ search: "  attack  " }).search).toBe("attack");
   });
+
+  test("repeated scalar params resolve to their first value on both sides", () => {
+    expect(expectAgreement({ year: ["2020", "2021"], sort: ["score", "popular"] })).toEqual({
+      year: 2020,
+      sort: "SCORE_DESC",
+    });
+  });
 });
 
 describe("readFilters", () => {
@@ -488,6 +496,12 @@ describe("buildFilterHash", () => {
     expect(normalizeFilters({ sources: ["MANGA"] }).sources).toEqual(["MANGA"]);
     expect(normalizeFilters({ source: "manga" }).sources).toEqual(["MANGA"]);
     expect(normalizeFilters({ sources: ["bogus"] }).sources).toBeUndefined();
+  });
+
+  test("normalizeFilters keeps API sort values and accepts URL aliases", () => {
+    expect(normalizeFilters({ sort: "SCORE_DESC" }).sort).toBe("SCORE_DESC");
+    expect(normalizeFilters({ sort: "score" }).sort).toBe("SCORE_DESC");
+    expect(normalizeFilters({ sort: "NOPE" }).sort).toBeUndefined();
   });
 
   test("distinguishes different filter sets", () => {

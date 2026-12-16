@@ -1,11 +1,14 @@
 import {
   SECONDS_PER_DAY,
+  addDays,
   epochSecondsForDayStart,
   formatLocalDay,
   isValidCalendarDay,
   normalizeOffset,
   todayInOffset,
 } from "@/lib/date";
+
+import { FILTER_ADULT_GENRES } from "./filter-constants";
 
 /**
  * Day windows and offset handling for the airing schedule.
@@ -104,6 +107,13 @@ export const AIRING_FORMAT_FILTERS = [
 
 export type AiringFormatFilter = (typeof AIRING_FORMAT_FILTERS)[number];
 
+/** Genres the airing shelf treats as adult and leaves out of its rows and counts. */
+export function isAdultAiringGenres(genres: readonly string[] | undefined): boolean {
+  return (
+    genres?.some((genre) => (FILTER_ADULT_GENRES as readonly string[]).includes(genre)) ?? false
+  );
+}
+
 /** `?format=` on the day page; unknown values fall back to ALL (no reload loop). */
 export function parseAiringFormat(value: string | string[] | undefined): AiringFormatFilter {
   const raw = (Array.isArray(value) ? value[0] : value)?.trim().toUpperCase();
@@ -115,4 +125,14 @@ export function parseAiringFormat(value: string | string[] | undefined): AiringF
 /** Validate the `[day]` path segment of `/airing/[day]`. */
 export function parseDayParam(value: string | undefined): string | undefined {
   return typeof value === "string" && isValidCalendarDay(value) ? value : undefined;
+}
+
+/** Airing pages only need a small window around today; older links become today. */
+export const AIRING_DAY_WINDOW_DAYS = 30;
+
+export function isAiringDayWithinWindow(day: string, today: string): boolean {
+  if (!isValidCalendarDay(day) || !isValidCalendarDay(today)) return false;
+  return (
+    day >= addDays(today, -AIRING_DAY_WINDOW_DAYS) && day <= addDays(today, AIRING_DAY_WINDOW_DAYS)
+  );
 }

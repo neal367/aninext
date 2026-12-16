@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+
 import { PageTransition, RevealSuspense } from "@/components/ui/crossfade";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { getCharacterMetadata } from "@/features/anime/anime-metadata";
@@ -14,7 +16,8 @@ export async function generateMetadata({
 }: Pick<PageProps<"/character/[id]">, "params">): Promise<Metadata> {
   const { id } = await params;
   const characterId = parseEntityId(id);
-  return characterId === null ? {} : getCharacterMetadata(characterId);
+  if (characterId === null) notFound();
+  return getCharacterMetadata(characterId);
 }
 
 export default function CharacterPage({ params }: PageProps<"/character/[id]">) {

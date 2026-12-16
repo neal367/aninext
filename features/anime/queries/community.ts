@@ -2,6 +2,7 @@ import "server-only";
 import { cacheTag, cacheLife } from "next/cache";
 
 import { anilistFetch } from "@/lib/anilist";
+import { AniListError } from "@/lib/anilist-errors";
 
 import { ANIME_CACHE } from "../anime-cache";
 import { compact } from "../lib/anime-nodes";
@@ -88,9 +89,14 @@ export async function getReview(id: number): Promise<Review | null> {
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.review(id));
   cacheLife("detail");
 
-  const data = await anilistFetch<unknown>(REVIEW_QUERY, { id });
-  const parsed = parseAniList(reviewResponseSchema, data);
-  return parsed.Page.reviews[0] ?? null;
+  try {
+    const data = await anilistFetch<unknown>(REVIEW_QUERY, { id });
+    const parsed = parseAniList(reviewResponseSchema, data);
+    return parsed.Page.reviews[0] ?? null;
+  } catch (error) {
+    if (error instanceof AniListError && error.status === 404) return null;
+    throw error;
+  }
 }
 
 const MEDIA_REVIEWS_QUERY = `
@@ -143,19 +149,30 @@ export async function getMediaReviews(
   );
   cacheLife("home");
 
-  const data = await anilistFetch<unknown>(MEDIA_REVIEWS_QUERY, {
-    id: mediaId,
-    type: mediaType,
-    page: currentPage,
-    sort: MEDIA_REVIEW_SORTS[sort],
-  });
-  const parsed = parseAniList(mediaReviewsResponseSchema, data);
+  try {
+    const data = await anilistFetch<unknown>(MEDIA_REVIEWS_QUERY, {
+      id: mediaId,
+      type: mediaType,
+      page: currentPage,
+      sort: MEDIA_REVIEW_SORTS[sort],
+    });
+    const parsed = parseAniList(mediaReviewsResponseSchema, data);
 
-  return {
-    media: parsed.media,
-    items: parsed.Page.reviews,
-    pageInfo: parsed.Page.pageInfo,
-  };
+    return {
+      media: parsed.media,
+      items: parsed.Page.reviews,
+      pageInfo: parsed.Page.pageInfo,
+    };
+  } catch (error) {
+    if (error instanceof AniListError && error.status === 404) {
+      return {
+        media: null,
+        items: [],
+        pageInfo: { total: 0, hasNextPage: false },
+      };
+    }
+    throw error;
+  }
 }
 
 const ACTIVITY_FEED_QUERY = `
@@ -332,13 +349,18 @@ export async function getThread(
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.thread(id), ANIME_CACHE.threadComments(id, currentPage));
   cacheLife("home");
 
-  const data = await anilistFetch<unknown>(THREAD_DETAIL_QUERY, { id, page: currentPage });
-  const parsed = parseAniList(threadDetailResponseSchema, data);
-  if (!parsed.Thread) return null;
+  try {
+    const data = await anilistFetch<unknown>(THREAD_DETAIL_QUERY, { id, page: currentPage });
+    const parsed = parseAniList(threadDetailResponseSchema, data);
+    if (!parsed.Thread) return null;
 
-  return {
-    thread: parsed.Thread,
-    comments: parsed.comments.threadComments,
-    pageInfo: parsed.comments.pageInfo,
-  };
+    return {
+      thread: parsed.Thread,
+      comments: parsed.comments.threadComments,
+      pageInfo: parsed.comments.pageInfo,
+    };
+  } catch (error) {
+    if (error instanceof AniListError && error.status === 404) return null;
+    throw error;
+  }
 }

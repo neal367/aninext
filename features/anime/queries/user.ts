@@ -31,7 +31,9 @@ import type {
 } from "../types/anime";
 
 function normalizeUserName(name: string): string {
-  return name.trim().slice(0, 50);
+  // AniList usernames are case-insensitive. Lowercasing keeps cache keys and
+  // cache tags in one entry per person instead of one per casing.
+  return name.trim().slice(0, 50).toLowerCase();
 }
 
 const USER_STATS_INSIGHTS_FIELDS = `

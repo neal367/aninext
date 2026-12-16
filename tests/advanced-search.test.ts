@@ -73,6 +73,12 @@ describe("advanced search params", () => {
     });
   });
 
+  test("drops inherited object keys used as a sort", () => {
+    for (const sort of ["constructor", "__proto__", "toString"]) {
+      expect(parseSearchParams({ type: "anime", sort }).sort).toBeUndefined();
+    }
+  });
+
   test("keeps defaults out of the URL", () => {
     expect(searchHref({ query: "one piece", type: "all", page: 1 })).toBe("/search?q=one+piece");
     expect(searchHref({ query: "one piece", type: "manga", page: 2, genre: "Action" })).toBe(

@@ -9,9 +9,10 @@ import {
   calendarDayToUtc,
   normalizeOffset,
 } from "@/lib/date";
+import { sourceErrorInfo, type SourceErrorInfo } from "@/lib/source-error";
 
 import { ANIME_CACHE } from "../anime-cache";
-import { getAiringDayBounds } from "../lib/airing";
+import { getAiringDayBounds, isAdultAiringGenres } from "../lib/airing";
 import { compact } from "../lib/anime-nodes";
 import {
   parseAniList,
@@ -56,6 +57,7 @@ const AIRING_COUNT_FIELDS = `
   pageInfo { hasNextPage }
   airingSchedules(airingAt_greater: $start, airingAt_lesser: $end, sort: [TIME]) {
     airingAt
+    media { genres }
   }
 `;
 
@@ -144,7 +146,9 @@ async function fetchWeekCountsBatch(
   const parsed = parseAniList(airingWeekCountsBatchResponseSchema, data);
   const items: number[] = [];
   for (const page of [parsed.p0, parsed.p1, parsed.p2]) {
-    for (const schedule of compact(page.airingSchedules)) items.push(schedule.airingAt);
+    for (const schedule of compact(page.airingSchedules)) {
+      if (!isAdultAiringGenres(schedule.media?.genres)) items.push(schedule.airingAt);
+    }
     if (!page.pageInfo.hasNextPage) return { items, hasNextPage: false };
   }
   return { items, hasNextPage: true };
@@ -158,7 +162,9 @@ async function fetchWeekCountsPage(
   const data = await anilistFetch<unknown>(AIRING_WEEK_COUNTS_PAGE_QUERY, { start, end, page });
   const parsed = parseAniList(airingWeekCountsPageResponseSchema, data);
   return {
-    items: compact(parsed.Page.airingSchedules).map((schedule) => schedule.airingAt),
+    items: compact(parsed.Page.airingSchedules)
+      .filter((schedule) => !isAdultAiringGenres(schedule.media?.genres))
+      .map((schedule) => schedule.airingAt),
     hasNextPage: parsed.Page.pageInfo.hasNextPage,
   };
 }
@@ -251,21 +257,30 @@ export async function getAiringWeekCounts(
 export async function getAiringCalendarItems(
   start: number,
   end: number,
-): Promise<{ items: AiringCalendarItem[]; truncated: boolean }> {
+): Promise<{ items: AiringCalendarItem[]; truncated: boolean; error?: SourceErrorInfo }> {
   "use cache: remote";
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.airingWeekItems(start));
-  cacheLife("airing");
 
-  const { items, truncated } = await paginateAiringWeek(
-    (startPage) => fetchCalendarBatch(start, end, startPage),
-    (page) => fetchCalendarPage(start, end, page),
-  );
-  if (truncated) {
-    console.warn(
-      `[airing] calendar week ${start}..${end} hit MAX_AIRING_PAGES (${MAX_AIRING_PAGES}); calendar events are truncated`,
+  try {
+    const { items, truncated } = await paginateAiringWeek(
+      (startPage) => fetchCalendarBatch(start, end, startPage),
+      (page) => fetchCalendarPage(start, end, page),
     );
+    if (truncated) {
+      console.warn(
+        `[airing] calendar week ${start}..${end} hit MAX_AIRING_PAGES (${MAX_AIRING_PAGES}); calendar events are truncated`,
+      );
+    }
+    cacheLife("airing");
+    return { items, truncated };
+  } catch (error) {
+    // A thrown error leaves a `"use cache"` boundary as a redacted digest, so
+    // classify it here and cache the short failure result for the route.
+    const info = sourceErrorInfo(error);
+    if (!info) throw error;
+    cacheLife({ stale: 30, revalidate: 60, expire: 300 });
+    return { items: [], truncated: false, error: info };
   }
-  return { items, truncated };
 }
 
 /**
@@ -365,7 +380,9 @@ export async function getAiringWeek(
   if (selectedIndex >= 0 && selectedBounds) {
     // The selected day comes from its own light fetch, so its count and rows
     // stay exact even when the week roll-up hit its page cap.
-    counts[selectedIndex] = daySchedules.length;
+    counts[selectedIndex] = daySchedules.filter(
+      (schedule) => schedule.media && !isAdultAiringGenres(schedule.media.genres),
+    ).length;
     schedules[day] = daySchedules;
   }
 

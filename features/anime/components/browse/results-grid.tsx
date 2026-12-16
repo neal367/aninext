@@ -58,8 +58,19 @@ export function ResultsGrid({
     };
 
     const onClickCapture = (event: MouseEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return;
       const anchor = (event.target as HTMLElement | null)?.closest("a[href]");
-      if (anchor && !anchor.getAttribute("href")?.startsWith("#")) lockAndSnapshot();
+      if (!anchor || anchor.getAttribute("href")?.startsWith("#")) return;
+      if (anchor.getAttribute("target") === "_blank") return;
+      lockAndSnapshot();
     };
 
     document.addEventListener("click", onClickCapture, { capture: true, passive: true });

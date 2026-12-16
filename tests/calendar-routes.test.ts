@@ -28,8 +28,16 @@ interface CalendarHandlers {
     items: AiringScheduleNode[];
     hasNextPage: boolean;
     truncated: boolean;
+    error?: { kind: "network"; message: string };
   }>;
-  animeCalendar: (id: number) => Promise<{ media: Media; schedule: AiringScheduleNode[] } | null>;
+  animeCalendar: (id: number) => Promise<
+    | {
+        media: Media;
+        schedule: AiringScheduleNode[];
+      }
+    | { error: { kind: "network"; message: string } }
+    | null
+  >;
 }
 
 let handlers: CalendarHandlers;
@@ -57,6 +65,7 @@ describe("airing calendar route", () => {
   test("returns a text/calendar feed with only the upcoming seven-day window", async () => {
     const now = Math.floor(Date.now() / 1000);
     const soon = now + 3_600;
+    const daySeven = now + 7 * 86_400 - 60;
     const tooFar = now + 10 * 86_400;
     let receivedWindow: [number, number] | undefined;
     handlers.airingWeek = async (start, end) => {
@@ -64,6 +73,7 @@ describe("airing calendar route", () => {
       return {
         items: [
           { episode: 1, airingAt: soon, media },
+          { episode: 3, airingAt: daySeven, media },
           { episode: 2, airingAt: tooFar, media },
         ],
         hasNextPage: false,
@@ -82,6 +92,7 @@ describe("airing calendar route", () => {
     const body = await response.text();
     expect(body).toContain("BEGIN:VCALENDAR");
     expect(body).toContain("SUMMARY:Attack on Titan — Episode 1");
+    expect(body).toContain("SUMMARY:Attack on Titan — Episode 3");
     expect(body).not.toContain("Episode 2");
   });
 
@@ -157,6 +168,19 @@ describe("per-title calendar route", () => {
     expect(response.status).toBe(404);
   });
 
+  test("returns 503 when the cached title calendar carries a typed error", async () => {
+    handlers.animeCalendar = async () => ({
+      error: { kind: "network", message: "AniList request timed out" },
+    });
+
+    const response = await animeCalendarRoute(new Request("http://localhost/"), {
+      params: Promise.resolve({ id: "16498" }),
+    });
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get("Retry-After")).toBe("30");
+  });
+
   test("turns expected AniList failures into 503 with Retry-After", async () => {
     handlers.animeCalendar = async () => {
       throw new AniListError("AniList is temporarily unavailable", "circuit_open", 12);
@@ -168,6 +192,21 @@ describe("per-title calendar route", () => {
 
     expect(response.status).toBe(503);
     expect(response.headers.get("Retry-After")).toBe("12");
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+  });
+
+  test("returns 503 when the cached read carries a typed error", async () => {
+    handlers.airingWeek = async () => ({
+      items: [],
+      hasNextPage: false,
+      truncated: false,
+      error: { kind: "network", message: "AniList request timed out" },
+    });
+
+    const response = await airingCalendarRoute();
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get("Retry-After")).toBe("30");
     expect(response.headers.get("Cache-Control")).toBe("no-store");
   });
 

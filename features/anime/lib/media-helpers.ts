@@ -85,7 +85,6 @@ export function stripHtml(value?: string): string | undefined {
     .replace(/<\/(?:p|div|li|h[1-6])>/gi, " ")
     .replace(/<[^>]*>/g, "")
     .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
     .replace(/&quot;/g, '"')
     .replace(/&#0?39;/g, "'")
     .replace(/&apos;/g, "'")
@@ -94,6 +93,7 @@ export function stripHtml(value?: string): string | undefined {
     .replace(/&hellip;/g, "…")
     .replace(/&mdash;/g, "—")
     .replace(/&ndash;/g, "–")
+    .replace(/&amp;/g, "&")
     .replace(/\s+/g, " ")
     .trim();
   return text || undefined;
@@ -112,7 +112,7 @@ export function formatCountdown(airingAt: number, now = Date.now() / 1000): stri
   if (diff <= 0) return "";
   const hours = Math.floor(diff / 3600);
   const minutes = Math.floor((diff % 3600) / 60);
-  if (hours > 24) {
+  if (hours >= 24) {
     const days = Math.floor(hours / 24);
     return `${days}d ${hours % 24}h`;
   }

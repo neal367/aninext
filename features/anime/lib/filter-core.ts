@@ -274,18 +274,23 @@ function stringValues(value: unknown): string[] {
 export function normalizeFilters(value: unknown): AnimeFilters {
   if (!isRecord(value)) return {};
 
+  const sortValue = scalarString(value["sort"]);
+  const sortParam = sortValue === null ? null : (SORT_PARAM_BY_VALUE.get(sortValue) ?? sortValue);
+
   return readFilters({
     // Domain filters carry `studioId`/`characterId` and `sources[]`; the URL
     // params are `studio`/`character`/`source`. Accept either spelling so a
     // faithful round-trip loses nothing.
     get: (name) =>
-      scalarString(
-        name === "studio"
-          ? (value["studioId"] ?? value["studio"])
-          : name === "character"
-            ? (value["characterId"] ?? value["character"])
-            : value[name],
-      ),
+      name === "sort"
+        ? sortParam
+        : scalarString(
+            name === "studio"
+              ? (value["studioId"] ?? value["studio"])
+              : name === "character"
+                ? (value["characterId"] ?? value["character"])
+                : value[name],
+          ),
     getAll: (name) =>
       stringValues(name === "source" ? (value["sources"] ?? value["source"]) : value[name]),
   });

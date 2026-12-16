@@ -3,6 +3,8 @@ import { describe, expect, test } from "bun:test";
 import {
   createAiringContext,
   getAiringDayBounds,
+  isAdultAiringGenres,
+  isAiringDayWithinWindow,
   parseAiringFormat,
   parseAiringOffset,
   parseAiringParams,
@@ -112,5 +114,22 @@ describe("parseDayParam", () => {
     expect(parseDayParam("2026-09-13")).toBe("2026-09-13");
     expect(parseDayParam("2026-02-30")).toBeUndefined();
     expect(parseDayParam(undefined)).toBeUndefined();
+  });
+});
+
+describe("airing guards", () => {
+  test("keeps airing days within the bounded window", () => {
+    expect(isAiringDayWithinWindow("2026-09-13", "2026-09-13")).toBe(true);
+    expect(isAiringDayWithinWindow("2026-08-14", "2026-09-13")).toBe(true);
+    expect(isAiringDayWithinWindow("2026-08-13", "2026-09-13")).toBe(false);
+    expect(isAiringDayWithinWindow("2026-10-14", "2026-09-13")).toBe(false);
+    expect(isAiringDayWithinWindow("2026-02-30", "2026-09-13")).toBe(false);
+  });
+
+  test("treats Ecchi and Hentai genres as adult airing content", () => {
+    expect(isAdultAiringGenres(["Action", "Ecchi"])).toBe(true);
+    expect(isAdultAiringGenres(["Hentai"])).toBe(true);
+    expect(isAdultAiringGenres(["Action", "Comedy"])).toBe(false);
+    expect(isAdultAiringGenres(undefined)).toBe(false);
   });
 });

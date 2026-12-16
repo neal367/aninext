@@ -1,5 +1,7 @@
 import { afterAll, describe, expect, mock, test } from "bun:test";
 
+import { AniListError } from "@/lib/anilist-errors";
+
 /**
  * Cold-render origin-call budgets for the primary page data loaders.
  *
@@ -75,6 +77,7 @@ let originCalls = 0;
 let operations: string[] = [];
 let priorities: Array<string | undefined> = [];
 let calls: Array<{ query: string; variables?: Record<string, unknown> | undefined }> = [];
+let nextError: Error | null = null;
 
 void mock.module("@/lib/anilist", () => ({
   anilistFetch: async (
@@ -87,6 +90,11 @@ void mock.module("@/lib/anilist", () => ({
     operations.push(/query\s+([A-Za-z_][A-Za-z0-9_]*)/.exec(query)?.[1] ?? "anonymous");
     priorities.push(priority);
     calls.push({ query, variables: _variables as Record<string, unknown> | undefined });
+    if (nextError) {
+      const error = nextError;
+      nextError = null;
+      throw error;
+    }
     return fixture;
   },
 }));
@@ -107,6 +115,7 @@ const browse = await import("@/features/anime/queries/browse");
 const search = await import("@/features/anime/queries/search");
 const user = await import("@/features/anime/queries/user");
 const community = await import("@/features/anime/queries/community");
+const people = await import("@/features/anime/queries/people");
 
 afterAll(() => {
   mock.restore();
@@ -228,8 +237,8 @@ describe("cold-render origin budgets", () => {
     await airing.getAiringWeek("2026-12-15", 0, "2026-12-15");
 
     const scheduleCalls = calls.filter((call) => call.query.includes("airingSchedules"));
-    const mediaCalls = scheduleCalls.filter((call) => /\bmedia\s*\{/.test(call.query));
-    const countCalls = scheduleCalls.filter((call) => !/\bmedia\s*\{/.test(call.query));
+    const mediaCalls = scheduleCalls.filter((call) => call.query.includes("query AiringDay"));
+    const countCalls = scheduleCalls.filter((call) => call.query.includes("AiringWeekCounts"));
 
     expect(countCalls.length).toBeGreaterThan(0);
     expect(mediaCalls).toHaveLength(1);
@@ -237,5 +246,57 @@ describe("cold-render origin budgets", () => {
       Number(call.variables?.["end"]) - Number(call.variables?.["start"]);
     expect(span(mediaCalls[0] ?? {})).toBe(86_400);
     for (const call of countCalls) expect(span(call)).toBe(9 * 86_400);
+  });
+
+  test("browse queries forward sort and omit isAdult only when including mature titles", async () => {
+    calls = [];
+    await browse.getBrowseCollection(
+      "trending",
+      { sort: "SCORE_DESC", isAdult: true },
+      1,
+      25,
+      undefined,
+      "ANIME",
+    );
+    const inclusive = calls.find((call) => call.query.includes("query BrowseCollection"));
+    expect(inclusive?.variables?.["sort"]).toEqual(["SCORE_DESC"]);
+    expect(inclusive?.variables?.["isAdult"]).toBeUndefined();
+
+    calls = [];
+    await browse.getBrowseCollection("trending", {}, 1, 25, undefined, "ANIME");
+    const filtered = calls.find((call) => call.query.includes("query BrowseCollection"));
+    expect(filtered?.variables?.["isAdult"]).toBe(false);
+  });
+
+  test("user queries lowercase names before they reach cache tags and AniList", async () => {
+    calls = [];
+    await user.getUserProfile("MixedCase");
+    const call = calls.find((entry) => entry.query.includes("query UserProfile"));
+    expect(call?.variables?.["name"]).toBe("mixedcase");
+  });
+
+  test("missing entities become null instead of throwing a source error", async () => {
+    const notFound = () => new AniListError("Not Found", "network", undefined, 404);
+    nextError = notFound();
+    expect(await people.getStaffProfile(999_999)).toBeNull();
+    nextError = notFound();
+    expect(await people.getCharacterProfile(999_999)).toBeNull();
+    nextError = notFound();
+    expect(await people.getStudioProfile(999_999)).toBeNull();
+    nextError = notFound();
+    expect(await community.getThread(999_999)).toBeNull();
+    nextError = notFound();
+    expect(await detail.getMediaCast(999_999, "ANIME")).toMatchObject({
+      media: null,
+      edges: [],
+      pageInfo: { total: 0, hasNextPage: false },
+    });
+    nextError = notFound();
+    expect(await community.getMediaReviews(999_999, "ANIME")).toMatchObject({
+      media: null,
+      items: [],
+    });
+    nextError = notFound();
+    expect(await detail.getMediaEpisodes(999_999)).toBeNull();
   });
 });

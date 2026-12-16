@@ -178,11 +178,10 @@ export async function getBrowseCollection(
       const parsed = parseAniList(browseByStudioResponseSchema, data);
       const studio = parsed.Studio;
       return {
-        // Studio.media has no type arg; drop the other media type here (the
-        // same post-filter the studio profile applies to its credits).
-        items: studio
-          ? trimCardList(studio.media.nodes).filter((media) => media.type === mediaType)
-          : [],
+        // Studio.media has no type arg and mixes anime with manga. Filtering
+        // after paging would make totals and pages lie, so keep the mixed
+        // catalog and let each card follow its own media type.
+        items: studio ? trimCardList(studio.media.nodes) : [],
         pageInfo: studio?.media.pageInfo ?? { total: 0, hasNextPage: false },
       };
     } catch (error) {
@@ -198,8 +197,11 @@ export async function getBrowseCollection(
     page,
     perPage,
     sort: filters.sort ? [filters.sort] : config.sort,
-    isAdult: filters.isAdult ?? false,
   };
+  // `isAdult: true` means "adult only" upstream. Omitting the argument
+  // includes both kinds, which is what the "Include mature titles" switch
+  // promises; disabled stays filtered to non-adult titles.
+  if (filters.isAdult !== true) variables["isAdult"] = false;
 
   if (config.status && !filters.status?.length) variables["status"] = config.status;
 

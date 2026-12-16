@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { PageTransition } from "@/components/ui/crossfade";
@@ -18,20 +19,21 @@ export async function generateMetadata({
 }: Pick<PageProps<"/thread/[id]">, "params">): Promise<Metadata> {
   const { id } = await params;
   const threadId = parseEntityId(id);
-  if (threadId === null) return {};
+  if (threadId === null) notFound();
 
+  let data;
   try {
-    const data = await getThread(threadId);
-    if (!data) return {};
-    const description = stripHtml(data.thread.body)?.slice(0, 160);
-    return {
-      title: data.thread.title,
-      ...(description ? { description } : {}),
-      alternates: { canonical: `/thread/${threadId}` },
-    };
+    data = await getThread(threadId);
   } catch {
     return {};
   }
+  if (!data) notFound();
+  const description = stripHtml(data.thread.body)?.slice(0, 160);
+  return {
+    title: data.thread.title,
+    ...(description ? { description } : {}),
+    alternates: { canonical: `/thread/${threadId}` },
+  };
 }
 
 export default function ThreadPage({ params, searchParams }: PageProps<"/thread/[id]">) {

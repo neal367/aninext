@@ -27,6 +27,12 @@ export function useFilterActions() {
     forgetSearch();
   }, [pathname]);
 
+  useEffect(() => {
+    const clearPending = () => forgetSearch();
+    window.addEventListener("popstate", clearPending);
+    return () => window.removeEventListener("popstate", clearPending);
+  }, []);
+
   // `router.replace()` is async; a second fast click must merge onto the first
   // request instead of the stale committed URL.
   useEffect(() => {

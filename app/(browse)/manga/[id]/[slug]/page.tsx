@@ -26,10 +26,10 @@ export async function generateMetadata({
 }: Pick<PageProps<"/manga/[id]/[slug]">, "params">): Promise<Metadata> {
   const { id, slug } = await params;
   const mediaId = parseEntityId(id);
-  if (mediaId === null) return {};
+  if (mediaId === null) notFound();
   const subpage = parseMediaSubpage(slug, "MANGA");
   if (subpage) return mediaMetadata(mediaId, "MANGA", mediaSubpageSuffix("MANGA", subpage));
-  if (isReservedMediaSubpage(slug)) return {};
+  if (isReservedMediaSubpage(slug)) notFound();
   return mediaMetadata(mediaId, "MANGA");
 }
 

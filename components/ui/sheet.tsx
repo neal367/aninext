@@ -110,6 +110,8 @@ function SheetContent({
   children,
   side = "right",
   showCloseButton = true,
+  "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledBy,
 }: React.ComponentProps<"dialog"> & {
   side?: "top" | "right" | "bottom" | "left";
   showCloseButton?: boolean;
@@ -130,6 +132,8 @@ function SheetContent({
         ref={ref}
         data-slot="sheet-content"
         data-side={side}
+        aria-label={ariaLabel}
+        aria-labelledby={ariaLabelledBy}
         onCancel={(event) => {
           event.preventDefault();
           setOpen(false);

@@ -52,6 +52,12 @@ export function SearchBar({ mediaType = "ANIME" }: { mediaType?: MediaType }) {
   }, [pathname]);
 
   useEffect(() => {
+    const clearPending = () => forgetSearch();
+    window.addEventListener("popstate", clearPending);
+    return () => window.removeEventListener("popstate", clearPending);
+  }, []);
+
+  useEffect(() => {
     if (!focusedRef.current && !pendingRef.current) {
       setValue(searchParams.get("search") ?? "");
     }

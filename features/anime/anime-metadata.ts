@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+
 import { animeHref, characterHref, mangaHref, staffHref, studioHref } from "@/lib/routes";
 
 import {
@@ -99,98 +101,104 @@ export async function mediaMetadata(
   mediaType: MediaType,
   suffix?: MediaMetadataSuffix | undefined,
 ): Promise<Metadata> {
+  let media;
   try {
-    const media = await mediaForMetadata(id, mediaType, suffix);
-    if (!media) return {};
-
-    const baseTitle = getTitle(media.title);
-    // Subpages keep their existing id-only URLs; detail pages use the readable
-    // id + title slug canonical.
-    const basePath = mediaType === "MANGA" ? `/manga/${id}` : `/anime/${id}`;
-    const detailPath = mediaType === "MANGA" ? mangaHref(id, baseTitle) : animeHref(id, baseTitle);
-    return profileMetadata({
-      title: suffix ? `${baseTitle} ${suffix.label}` : baseTitle,
-      description: suffix ? suffix.description(baseTitle) : media.description,
-      image: media.bannerImage,
-      path: suffix ? `${basePath}${suffix.path}` : detailPath,
-    });
+    media = await mediaForMetadata(id, mediaType, suffix);
   } catch {
     return {};
   }
+  if (!media) notFound();
+
+  const baseTitle = getTitle(media.title);
+  // Subpages keep their existing id-only URLs; detail pages use the readable
+  // id + title slug canonical.
+  const basePath = mediaType === "MANGA" ? `/manga/${id}` : `/anime/${id}`;
+  const detailPath = mediaType === "MANGA" ? mangaHref(id, baseTitle) : animeHref(id, baseTitle);
+  return profileMetadata({
+    title: suffix ? `${baseTitle} ${suffix.label}` : baseTitle,
+    description: suffix ? suffix.description(baseTitle) : media.description,
+    image: media.bannerImage,
+    path: suffix ? `${basePath}${suffix.path}` : detailPath,
+  });
 }
 
 export async function getStaffMetadata(id: number): Promise<Metadata> {
+  let staff;
   try {
-    const staff = await getStaffProfile(id);
-    if (!staff) return {};
-    return profileMetadata({
-      title: staff.name.full,
-      description: staff.description,
-      image: staff.image.large ?? staff.image.medium,
-      path: staffHref(id, staff.name.full),
-    });
+    staff = await getStaffProfile(id);
   } catch {
     return {};
   }
+  if (!staff) notFound();
+  return profileMetadata({
+    title: staff.name.full,
+    description: staff.description,
+    image: staff.image.large ?? staff.image.medium,
+    path: staffHref(id, staff.name.full),
+  });
 }
 
 export async function getCharacterMetadata(id: number): Promise<Metadata> {
+  let character;
   try {
-    const character = await getCharacterProfile(id);
-    if (!character) return {};
-    return profileMetadata({
-      title: character.name.full,
-      description: character.description,
-      image: character.image.large ?? character.image.medium,
-      path: characterHref(id, character.name.full),
-    });
+    character = await getCharacterProfile(id);
   } catch {
     return {};
   }
+  if (!character) notFound();
+  return profileMetadata({
+    title: character.name.full,
+    description: character.description,
+    image: character.image.large ?? character.image.medium,
+    path: characterHref(id, character.name.full),
+  });
 }
 
 export async function getStudioMetadata(id: number): Promise<Metadata> {
+  let studio;
   try {
-    const studio = await getStudioProfile(id);
-    if (!studio) return {};
-    return profileMetadata({
-      title: studio.name,
-      description: `${studio.name} — anime productions, profile and works.`,
-      path: studioHref(id, studio.name),
-    });
+    studio = await getStudioProfile(id);
   } catch {
     return {};
   }
+  if (!studio) notFound();
+  return profileMetadata({
+    title: studio.name,
+    description: `${studio.name} — anime productions, profile and works.`,
+    path: studioHref(id, studio.name),
+  });
 }
 
 export async function getUserMetadata(name: string): Promise<Metadata> {
+  let user;
   try {
-    const user = await getUserProfile(name);
-    if (!user) return {};
-    return profileMetadata({
-      title: `${user.name} — AniList profile`,
-      ogTitle: `${user.name} on AniList`,
-      description: user.about,
-      image: user.bannerImage,
-      path: `/user/${encodeURIComponent(user.name)}`,
-      robots: { index: false, follow: true },
-    });
+    user = await getUserProfile(name);
   } catch {
     return {};
   }
+  if (!user) notFound();
+  return profileMetadata({
+    title: `${user.name} — AniList profile`,
+    ogTitle: `${user.name} on AniList`,
+    description: user.about,
+    image: user.bannerImage,
+    path: `/user/${encodeURIComponent(user.name)}`,
+    robots: { index: false, follow: true },
+  });
 }
 
 export async function getReviewMetadata(id: number): Promise<Metadata> {
+  let review;
   try {
-    const review = await getReview(id);
-    if (!review) return {};
-    return profileMetadata({
-      title: review.media ? `${getTitle(review.media.title)} review` : "AniList review",
-      description: stripHtml(review.summary),
-      path: `/review/${id}`,
-      robots: { index: false, follow: true },
-    });
+    review = await getReview(id);
   } catch {
     return {};
   }
+  if (!review) notFound();
+  return profileMetadata({
+    title: review.media ? `${getTitle(review.media.title)} review` : "AniList review",
+    description: stripHtml(review.summary),
+    path: `/review/${id}`,
+    robots: { index: false, follow: true },
+  });
 }

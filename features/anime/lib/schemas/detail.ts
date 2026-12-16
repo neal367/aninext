@@ -204,7 +204,14 @@ export const airingDayResponseSchema = type({
 
 const airingCountPage = type({
   pageInfo: type({ hasNextPage: "boolean" }),
-  airingSchedules: type({ airingAt: "number.integer" })
+  airingSchedules: type({
+    airingAt: "number.integer",
+    "media?": type({
+      genres: type("string[] | null").pipe((value) => value ?? []),
+    })
+      .or("null")
+      .pipe((value) => value ?? undefined),
+  })
     .or("null")
     .array()
     .or("null")

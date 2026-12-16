@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+
 import { PageTransition, RevealSuspense } from "@/components/ui/crossfade";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { getStudioMetadata } from "@/features/anime/anime-metadata";
@@ -15,7 +17,8 @@ export async function generateMetadata({
 }: Pick<PageProps<"/studio/[id]/[slug]">, "params">): Promise<Metadata> {
   const { id } = await params;
   const studioId = parseEntityId(id);
-  return studioId === null ? {} : getStudioMetadata(studioId);
+  if (studioId === null) notFound();
+  return getStudioMetadata(studioId);
 }
 
 export default function StudioSlugPage({ params, searchParams }: PageProps<"/studio/[id]/[slug]">) {

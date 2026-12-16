@@ -58,9 +58,7 @@ export function FilterOptionGrid({
   // A single-select grid carries its "Any" placeholder as an empty value, so
   // `selected.includes("")` was true on a pristine page and the clear option
   // rendered pressed. "Nothing picked" is only "Any" when a selection exists.
-  const hasSelection = options.some(
-    (option) => option.value !== "" && selected.includes(option.value),
-  );
+  const hasSelection = selected.some((value) => value !== "");
   const selectedCount = selected.filter((value) => value !== "").length;
   const atLimit = selectionLimit !== undefined && selectedCount >= selectionLimit;
 
