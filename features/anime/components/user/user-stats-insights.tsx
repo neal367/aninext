@@ -192,7 +192,7 @@ export function PeopleAmounts({
       </p>
       <ul className="mt-2 space-y-1.5">
         {entries.map((entry) => {
-          const image = entry.value.image.large ?? entry.value.image.medium;
+          const image = entry.value.image.medium ?? entry.value.image.large;
           return (
             <li key={entry.value.id}>
               <Link

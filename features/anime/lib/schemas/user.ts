@@ -232,39 +232,8 @@ const userListPageSchema = type({
     .pipe((value): UserListEntry[] => compact(value)),
 });
 
-export const userListResponseSchema = type({
-  Page: userListPageSchema,
-});
-
-export const userInsightsBucket = type({
-  "statuses?": userStatusStat
-    .or("null")
-    .array()
-    .or("null")
-    .pipe((value) => value ?? []),
-  "releaseYears?": userReleaseYearStat
-    .or("null")
-    .array()
-    .or("null")
-    .pipe((value) => value ?? []),
-});
-
 export const userStatsInsightsResponseSchema = type({
   User: type({ stats: userStatsInsights })
-    .or("null")
-    .pipe((value) => value ?? null),
-});
-
-// One profile request carries both the status/year buckets and the aggregate
-// `stats` block. They used to be two separate heavy queries on the same User.
-export const userInsightsResponseSchema = type({
-  User: type({
-    statistics: type({
-      anime: userInsightsBucket,
-      manga: userInsightsBucket,
-    }),
-    "stats?": userStatsInsights,
-  })
     .or("null")
     .pipe((value) => value ?? null),
 });

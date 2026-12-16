@@ -86,7 +86,7 @@ export function AnimeCharacters({
           const voiceActor = voiceActors[0];
           const characterImage = edge.node.image.large ?? edge.node.image.medium;
           const voiceActorImage = voiceActor
-            ? (voiceActor.image.large ?? voiceActor.image.medium)
+            ? (voiceActor.image.medium ?? voiceActor.image.large)
             : undefined;
           return (
             <article

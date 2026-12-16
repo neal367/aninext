@@ -1,11 +1,18 @@
 import { chromium, type Browser, type Page } from "playwright";
 
+import { startFakeAniList } from "./fake-anilist";
 import { startLocalServer } from "./local-server";
 
 type SmokeWindow = Window & { __smokeMarker?: string };
 
 const failures: string[] = [];
+const skippedChecks: string[] = [];
 let currentRoute = "startup";
+
+function skipCheck(reason: string) {
+  skippedChecks.push(`[${currentRoute}] ${reason}`);
+  console.log(`[${currentRoute}] skipped: ${reason}`);
+}
 
 const CDN_HEADER_CASES = [
   {
@@ -19,6 +26,10 @@ const CDN_HEADER_CASES = [
   {
     path: "/anime/21/cast",
     expected: "public, max-age=0, s-maxage=86400, stale-while-revalidate=7776000",
+  },
+  {
+    path: "/anime/21/calendar.ics",
+    expected: "public, max-age=0, s-maxage=1800, stale-while-revalidate=2592000",
   },
   {
     path: "/character/40/monkey-d-luffy",
@@ -164,52 +175,111 @@ async function checkScrollRestoration(browser: Browser, baseUrl: string) {
       timeout: 45_000,
     });
     await page.waitForSelector("main#main-content", { timeout: 20_000 });
-    await page
-      .waitForFunction(
-        () => document.querySelectorAll('main img[src*="/character/"]').length > 0,
-        undefined,
-        { timeout: 45_000 },
-      )
-      .catch(() => {});
-    await page
-      .waitForFunction(() => document.querySelectorAll("main .shimmer").length === 0, undefined, {
+    const hydrated = await page
+      .waitForFunction(() => history.scrollRestoration === "manual", undefined, {
         timeout: 20_000,
       })
+      .then(() => true)
+      .catch(() => false);
+    check(hydrated, "root client bootstrap did not hydrate (scrollRestoration stayed auto)");
+    // Keep the document tall enough to scroll even while AniList data is
+    // missing, so push/POP behavior is still checked instead of skipped. Inline
+    // styles on the root elements survive the client-side round trip.
+    await page.evaluate(() => {
+      document.documentElement.style.minHeight = "3600px";
+      document.body.style.minHeight = "3600px";
+    });
+    await page.evaluate(() => {
+      window.scrollTo({ top: 600, behavior: "instant" });
+    });
+    await page.waitForTimeout(400);
+    const saved = await page.evaluate(() => window.scrollY);
+    check(saved > 0, "could not scroll the people page for the restoration test");
+    // Trigger the link's React click handler directly: Playwright's locator
+    // click auto-scrolls a sticky-header link into view, which would overwrite
+    // the saved offset before navigation even starts. A real pointer click on
+    // the visible sticky link does not move the page.
+    await page
+      .getByRole("navigation", { name: "Primary navigation" })
+      .getByRole("link", { name: "Community", exact: true })
+      .evaluate((link) => (link as HTMLElement).click());
+    await page.waitForURL((url) => url.pathname === "/activity", { timeout: 20_000 });
+    await page.waitForTimeout(300);
+    await page.goBack();
+    await page
+      .waitForURL((url) => url.pathname.startsWith("/character/top"), { timeout: 20_000 })
       .catch(() => {});
-    await page.waitForTimeout(600);
-    const hasPeople = (await page.locator('main img[src*="/character/"]').count()) > 0;
-    if (!hasPeople) {
-      console.log("[scroll restoration] skipped: top people content unavailable");
-    }
-    if (hasPeople) {
-      await page.evaluate(() => {
-        const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-        window.scrollTo({ top: Math.min(600, max), behavior: "instant" });
-      });
-      await page.waitForTimeout(400);
-      const saved = await page.evaluate(() => window.scrollY);
-      // The sticky primary nav is visible at every offset, so clicking it does
-      // not scroll the page before navigating away.
-      await page
-        .getByRole("navigation", { name: "Primary navigation" })
-        .getByRole("link", { name: "Community", exact: true })
-        .click();
-      await page.waitForURL((url) => url.pathname === "/activity", { timeout: 20_000 });
-      await page.waitForTimeout(300);
-      await page.goBack();
-      await page
-        .waitForURL((url) => url.pathname.startsWith("/character/top"), { timeout: 20_000 })
-        .catch(() => {});
-      await page
-        .waitForFunction((y) => Math.abs(window.scrollY - y) <= 20, saved, { timeout: 10_000 })
-        .catch(() => {});
-      const restored = await page.evaluate(() => window.scrollY);
-      check(saved > 0, "people page was too short to test scroll restoration");
-      check(
-        Math.abs(restored - saved) <= 20,
-        `back navigation lost scroll position: saved ${saved}, restored ${restored}`,
-      );
-    }
+    await page
+      .waitForFunction((y) => Math.abs(window.scrollY - y) <= 20, saved, { timeout: 10_000 })
+      .catch(() => {});
+    const restored = await page.evaluate(() => window.scrollY);
+    check(
+      Math.abs(restored - saved) <= 20,
+      `back navigation lost scroll position: saved ${saved}, restored ${restored}`,
+    );
+
+    // Two history entries for the same URL must keep separate offsets;
+    // URL-only storage would overwrite the first entry's position.
+    currentRoute = "scroll restoration (same URL entries)";
+    await page.goto(`${baseUrl}/character/top`, {
+      waitUntil: "domcontentloaded",
+      timeout: 45_000,
+    });
+    await page.waitForSelector("main#main-content", { timeout: 20_000 });
+    const hydratedAgain = await page
+      .waitForFunction(() => history.scrollRestoration === "manual", undefined, {
+        timeout: 20_000,
+      })
+      .then(() => true)
+      .catch(() => false);
+    check(hydratedAgain, "root client bootstrap did not hydrate for the repeated-URL test");
+    await page.evaluate(() => {
+      document.documentElement.style.minHeight = "3600px";
+      document.body.style.minHeight = "3600px";
+      window.scrollTo({ top: 600, behavior: "instant" });
+    });
+    await page.waitForTimeout(500);
+    const firstOffset = await page.evaluate(() => window.scrollY);
+    await page
+      .getByRole("navigation", { name: "Primary navigation" })
+      .getByRole("link", { name: "Community", exact: true })
+      .evaluate((link) => (link as HTMLElement).click());
+    await page.waitForURL((url) => url.pathname === "/activity", { timeout: 20_000 });
+    await page.waitForTimeout(400);
+    await page
+      .getByRole("navigation", { name: "Footer" })
+      .getByRole("link", { name: "Characters", exact: true })
+      .evaluate((link) => (link as HTMLElement).click());
+    await page.waitForURL((url) => url.pathname === "/character/top", { timeout: 20_000 });
+    await page.waitForTimeout(800);
+    await page.evaluate(() => {
+      window.scrollTo({ top: 1100, behavior: "instant" });
+    });
+    await page.waitForTimeout(500);
+    const secondOffset = await page.evaluate(() => window.scrollY);
+    check(
+      secondOffset > firstOffset,
+      `could not set distinct offsets on repeated URLs: first ${firstOffset}, second ${secondOffset}`,
+    );
+    await page.goBack();
+    await page
+      .waitForURL((url) => url.pathname === "/activity", { timeout: 20_000 })
+      .catch(() => {});
+    await page.waitForTimeout(300);
+    await page.goBack();
+    await page
+      .waitForURL((url) => url.pathname === "/character/top", { timeout: 20_000 })
+      .catch(() => {});
+    await page
+      .waitForFunction((y) => Math.abs(window.scrollY - y) <= 20, firstOffset, {
+        timeout: 10_000,
+      })
+      .catch(() => {});
+    const firstRestored = await page.evaluate(() => window.scrollY);
+    check(
+      Math.abs(firstRestored - firstOffset) <= 20,
+      `same-URL history entry restored the wrong offset: expected ${firstOffset}, got ${firstRestored} (newer entry saved ${secondOffset})`,
+    );
 
     currentRoute = "scroll restoration (browse)";
     await page.goto(`${baseUrl}/anime/trending`, {
@@ -232,7 +302,7 @@ async function checkScrollRestoration(browser: Browser, baseUrl: string) {
     await page.waitForTimeout(600);
     const firstPageCards = await page.locator("main a:has(.card-frame)").count();
     if (firstPageCards === 0) {
-      console.log("[scroll restoration] skipped: collection content unavailable");
+      skipCheck("collection content unavailable");
       return;
     }
     await page.evaluate(() => {
@@ -248,7 +318,7 @@ async function checkScrollRestoration(browser: Browser, baseUrl: string) {
     const box = await target.boundingBox();
     const browseSaved = await page.evaluate(() => window.scrollY);
     if (!box) {
-      console.log("[scroll restoration] skipped collection click: card was not visible");
+      skipCheck("collection click: card was not visible");
       return;
     }
     await page.mouse.click(box.x + box.width / 2, box.y + Math.min(box.height / 2, 80));
@@ -298,6 +368,66 @@ async function checkImages(browser: Browser, baseUrl: string) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();
   try {
+    currentRoute = "image intent preload (synthetic)";
+    await page.goto(`${baseUrl}/`, { waitUntil: "domcontentloaded", timeout: 45_000 });
+    await page.waitForSelector("main#main-content", { timeout: 20_000 });
+    const hydrated = await page
+      .waitForFunction(() => history.scrollRestoration === "manual", undefined, {
+        timeout: 20_000,
+      })
+      .then(() => true)
+      .catch(() => false);
+    check(hydrated, "root client bootstrap did not hydrate for the preload test");
+    await page.waitForTimeout(250);
+    const hoverUrl = `${baseUrl}/opengraph-image?e2e-hover=${Date.now()}`;
+    const pressUrl = `${baseUrl}/opengraph-image?e2e-press=${Date.now()}`;
+    await page.evaluate(
+      ({ hoverUrl, pressUrl }) => {
+        const link = document.createElement("a");
+        link.id = "e2e-preload-link";
+        link.href = "#e2e-preload";
+        link.setAttribute("data-preload-images", hoverUrl);
+        link.setAttribute("data-preload-images-on-press", pressUrl);
+        link.style.cssText =
+          "position:fixed;left:8px;top:8px;z-index:9999;padding:8px;background:#000;color:#fff";
+        link.textContent = "preload target";
+        document.body.append(link);
+      },
+      { hoverUrl, pressUrl },
+    );
+    await page.locator("#e2e-preload-link").hover();
+    await page.waitForTimeout(500);
+    const afterHover = await page.evaluate(
+      ({ hoverUrl, pressUrl }) => {
+        const hrefs = new Set(
+          Array.from(document.querySelectorAll('link[rel="preload"][as="image"]')).map(
+            (element) => element.getAttribute("href") ?? "",
+          ),
+        );
+        return { hover: hrefs.has(hoverUrl), press: hrefs.has(pressUrl) };
+      },
+      { hoverUrl, pressUrl },
+    );
+    check(afterHover.hover, "hovering a link did not preload its morph cover");
+    check(!afterHover.press, "hovering a link preloaded the press-only banner too");
+    await page.evaluate(() => {
+      document
+        .querySelector("#e2e-preload-link")
+        ?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse" }));
+    });
+    await page.waitForTimeout(200);
+    const pressWarmed = await page.evaluate((pressUrl) => {
+      const hrefs = new Set(
+        Array.from(document.querySelectorAll('link[rel="preload"][as="image"]')).map(
+          (element) => element.getAttribute("href") ?? "",
+        ),
+      );
+      return hrefs.has(pressUrl);
+    }, pressUrl);
+    check(pressWarmed, "pointerdown did not preload the press-only banner");
+    await page.evaluate(() => document.querySelector("#e2e-preload-link")?.remove());
+
+    currentRoute = "image intent preload";
     await page.goto(`${baseUrl}/anime/trending`, {
       waitUntil: "domcontentloaded",
       timeout: 45_000,
@@ -327,7 +457,7 @@ async function checkImages(browser: Browser, baseUrl: string) {
       );
     });
     if (!candidate) {
-      console.log("[image intent preload] skipped: no un-warmed card link rendered");
+      skipCheck("no un-warmed card link rendered");
     } else {
       await page.locator("main a[data-preload-images]").nth(candidate.index).hover();
       await page
@@ -378,7 +508,7 @@ async function checkImages(browser: Browser, baseUrl: string) {
         })),
       );
     if (peopleImages.length === 0) {
-      console.log("[people image resolution] skipped: cast not rendered");
+      skipCheck("cast not rendered");
     } else {
       const medium = peopleImages.filter((image) => image.src.includes("/medium/"));
       check(
@@ -395,7 +525,19 @@ async function checkImages(browser: Browser, baseUrl: string) {
 }
 
 async function main() {
-  const server = await startLocalServer();
+  // Only a remote SMOKE_BASE_URL talks to real AniList. Local smoke runs use
+  // deterministic fixtures so data-dependent checks never skip on upstream
+  // slowness and no origin quota is spent.
+  const fakeAniList = process.env["SMOKE_BASE_URL"]?.trim() ? null : await startFakeAniList();
+  if (fakeAniList) process.env["ANILIST_ENDPOINT"] = fakeAniList.endpoint;
+  let server: Awaited<ReturnType<typeof startLocalServer>>;
+  try {
+    server = await startLocalServer();
+  } catch (error) {
+    await fakeAniList?.stop();
+    throw error;
+  }
+  fakeAniList?.setAssetBaseUrl(server.baseUrl);
   const browser = await chromium.launch();
   const errors: string[] = [];
 
@@ -516,7 +658,7 @@ async function main() {
         .catch(() => "timeout" as const),
     ]);
     if (airingOutcome === "unavailable") {
-      console.log("[airing day navigation] skipped: airing source unavailable");
+      skipCheck("airing source unavailable");
     } else {
       check(airingOutcome === "ready", "airing day rail did not render");
     }
@@ -548,7 +690,7 @@ async function main() {
           .catch(() => "timeout" as const);
         const dayOutcome = await Promise.race([dayUpdated, dayFailed]);
         if (dayOutcome === "unavailable") {
-          console.log("[airing day navigation] skipped: airing source unavailable after switch");
+          skipCheck("airing source unavailable after switch");
         } else {
           check(dayOutcome === "ready", "airing day selection did not update after switching");
         }
@@ -570,6 +712,9 @@ async function main() {
     await mobilePage.keyboard.press("Enter");
     const sheet = mobilePage.locator('dialog[data-slot="sheet-content"][open]');
     await sheet.waitFor({ state: "visible", timeout: 10_000 });
+    await sheet
+      .getByRole("heading", { name: "Essentials", exact: true })
+      .waitFor({ state: "visible", timeout: 10_000 });
     const box = await sheet.boundingBox();
     check(
       box !== null && Math.abs(box.width - 390) <= 1,
@@ -608,6 +753,7 @@ async function main() {
   } finally {
     await browser.close();
     await server.stop();
+    await fakeAniList?.stop();
   }
 
   for (const error of errors) failures.push(error);
@@ -618,8 +764,23 @@ async function main() {
     process.exit(1);
   }
 
+  if (skippedChecks.length > 0) {
+    const summary = [
+      `E2E smoke incomplete: ${skippedChecks.length} live-data check(s) skipped:`,
+      ...skippedChecks.map((item) => `  ${item}`),
+      "Set E2E_REQUIRE_LIVE_DATA=1 to make skipped live-data checks fail.",
+    ].join("\n");
+    if (process.env["E2E_REQUIRE_LIVE_DATA"] === "1") {
+      console.error(summary);
+      process.exit(1);
+    }
+    console.warn(summary);
+    console.log("E2E smoke OK for deterministic checks; live-data coverage incomplete.");
+    return;
+  }
+
   console.log(
-    "E2E smoke OK: hydration, client navigation, command palette, and mobile filter drawer.",
+    "E2E smoke OK: hydration, client navigation, scroll restoration, image preload, command palette, and mobile filter drawer.",
   );
 }
 

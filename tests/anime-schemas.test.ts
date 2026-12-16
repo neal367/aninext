@@ -35,9 +35,7 @@ import {
   tagCollectionResponseSchema,
   userFavouritesPageResponseSchema,
   userIdResponseSchema,
-  userInsightsResponseSchema,
   userListBundleResponseSchema,
-  userListResponseSchema,
   userProfileResponseSchema,
   userStatsInsightsResponseSchema,
   activityFeedResponseSchema,
@@ -729,7 +727,7 @@ describe("AniList schemas", () => {
     expect(detail.comments.threadComments[0]?.replies[0]?.user.name).toBe("Rei");
   });
 
-  test("parses public user profiles and list pages", () => {
+  test("parses public user profiles", () => {
     const user = parseAniList(userProfileResponseSchema, {
       User: {
         id: 1,
@@ -760,38 +758,6 @@ describe("AniList schemas", () => {
     expect(user.User?.statistics.manga.meanScore).toBe(0);
     expect(user.User?.favourites.anime.nodes?.[0]?.id).toBe(21);
     expect(user.User?.favourites.characters.nodes?.[0]?.name.full).toBe("Luffy");
-
-    const list = parseAniList(userListResponseSchema, {
-      Page: {
-        pageInfo: { total: 1, hasNextPage: false },
-        mediaList: [
-          {
-            id: 1,
-            status: "CURRENT",
-            progress: 4,
-            progressVolumes: null,
-            score: 7.5,
-            updatedAt: 1_700_000_000,
-            media: {
-              id: 21,
-              type: "ANIME",
-              title: { english: "ONE PIECE" },
-              coverImage: {},
-              format: "TV",
-              status: "RELEASING",
-              episodes: 12,
-              chapters: null,
-              volumes: null,
-              averageScore: 80,
-            },
-          },
-          null,
-        ],
-      },
-    });
-    expect(list.Page.mediaList).toHaveLength(1);
-    expect(list.Page.mediaList[0]?.score).toBe(7.5);
-    expect(list.Page.mediaList[0]?.media?.type).toBe("ANIME");
   });
 
   test("parses the combined profile bundle with insights", () => {
@@ -844,36 +810,6 @@ describe("AniList schemas", () => {
     expect(parsed.anime?.hasNextChunk).toBe(true);
     expect(parsed.anime?.lists[0]?.name).toBe("Favorites");
     expect(parsed.manga).toBeNull();
-  });
-
-  test("parses profile insights", () => {
-    const parsed = parseAniList(userInsightsResponseSchema, {
-      User: {
-        statistics: {
-          anime: {
-            statuses: [{ status: "COMPLETED", count: 5 }],
-            releaseYears: [{ releaseYear: 2020, count: 3 }],
-          },
-          manga: {
-            statuses: [{ status: "CURRENT", count: 2 }],
-            releaseYears: [],
-          },
-        },
-        stats: {
-          activityHistory: [{ date: 1_700_000_000, amount: 4, level: 3 }],
-          favouredGenres: [{ genre: "Action", amount: 12 }],
-          favouredTags: [],
-          favouredActors: [],
-          favouredStaff: [],
-          favouredStudios: [],
-        },
-      },
-    });
-
-    expect(parsed.User?.statistics.anime.statuses?.[0]?.count).toBe(5);
-    expect(parsed.User?.statistics.anime.releaseYears?.[0]?.releaseYear).toBe(2020);
-    expect(parsed.User?.statistics.manga.releaseYears).toEqual([]);
-    expect(parsed.User?.stats?.favouredGenres[0]?.value).toBe("Action");
   });
 
   test("parses batched franchise, airing, custom-list, and user-id responses", () => {

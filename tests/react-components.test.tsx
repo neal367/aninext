@@ -4,11 +4,13 @@ import { ErrorBoundary, InlineErrorBoundary } from "@/components/ui/error-bounda
 import { CollectionNav } from "@/features/anime/components/browse/collection-nav";
 import { AnimeCharacters } from "@/features/anime/components/detail/anime-characters";
 import { StaffCredits } from "@/features/anime/components/people/staff-credits";
+import { MediaCard } from "@/features/anime/components/shared/media-card";
+import { PosterHero } from "@/features/anime/components/shared/poster-hero";
 import { AniListError } from "@/lib/anilist-errors";
 
 import { installDom } from "./dom";
 
-import type { CharacterEdge, StaffVoiceEdge } from "@/features/anime/types/anime";
+import type { CharacterEdge, Media, StaffVoiceEdge } from "@/features/anime/types/anime";
 
 let rtl: typeof import("@testing-library/react/pure");
 
@@ -64,6 +66,40 @@ describe("AnimeCharacters", () => {
     expect(container.querySelectorAll("article")).toHaveLength(12);
     expect(queryByRole("button", { name: /Show all/ })).toBeNull();
   });
+
+  test("uses the large portrait tier for the 64px cast frame and medium for the 48px voice actor", () => {
+    const edge: CharacterEdge = {
+      role: "MAIN",
+      node: {
+        id: 40,
+        name: { full: "Monkey D. Luffy" },
+        image: {
+          medium: "https://s4.anilist.co/file/anilistcdn/character/medium/40.jpg",
+          large: "https://s4.anilist.co/file/anilistcdn/character/large/40.jpg",
+        },
+      },
+      voiceActorsByLanguage: {
+        JAPANESE: [
+          {
+            id: 1,
+            name: { full: "Mayumi Tanaka" },
+            image: {
+              medium: "https://s4.anilist.co/file/anilistcdn/staff/medium/1.jpg",
+              large: "https://s4.anilist.co/file/anilistcdn/staff/large/1.jpg",
+            },
+          },
+        ],
+      },
+    };
+    const { container } = rtl.render(<AnimeCharacters edges={[edge]} defaultExpanded />);
+    const sources = Array.from(container.querySelectorAll("img")).map((image) =>
+      decodeURIComponent(image.getAttribute("src") ?? ""),
+    );
+
+    expect(sources.some((src) => src.includes("/character/large/40.jpg"))).toBe(true);
+    expect(sources.some((src) => src.includes("/staff/medium/1.jpg"))).toBe(true);
+    expect(sources.some((src) => src.includes("/staff/large/1.jpg"))).toBe(false);
+  });
 });
 
 describe("StaffCredits", () => {
@@ -93,6 +129,61 @@ describe("StaffCredits", () => {
     } finally {
       console.error = originalError;
     }
+  });
+
+  test("keeps 32px character chips on the medium image tier", () => {
+    const base: StaffVoiceEdge = {
+      characters: [
+        {
+          id: 1,
+          name: { full: "Monkey D. Luffy" },
+          image: {
+            medium: "https://s4.anilist.co/file/anilistcdn/character/medium/40.jpg",
+            large: "https://s4.anilist.co/file/anilistcdn/character/large/40.jpg",
+          },
+        },
+      ],
+      node: { id: 21234, title: { english: "One Piece" }, coverImage: {} },
+    };
+    const { container } = rtl.render(<StaffCredits voice={[base]} production={[]} />);
+    const sources = Array.from(container.querySelectorAll("img")).map((image) =>
+      decodeURIComponent(image.getAttribute("src") ?? ""),
+    );
+
+    expect(sources.some((src) => src.includes("/character/medium/40.jpg"))).toBe(true);
+    expect(sources.some((src) => src.includes("/character/large/40.jpg"))).toBe(false);
+  });
+});
+
+describe("card image preload hints", () => {
+  const media: Media = {
+    id: 21,
+    title: { english: "One Piece" },
+    coverImage: {
+      medium: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/21.jpg",
+      large: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/21.jpg",
+      extraLarge: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/extraLarge/21.jpg",
+    },
+    bannerImage: "https://s4.anilist.co/file/anilistcdn/media/anime/banner/21.jpg",
+    genres: [],
+  };
+
+  test("MediaCard hovers the morph cover and presses the banner separately", () => {
+    const { container } = rtl.render(<MediaCard media={media} />);
+    const link = container.querySelector("a");
+
+    expect(link?.getAttribute("data-preload-images")).toBe(media.coverImage.extraLarge);
+    expect(link?.getAttribute("data-preload-images-on-press")).toBe(media.bannerImage);
+  });
+
+  test("PosterHero exposes the same separate hover and press hints", () => {
+    const { container } = rtl.render(
+      <PosterHero media={media} sizes="100vw" titleClassName="text-2xl" />,
+    );
+    const link = container.querySelector("a");
+
+    expect(link?.getAttribute("data-preload-images")).toBe(media.coverImage.extraLarge);
+    expect(link?.getAttribute("data-preload-images-on-press")).toBe(media.bannerImage);
   });
 });
 

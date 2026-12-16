@@ -11,9 +11,7 @@ import {
   parseAniList,
   userFavouritesPageResponseSchema,
   userIdResponseSchema,
-  userInsightsResponseSchema,
   userListBundleResponseSchema,
-  userListResponseSchema,
   userProfileResponseSchema,
 } from "../lib/anime-schemas";
 import { MEDIA_CARD_FIELDS, trimCardList } from "./shared";
@@ -26,12 +24,10 @@ import type {
   SearchPerson,
   SearchStudio,
   UserCustomLists,
-  UserInsights,
   UserListGroup,
   UserListPage,
   UserProfile,
   UserStats,
-  UserStatsInsights,
 } from "../types/anime";
 
 function normalizeUserName(name: string): string {
@@ -199,66 +195,6 @@ export async function getUserId(name: string): Promise<{ id: number; name: strin
   }
 }
 
-const USER_INSIGHTS_QUERY = `
-  query UserInsights($name: String) {
-    User(name: $name) {
-      statistics {
-        anime {
-          statuses { status count }
-          releaseYears { releaseYear count }
-        }
-        manga {
-          statuses { status count }
-          releaseYears { releaseYear count }
-        }
-      }
-      stats { ${USER_STATS_INSIGHTS_FIELDS} }
-    }
-  }
-`;
-
-export interface UserProfileInsights {
-  insights: UserInsights;
-  stats: UserStatsInsights | null;
-}
-
-/**
- * Both insight blocks for one profile, in one `User` query. Splitting them
- * into two origin calls doubled the cold profile page's paced request chain
- * for data that always renders in the same section.
- */
-export async function getUserInsights(name: string): Promise<UserProfileInsights | null> {
-  "use cache: remote";
-  const key = normalizeUserName(name);
-  if (!key) return null;
-  cacheTag(ANIME_CACHE.all, ANIME_CACHE.userInsights(key), ANIME_CACHE.userStats(key));
-  cacheLife("detail");
-
-  try {
-    const data = await anilistFetch<unknown>(USER_INSIGHTS_QUERY, { name: key });
-    const parsed = parseAniList(userInsightsResponseSchema, data);
-    const user = parsed.User;
-    if (!user) return null;
-
-    return {
-      insights: {
-        anime: {
-          statuses: compact(user.statistics.anime.statuses),
-          releaseYears: compact(user.statistics.anime.releaseYears),
-        },
-        manga: {
-          statuses: compact(user.statistics.manga.statuses),
-          releaseYears: compact(user.statistics.manga.releaseYears),
-        },
-      },
-      stats: user.stats ?? null,
-    };
-  } catch (error) {
-    if (error instanceof AniListError && error.status === 404) return null;
-    throw error;
-  }
-}
-
 const USER_LIST_MEDIA_LIST_FIELDS = `
         id
         status
@@ -283,16 +219,6 @@ const USER_LIST_MEDIA_LIST_FIELDS = `
           volumes
           averageScore
         }
-`;
-
-const USER_LIST_QUERY = `  query UserList($name: String, $type: MediaType, $status: MediaListStatus, $page: Int, $perPage: Int, $sort: MediaListSort) {
-    Page(page: $page, perPage: $perPage) {
-      pageInfo { total hasNextPage }
-      mediaList(userName: $name, type: $type, status: $status, sort: [$sort]) {
-        ${USER_LIST_MEDIA_LIST_FIELDS}
-      }
-    }
-  }
 `;
 
 // One profile list section bundle: the selected status page plus chunk 1 of
@@ -323,45 +249,6 @@ const USER_LIST_BUNDLE_QUERY = `
 export interface UserListBundle {
   list: UserListPage;
   customLists: UserCustomLists;
-}
-
-export async function getUserList(
-  name: string,
-  type: MediaType,
-  status: MediaListStatus,
-  page: number,
-  perPage = 25,
-  sort: MediaListSort = "UPDATED_TIME_DESC",
-): Promise<UserListPage> {
-  "use cache: remote";
-  const key = normalizeUserName(name);
-  if (!key) {
-    return { entries: [], pageInfo: { total: 0, hasNextPage: false } };
-  }
-  cacheTag(ANIME_CACHE.all, ANIME_CACHE.userList(key, type, status, page));
-  cacheLife("home");
-
-  try {
-    const data = await anilistFetch<unknown>(USER_LIST_QUERY, {
-      name: key,
-      type,
-      status,
-      page,
-      perPage,
-      sort,
-    });
-    const parsed = parseAniList(userListResponseSchema, data);
-
-    return {
-      entries: compact(parsed.Page.mediaList),
-      pageInfo: parsed.Page.pageInfo,
-    };
-  } catch (error) {
-    if (error instanceof AniListError && error.status === 404) {
-      return { entries: [], pageInfo: { total: 0, hasNextPage: false } };
-    }
-    throw error;
-  }
 }
 
 export async function getUserListBundle(
@@ -493,47 +380,6 @@ function finalizeCustomGroups(target: Map<string, CustomListAccumulator>): UserL
         (b.totalEntries ?? b.entries.length) - (a.totalEntries ?? a.entries.length) ||
         a.name.localeCompare(b.name),
     );
-}
-
-/**
- * A user's custom (named) public lists for both media types. Chunks slice
- * every list proportionally, so up to three chunks are merged by list name;
- * the filter to custom lists happens inside the cached function and entries
- * are capped to the profile preview (kept with `totalEntries` for the count).
- */
-export async function getUserCustomLists(name: string): Promise<UserCustomLists> {
-  "use cache: remote";
-  const key = normalizeUserName(name);
-  if (!key) return { anime: [], manga: [] };
-  cacheTag(
-    ANIME_CACHE.all,
-    ANIME_CACHE.user(key),
-    ANIME_CACHE.userCustomLists(key, "ANIME"),
-    ANIME_CACHE.userCustomLists(key, "MANGA"),
-  );
-  cacheLife("detail");
-
-  const anime = new Map<string, CustomListAccumulator>();
-  const manga = new Map<string, CustomListAccumulator>();
-  try {
-    for (let chunk = 1; chunk <= 3; chunk++) {
-      const data = await anilistFetch<unknown>(MEDIA_LIST_COLLECTION_BATCH_QUERY, {
-        name: key,
-        chunk,
-      });
-      const parsed = parseAniList(mediaListCollectionBatchResponseSchema, data);
-      mergeCustomGroups(parsed.anime, anime);
-      mergeCustomGroups(parsed.manga, manga);
-      const hasMoreAnime = parsed.anime?.hasNextChunk ?? false;
-      const hasMoreManga = parsed.manga?.hasNextChunk ?? false;
-      if (!hasMoreAnime && !hasMoreManga) break;
-    }
-  } catch (error) {
-    if (error instanceof AniListError && error.status === 404) return { anime: [], manga: [] };
-    throw error;
-  }
-
-  return { anime: finalizeCustomGroups(anime), manga: finalizeCustomGroups(manga) };
 }
 
 const USER_FAVOURITES_PAGE_QUERY = `

@@ -6,7 +6,7 @@ import {
   MANGA_FILTER_FORMATS,
   isValidFilterYear,
 } from "./filter-core";
-import { formatCountry, formatFormat, formatSource } from "./labels";
+import { formatFormat, formatSource } from "./labels";
 
 import type { MediaCountry, MediaFormat, MediaSource } from "../types/anime";
 
@@ -40,10 +40,6 @@ export const SOURCE_LANDINGS: readonly LandingDef<MediaSource>[] = FILTER_SOURCE
 export const parseCountryLanding = byParam(COUNTRY_LANDINGS);
 export const parseFormatLanding = byParam(FORMAT_LANDINGS);
 export const parseSourceLanding = byParam(SOURCE_LANDINGS);
-
-export function countryLandingLabel(code: MediaCountry): string {
-  return formatCountry(code);
-}
 
 /** `/year/[year]` accepts any well-formed filter year (1900–2100). */
 export function parseYearLanding(param: string | null | undefined): number | null {

@@ -55,7 +55,7 @@ function BirthdayCard({
   href: Route<string>;
   kind: string;
 }) {
-  const image = person.image.large ?? person.image.medium;
+  const image = person.image.medium ?? person.image.large;
 
   return (
     <Link

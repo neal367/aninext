@@ -1,10 +1,15 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import {
+  attachScrollEntryId,
   MAX_SCROLL_ENTRIES,
   pruneScrollPositions,
+  readScrollEntryId,
   readScrollPosition,
+  resolveNavigationScrollAction,
+  scrollEntryStorageKey,
   scrollPositionKey,
+  shouldRestoreInitialScroll,
   writeScrollPosition,
 } from "@/lib/scroll-restore";
 
@@ -63,6 +68,72 @@ describe("scrollPositionKey", () => {
     expect(scrollPositionKey({ pathname: "/anime/trending", search: "?genre=Action" })).toBe(
       "/anime/trending?genre=Action",
     );
+  });
+});
+
+describe("scroll entry state", () => {
+  test("reads and attaches an entry id while preserving Next's history state", () => {
+    const nextState = { __NA: true, tree: { segment: "/anime/21" } };
+    const attached = attachScrollEntryId(nextState, "entry-1");
+    expect(attached).toEqual({ ...nextState, __aninextScrollEntry: "entry-1" });
+    expect(nextState).toEqual({ __NA: true, tree: { segment: "/anime/21" } });
+    expect(readScrollEntryId(attached)).toBe("entry-1");
+    expect(readScrollEntryId(nextState)).toBeNull();
+    expect(readScrollEntryId(null)).toBeNull();
+    expect(readScrollEntryId({ __aninextScrollEntry: "" })).toBeNull();
+    expect(attachScrollEntryId(null, "entry-2")).toEqual({ __aninextScrollEntry: "entry-2" });
+  });
+
+  test("keys storage by entry id and falls back to path + query without one", () => {
+    const location = { pathname: "/anime/21", search: "?tab=cast" };
+    expect(scrollEntryStorageKey("entry-1", location)).toBe("entry:entry-1");
+    expect(scrollEntryStorageKey(null, location)).toBe("/anime/21?tab=cast");
+  });
+
+  test("keeps separate offsets for two history entries with the same URL", () => {
+    const location = { pathname: "/anime/trending", search: "" };
+    writeScrollPosition(scrollEntryStorageKey("entry-old", location), 600);
+    writeScrollPosition(scrollEntryStorageKey("entry-new", location), 1200);
+    expect(readScrollPosition(scrollEntryStorageKey("entry-old", location))).toBe(600);
+    expect(readScrollPosition(scrollEntryStorageKey("entry-new", location))).toBe(1200);
+  });
+});
+
+describe("resolveNavigationScrollAction", () => {
+  test("restores a history pop instead of treating it as a new route", () => {
+    expect(
+      resolveNavigationScrollAction({
+        isPop: true,
+        previousPathname: "/activity",
+        nextPathname: "/anime/trending",
+      }),
+    ).toBe("restore");
+  });
+
+  test("starts at the top for a new pathname and keeps the viewport for query changes", () => {
+    expect(
+      resolveNavigationScrollAction({
+        isPop: false,
+        previousPathname: "/anime/trending",
+        nextPathname: "/anime/21",
+      }),
+    ).toBe("top");
+    expect(
+      resolveNavigationScrollAction({
+        isPop: false,
+        previousPathname: "/anime/trending",
+        nextPathname: "/anime/trending",
+      }),
+    ).toBe("keep");
+  });
+});
+
+describe("shouldRestoreInitialScroll", () => {
+  test("restores only reloads and full back/forward loads", () => {
+    expect(shouldRestoreInitialScroll("reload")).toBe(true);
+    expect(shouldRestoreInitialScroll("back_forward")).toBe(true);
+    expect(shouldRestoreInitialScroll("navigate")).toBe(false);
+    expect(shouldRestoreInitialScroll(undefined)).toBe(false);
   });
 });
 

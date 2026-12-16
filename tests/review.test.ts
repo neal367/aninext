@@ -45,4 +45,15 @@ describe("cleanReviewMarkdown", () => {
     expect(cleanReviewMarkdown("<br>Hello [link]() ~~~spoiler~~~")).toBe("Hello link ~~spoiler~~");
     expect(cleanReviewMarkdown("A<br>B")).toBe("A\n\nB");
   });
+
+  test("keeps autolinks, comparisons, and generic type text", () => {
+    const text = "See <https://example.com>, 2 < 3 > 1, and <T> in code";
+
+    expect(cleanReviewMarkdown(text)).toBe(text);
+  });
+
+  test("strips real HTML tags and comments", () => {
+    expect(cleanReviewMarkdown('<center>Hi</center><b onclick="x">bold</b>')).toBe("Hibold");
+    expect(cleanReviewMarkdown("<!-- note -->ok")).toBe("ok");
+  });
 });

@@ -14,6 +14,7 @@ import type { NextConfig } from "next";
 // rendered by the function for each request, never shared through the CDN.
 const CDN_HOME_CACHE = "public, max-age=0, s-maxage=21600, stale-while-revalidate=2592000";
 const CDN_DETAIL_CACHE = "public, max-age=0, s-maxage=86400, stale-while-revalidate=7776000";
+const CDN_CALENDAR_CACHE = "public, max-age=0, s-maxage=1800, stale-while-revalidate=2592000";
 const CDN_STATIC_CACHE = "public, max-age=0, s-maxage=604800, stale-while-revalidate=7776000";
 
 const nextConfig: NextConfig = {
@@ -177,6 +178,16 @@ const nextConfig: NextConfig = {
           {
             key: "Vercel-CDN-Cache-Control",
             value: CDN_DETAIL_CACHE,
+          },
+        ],
+      },
+      {
+        // Must follow the slug wildcard so it overrides the one-day detail TTL.
+        source: "/anime/:id(\\d+)/calendar.ics",
+        headers: [
+          {
+            key: "Vercel-CDN-Cache-Control",
+            value: CDN_CALENDAR_CACHE,
           },
         ],
       },

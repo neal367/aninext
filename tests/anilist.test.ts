@@ -24,6 +24,13 @@ import { afterEach, beforeEach, describe, expect, jest, mock, test } from "bun:t
 // only reason it is not awaited.
 void mock.module("server-only", () => ({}));
 
+let sharedRead: (key: string) => Promise<unknown | undefined> = async () => undefined;
+let sharedRemember: (key: string, data: unknown) => Promise<void> = async () => {};
+void mock.module("@/lib/anilist-shared-cache", () => ({
+  readSharedLastGood: (key: string) => sharedRead(key),
+  rememberSharedLastGood: (key: string, data: unknown) => sharedRemember(key, data),
+}));
+
 type AnilistFetch = (
   query: string,
   variables: Record<string, unknown>,
@@ -214,6 +221,8 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.useRealTimers();
+  sharedRead = async () => undefined;
+  sharedRemember = async () => {};
   // @ts-expect-error - restoring the platform default for the next file
   delete globalThis.fetch;
 });
@@ -299,6 +308,56 @@ describe("anilistFetch — stale fallback", () => {
     await settle(client.anilistFetch("graphql-key", {}, 0));
     const error = await captureError(settle(client.anilistFetch("graphql-key", {}, 0)));
     expect(error.kind).toBe("graphql");
+  });
+
+  test("writes successful payloads to the shared last-good store", async () => {
+    const remembered: { key: string; data: unknown }[] = [];
+    sharedRemember = async (key, data) => {
+      remembered.push({ key, data });
+    };
+    const client = await freshClient();
+    stubFetch([ok({ saved: true })]);
+
+    expect(await settle(client.anilistFetch("shared-write", { id: 7 }, 0))).toEqual({
+      saved: true,
+    });
+    expect(remembered).toEqual([{ key: 'shared-write:{"id":7}', data: { saved: true } }]);
+  });
+
+  test("recovers from the shared store when this process has no local copy", async () => {
+    const reads: string[] = [];
+    sharedRead = async (key) => {
+      reads.push(key);
+      return { fromShared: true };
+    };
+    const client = await freshClient();
+    const stub = stubFetch([() => new Response("boom", { status: 503 })]);
+
+    expect(await settle(client.anilistFetch("cold-key", { page: 2 }, 0))).toEqual({
+      fromShared: true,
+    });
+    expect(reads).toEqual(['cold-key:{"page":2}']);
+    expect(stub.count).toBe(1);
+  });
+
+  test("does not consult the shared store for a GraphQL error", async () => {
+    let reads = 0;
+    sharedRead = async () => {
+      reads += 1;
+      return { shouldNotBeUsed: true };
+    };
+    const client = await freshClient();
+    stubFetch([
+      () =>
+        new Response(JSON.stringify({ errors: [{ message: "Invalid field" }] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+    ]);
+
+    const error = await captureError(settle(client.anilistFetch("shared-graphql", {}, 0)));
+    expect(error.kind).toBe("graphql");
+    expect(reads).toBe(0);
   });
 });
 

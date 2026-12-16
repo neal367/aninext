@@ -65,7 +65,7 @@ bun run check:ark   # verify ArkType definitions are precompilable
 bun run verify      # types, lint, ArkType, layers, unit tests, format
 bun run build && bun run verify:build  # production build + shell log checks
 bun run dev         # Request Insights is enabled for dev requests
-bun run e2e:smoke   # Playwright hydration/navigation/keyboard smoke (needs a build)
+bun run e2e:smoke   # Playwright smoke with local fake AniList fixtures (needs a build)
 bun run audit:a11y  # axe WCAG audit across desktop + mobile routes (needs a build)
 ```
 
@@ -80,6 +80,8 @@ bun run audit:a11y  # axe WCAG audit across desktop + mobile routes (needs a bui
   - `anilist.rate_limited`, `anilist.request_failed`, `anilist.circuit_open` — immediate warn/error events for upstream pressure and breaker transitions.
 - Good alert candidates in Vercel logs: `anilist.circuit_open`, `anilist.rate_limited`, and `request.error`. See [OPERATIONS.md](OPERATIONS.md) for the Firewall rate-limit rule, alert thresholds, and PPR cache invariants.
 - `"use cache: remote"` hit/miss accounting is provided by Vercel Runtime Cache; there is no self-hosted cache handler in this app. Origin calls logged above correspond to remote-cache misses or background refreshes.
+- On Vercel, successful raw AniList payloads are also mirrored for 24 hours in Vercel Runtime Cache, so a cold instance or new deploy can serve the last good response when a transient origin failure hits. Outside Vercel only the process-local fallback exists.
+- Server Action protection fails closed on Vercel if BotID verification throws (logged as `read_action.verification_failed`); in local/non-Vercel development it fails open because the BotID challenge endpoint does not exist there.
 
 ## Stack
 

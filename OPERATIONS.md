@@ -4,9 +4,11 @@ AniNext is read-only and has one expensive dependency: AniList's GraphQL API,
 currently degraded to **30 requests/minute**. Every cache miss spends that
 budget for all visitors. The in-code protections (remote cache, paced
 scheduler, low-priority search queue, stale/circuit fallbacks) live in
-`lib/anilist.ts` and `lib/anilist-admission.ts`. This file covers the parts
-that live outside the repo: Vercel Firewall rules, log alerts, and the
-production-cache invariants worth knowing before changing caching.
+`lib/anilist.ts` and `lib/anilist-admission.ts`; the last-good fallback also
+mirrors successful payloads to Vercel Runtime Cache
+(`lib/anilist-shared-cache.ts`). This file covers the parts that live outside
+the repo: Vercel Firewall rules, log alerts, and the production-cache
+invariants worth knowing before changing caching.
 
 ## 1. Edge rate limit (Vercel Firewall)
 
@@ -39,6 +41,12 @@ Notes:
   exhausting the budget before the queue can help.
 - On a non-Vercel host, put the equivalent limit in front of `/search` and the
   collection routes in your proxy or CDN.
+- Server Actions on Vercel fail closed if BotID verification throws: the action
+  returns empty results and logs `read_action.verification_failed` instead of
+  opening every POST to bots. Outside Vercel the guard still fails open for
+  local development, so a self-hosted deployment must supply the equivalent
+  proxy limit. The Firewall rule itself is not stored in this repository;
+  verify it after creating a new Vercel project or preview class.
 
 ## 2. Alerts
 
@@ -46,13 +54,14 @@ Server errors and AniList pressure are one `[metric]` JSON line per event
 (`lib/metrics.ts`). Wire these through Vercel Observability log alerts/log
 drains or your own collector:
 
-| Event                    | Level | Suggested alert                                                                                                            |
-| ------------------------ | ----- | -------------------------------------------------------------------------------------------------------------------------- |
-| `anilist.circuit_open`   | error | Any occurrence — origin is failing repeatedly.                                                                             |
-| `anilist.rate_limited`   | warn  | Repeated occurrences (e.g. > 5 in 5 min) — origin budget is being overspent or traffic is hostile.                         |
-| `anilist.request_failed` | warn  | Spike or sustained rate — upstream outage or timeouts.                                                                     |
-| `request.error`          | error | Any spike. Set `ERROR_REPORT_URL` (and `ERROR_REPORT_TOKEN`) to also POST the payload to a collector.                      |
-| `anilist.origin.summary` | info  | Dashboards only. Watch `requests` (keep under the 30/min ceiling), `failures`, `timeouts`, `quotaBlocked`, `circuitOpens`. |
+| Event                             | Level | Suggested alert                                                                                                            |
+| --------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------- |
+| `anilist.circuit_open`            | error | Any occurrence — origin is failing repeatedly.                                                                             |
+| `anilist.rate_limited`            | warn  | Repeated occurrences (e.g. > 5 in 5 min) — origin budget is being overspent or traffic is hostile.                         |
+| `anilist.request_failed`          | warn  | Spike or sustained rate — upstream outage or timeouts.                                                                     |
+| `read_action.verification_failed` | warn  | BotID could not verify a Server Action on Vercel; actions failed closed. Check BotID routes before disabling the guard.    |
+| `request.error`                   | error | Any spike. Set `ERROR_REPORT_URL` (and `ERROR_REPORT_TOKEN`) to also POST the payload to a collector.                      |
+| `anilist.origin.summary`          | info  | Dashboards only. Watch `requests` (keep under the 30/min ceiling), `failures`, `timeouts`, `quotaBlocked`, `circuitOpens`. |
 
 Recommended uptime checks: `/` (renders even when AniList is down) and a cold
 detail page such as `/anime/21` to notice origin starvation.
@@ -69,6 +78,15 @@ detail page such as `/anime/21` to notice origin starvation.
   `next.config.ts` (days to months of expiry) so an AniList outage serves the
   last good payload. Errors render as `SourceErrorPanel` values and are never
   cached.
+- Transient AniList failures (network/timeout, outage, rate limit, busy,
+  circuit open) also fall back to the raw last-good payload kept for 24 hours in
+  Vercel Runtime Cache (`getCache` from `@vercel/functions`). This gives a cold
+  instance or a new deploy a copy when the process-local map is empty; it is
+  disabled outside Vercel, where the process map is the only fallback. Writes
+  over the Runtime Cache 2 MB item limit or any Runtime Cache error are ignored
+  so they never break the live response. GraphQL errors and 404 responses are
+  never hidden by fallback data. Runtime Cache reads/writes are billed by
+  Vercel, so watch usage if origin-miss volume grows.
 - Next 16.5 carries remote-cache entries across deploys only while the cached
   function and its dependencies are unchanged. A query-layer deploy starts
   cold against the 30/min origin budget; keep large query refactors and
@@ -76,6 +94,13 @@ detail page such as `/anime/21` to notice origin starvation.
 - The `X-RateLimit-Reset` header only appears on AniList `429` responses.
   Normal `200`s carry Limit and Remaining only; `noteQuotaHeaders` therefore
   holds a local 60 s window and starts a new one when Remaining rises.
+- The 30/min scheduler and token bucket in `lib/anilist.ts` are process-local.
+  Vercel can run several function instances, and simultaneous cold misses can
+  spend several process budgets at once even though the shared remote cache
+  and last-good mirror keep repeat traffic off the origin. There is no atomic
+  cross-instance store in this deployment; the section 1 edge rule and the
+  shared cache are what bound that exposure. Watch for repeated
+  `anilist.rate_limited` events after traffic spikes or query-layer deploys.
 
 ## 4. Production verification
 
@@ -83,16 +108,30 @@ detail page such as `/anime/21` to notice origin starvation.
 bun run verify                 # offline: types, lint, ArkType, layers, unit tests, format
 bun run build                   # requires network once (build-time shells)
 bun run verify:build            # build log + shell checks
-bun run e2e:smoke               # Playwright: hydration, navigation, palette, drawer, CDN headers
+bun run e2e:smoke               # Playwright: hydration, navigation, scroll, images, palette, drawer, CDN headers
 bun run audit:a11y              # axe WCAG audit across desktop + mobile routes
 SMOKE_BASE_URL=https://ani-next.vercel.app bun run e2e:smoke   # check a deployment instead of a local build
 ```
 
 The browser scripts need a recent production build and Playwright Chromium.
 `bunx playwright install --with-deps chromium` installs both Chromium and its
-system libraries. They read live AniList data at runtime, so an upstream outage
-or a throttled shared runner IP can make them fail independently of the app; the
-JSON `[metric]` lines in the local server log show which side failed. They are
-local/manual checks today, not part of CI. `.github/workflows/ci.yml` runs
-`verify`, the production build and `verify:build`; the build degrades through
-AniList failures instead of failing, so an upstream outage does not block merges.
+system libraries. Local smoke runs start a small fake AniList endpoint
+(`scripts/fake-anilist.ts`), pass it through `ANILIST_ENDPOINT`, and supply
+fixtures for collection cards, popular characters, airing days, browse
+vocabulary, and the per-title calendar, so data-dependent checks are
+deterministic and spend no origin quota. Other queries get a GraphQL error so
+route shells exercise their normal fallback panels. The page shells themselves
+come from the build, which still needs network once.
+
+`SMOKE_BASE_URL=https://ani-next.vercel.app bun run e2e:smoke` checks a real
+deployment and real AniList, so upstream slowness can skip data-dependent
+checks. Any skip is listed and the run ends as `E2E smoke incomplete` instead
+of plain OK; set `E2E_REQUIRE_LIVE_DATA=1` to make skips exit non-zero. The
+browser scripts are local/manual checks today, not part of CI.
+
+`.github/workflows/ci.yml` runs `verify`, the production build and
+`verify:build`. `check-build-log` ignores only Next error blocks whose AniList
+failure is transient (network, timeout, outage, rate limit, busy, circuit open);
+a GraphQL error, any other error digest, a client-hook validation failure, or a
+failed compilation still fails the gate. This keeps a transient upstream outage
+from blocking merges while a broken query or build still fails.

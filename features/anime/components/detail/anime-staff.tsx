@@ -25,7 +25,7 @@ export function AnimeStaff({ edges }: { edges: StaffEdge[] }) {
     <div>
       <div className="space-y-0.5">
         {visible.map((edge, index) => {
-          const image = edge.node.image.large ?? edge.node.image.medium;
+          const image = edge.node.image.medium ?? edge.node.image.large;
           return (
             <div
               key={`${edge.node.id}-${index}`}

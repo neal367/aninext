@@ -150,7 +150,7 @@ function FavouritePeople({
       </h3>
       <div className="mt-3 space-y-0.5">
         {items.map((person) => {
-          const image = person.image.large ?? person.image.medium;
+          const image = person.image.medium ?? person.image.large;
           return (
             <Link
               key={person.id}

@@ -173,7 +173,7 @@ export function SearchPersonRow({
   href: Route<string>;
   transitionName?: string | undefined;
 }) {
-  const image = person.image.large ?? person.image.medium;
+  const image = person.image.medium ?? person.image.large;
   const avatar = (
     <div className="relative size-12 shrink-0 overflow-hidden rounded-full bg-surface-2">
       {image ? (

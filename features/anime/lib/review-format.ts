@@ -33,6 +33,9 @@ export function prepareThreadMarkdown(body: string): string {
   return cleanReviewMarkdown(body.replace(/img\((https?:\/\/[^\s)]+)\)/g, "![]($1)"));
 }
 
+const HTML_TAG =
+  /<\/?(?:a|abbr|audio|b|big|blockquote|br|center|cite|code|del|div|em|figcaption|figure|font|h[1-6]|hr|i|img|ins|kbd|li|mark|ol|p|pre|q|s|script|small|source|span|strike|strong|style|sub|sup|table|tbody|td|tfoot|th|thead|tr|tt|u|ul|var|video)(?:\s[^<>]*)?\s*\/?>/gi;
+
 /**
  * AniList review bodies are user-authored Markdown with occasional raw HTML and
  * empty-link decorations. Strip the markup that would otherwise render as
@@ -41,7 +44,8 @@ export function prepareThreadMarkdown(body: string): string {
 export function cleanReviewMarkdown(body: string): string {
   return body
     .replace(/<br\s*\/?>/gi, "\n\n")
-    .replace(/<[^>]+>/g, "")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(HTML_TAG, "")
     .replace(/\[([^\]]+)\]\(\s*\)/g, "$1")
     .replace(/~~~+/g, "~~")
     .replace(/&nbsp;/g, " ")

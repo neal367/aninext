@@ -2,7 +2,6 @@ import { ListOrderedIcon } from "lucide-react";
 import Link from "next/link";
 
 import { MediaImage } from "@/components/ui/media-image";
-import { Skeleton } from "@/components/ui/skeleton";
 import { formatFuzzyDate } from "@/features/anime/lib/entity-format";
 import { formatFormat } from "@/features/anime/lib/labels";
 import { getCover, getTitle } from "@/features/anime/lib/media-helpers";
@@ -125,26 +124,5 @@ function CustomEntryRow({ entry, mediaType }: { entry: UserListEntry; mediaType:
         </span>
       )}
     </Link>
-  );
-}
-
-export function UserCustomListsSkeleton() {
-  return (
-    <section id="custom-lists" aria-label="Custom lists" className="scroll-mt-32 pt-12">
-      <div className="mb-6 border-b border-border-soft pb-4">
-        <div className="shimmer h-8 w-40 rounded-[2px]" />
-      </div>
-      <div className="mt-2 space-y-0.5">
-        {Array.from({ length: 4 }).map((_, index) => (
-          <div key={index} className="flex items-center gap-4 py-3">
-            <Skeleton className="h-16 w-11 shrink-0" />
-            <div className="flex-1 space-y-2">
-              <Skeleton className="h-3.5 w-1/2" />
-              <Skeleton className="h-2.5 w-1/3" />
-            </div>
-          </div>
-        ))}
-      </div>
-    </section>
   );
 }

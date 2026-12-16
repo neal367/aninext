@@ -1,17 +1,47 @@
 /**
  * Per-tab scroll positions for browser back/forward restoration.
  *
- * ClientBootstrap takes history.scrollRestoration away from the browser (it
+ * ScrollRestoration takes history.scrollRestoration away from the browser (it
  * races the browse-collection restore), so the app has to remember where the
  * reader left each route itself. Positions live in sessionStorage keyed by
- * path + query because a tab can hold several history entries, and private
- * modes or corrupt JSON must never break navigation.
+ * the browser history entry (with path + query as a fallback when an entry
+ * cannot carry state), so revisiting the same URL in a new entry does not
+ * overwrite an older entry's offset. Private modes or corrupt JSON must never
+ * break navigation.
  */
 
 const SCROLL_STATE_PREFIX = "aninext:scroll:";
 
 /** Most routes a tab can revisit before the oldest scroll entries are trimmed. */
 export const MAX_SCROLL_ENTRIES = 40;
+
+/** Extra history.state field the scroll restorer owns. */
+export const SCROLL_ENTRY_STATE_KEY = "__aninextScrollEntry";
+
+export type NavigationScrollAction = "restore" | "top" | "keep";
+
+/**
+ * What a completed route transition should do with the viewport.
+ *
+ * Keeping this decision separate from the timer that calls it makes the
+ * push-versus-history-back rule testable without a browser.
+ */
+export function resolveNavigationScrollAction(input: {
+  isPop: boolean;
+  previousPathname: string | null;
+  nextPathname: string;
+}): NavigationScrollAction {
+  if (input.isPop) return "restore";
+  if (input.previousPathname !== null && input.previousPathname !== input.nextPathname) {
+    return "top";
+  }
+  return "keep";
+}
+
+/** Only a reload or a full back/forward load has no app-side transition to restore it. */
+export function shouldRestoreInitialScroll(navigationType: string | undefined): boolean {
+  return navigationType === "reload" || navigationType === "back_forward";
+}
 
 interface ScrollEntry {
   y?: unknown;
@@ -20,6 +50,27 @@ interface ScrollEntry {
 
 export function scrollPositionKey(location: { pathname: string; search: string }): string {
   return `${location.pathname}${location.search}`;
+}
+
+export function readScrollEntryId(state: unknown): string | null {
+  if (typeof state !== "object" || state === null || Array.isArray(state)) return null;
+  const id = (state as Record<string, unknown>)[SCROLL_ENTRY_STATE_KEY];
+  return typeof id === "string" && id.length > 0 ? id : null;
+}
+
+export function attachScrollEntryId(state: unknown, id: string): Record<string, unknown> {
+  const base =
+    typeof state === "object" && state !== null && !Array.isArray(state)
+      ? (state as Record<string, unknown>)
+      : {};
+  return { ...base, [SCROLL_ENTRY_STATE_KEY]: id };
+}
+
+export function scrollEntryStorageKey(
+  entryId: string | null,
+  location: { pathname: string; search: string },
+): string {
+  return entryId ? `entry:${entryId}` : scrollPositionKey(location);
 }
 
 function entryTimestamp(storageKey: string): number {
@@ -92,9 +143,7 @@ export function pruneScrollPositions(keepKey: string): void {
 
 /** Jump without the document smooth-scroll CSS, so restoration lands in one frame. */
 export function scrollToInstant(top: number): void {
-  const root = document.documentElement;
-  const previous = root.style.scrollBehavior;
-  root.style.scrollBehavior = "auto";
-  window.scrollTo(0, Math.max(0, top));
-  root.style.scrollBehavior = previous;
+  // `behavior: "instant"` beats the html scroll-behavior: smooth rule without
+  // mutating the root style (whose immediate rollback can race style recalc).
+  window.scrollTo({ top: Math.max(0, top), left: 0, behavior: "instant" });
 }

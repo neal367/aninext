@@ -96,7 +96,7 @@ export async function renderCharacterOptions(
   return (
     <ul className="divide-y divide-border-soft">
       {data.people.map((person) => {
-        const image = person.image.large ?? person.image.medium;
+        const image = person.image.medium ?? person.image.large;
         return (
           <li key={person.id}>
             <Link

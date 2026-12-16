@@ -144,9 +144,7 @@ function FranchiseTimeline({
           const node = entry.node;
           const title = getTitle(node.title);
           const cover = getCover(node.coverImage, "large");
-          const preloadImages = [node.bannerImage, getCover(node.coverImage, "extraLarge")]
-            .filter((src): src is string => Boolean(src))
-            .join(" ");
+          const preloadCover = getCover(node.coverImage, "extraLarge");
           const date =
             formatFuzzyDate(node.startDate) ??
             (node.seasonYear ? String(node.seasonYear) : "Unknown");
@@ -174,7 +172,8 @@ function FranchiseTimeline({
               <Link
                 href={mediaHref(node)}
                 transitionTypes={["nav-forward"]}
-                data-preload-images={preloadImages || undefined}
+                data-preload-images={preloadCover || undefined}
+                data-preload-images-on-press={node.bannerImage}
                 className="group flex items-start gap-4 focus-ring"
               >
                 <div className="relative h-24 w-16 shrink-0 overflow-hidden rounded-[2px] bg-surface-2">

@@ -69,9 +69,7 @@ export {
   mediaListCollectionResponseSchema,
   userIdResponseSchema,
   userFavouritesPageResponseSchema,
-  userInsightsResponseSchema,
   userListBundleResponseSchema,
-  userListResponseSchema,
   userProfileResponseSchema,
   userStatsInsightsResponseSchema,
 } from "./schemas/user";

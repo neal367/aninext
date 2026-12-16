@@ -22,6 +22,7 @@ import {
   type OriginEvent,
   type OriginStats,
 } from "./anilist-metrics";
+import { readSharedLastGood, rememberSharedLastGood } from "./anilist-shared-cache";
 import { env } from "./env";
 import { logMetric } from "./metrics";
 
@@ -44,8 +45,8 @@ const MAX_QUEUE_WAIT_MS = 8_000;
 // Last successful payload per query/variables. This is a process-local safety
 // net, not a freshness contract: it is read only when a later origin attempt
 // fails transiently, and only for a day. Next's remote cache remains the
-// primary cache; this keeps a long-lived instance serving the last known
-// payload instead of turning an AniList timeout into an error page.
+// primary cache; the Runtime Cache mirror in anilist-shared-cache.ts gives a
+// cold instance or new deploy the same fallback when Vercel provides it.
 const STALE_RESPONSE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const STALE_RESPONSE_LIMIT = 64;
 
@@ -679,6 +680,30 @@ function staleResponse(key: string): unknown | undefined {
   return entry.data;
 }
 
+/**
+ * Resolve a transient failure from the process map first, then the shared
+ * Runtime Cache mirror. A GraphQL error is a code/data bug and never falls
+ * back; a missing shared entry leaves the original failure to the caller.
+ */
+async function recoverStaleResponse(
+  key: string,
+  error: unknown,
+  operation: string,
+): Promise<unknown | undefined> {
+  if (!canServeStale(error)) return undefined;
+
+  const local = staleResponse(key);
+  if (local !== undefined) {
+    trackOriginEvent("staleHit", operation);
+    return local;
+  }
+
+  const shared = await readSharedLastGood(key);
+  if (shared === undefined) return undefined;
+  trackOriginEvent("staleHit", operation);
+  return shared;
+}
+
 function circuitOpenError(now = Date.now()): AniListError {
   return new AniListError(
     "AniList is temporarily unavailable",
@@ -737,13 +762,10 @@ export async function anilistFetch<T>(
   try {
     checkCircuitBreaker();
   } catch (error) {
-    if (canServeStale(error)) {
-      const stale = staleResponse(key);
-      if (stale !== undefined) {
-        trackOriginEvent("staleHit", operation);
-        maybeEmitOriginSummary();
-        return stale as T;
-      }
+    const stale = await recoverStaleResponse(key, error, operation);
+    if (stale !== undefined) {
+      maybeEmitOriginSummary();
+      return stale as T;
     }
     throw error;
   }
@@ -902,6 +924,7 @@ export async function anilistFetch<T>(
       if (json.data != null) {
         onSuccess();
         rememberSuccessfulResponse(key, json.data);
+        await rememberSharedLastGood(key, json.data);
         return json.data;
       }
 
@@ -921,11 +944,9 @@ export async function anilistFetch<T>(
 
     // The wall-clock race is gone: it fired while requests were still queued.
     // Each attempt is bounded by what is left of the network budget instead.
-    return attempt(retries).catch((error: unknown) => {
-      if (!canServeStale(error)) throw error;
-      const stale = staleResponse(key);
+    return attempt(retries).catch(async (error: unknown) => {
+      const stale = await recoverStaleResponse(key, error, operation);
       if (stale === undefined) throw error;
-      trackOriginEvent("staleHit", operation);
       return stale as T;
     });
   })().finally(() => {

@@ -20,21 +20,35 @@ function utcStamp(epochSeconds: number): string {
 function escapeIcs(value: string): string {
   return value
     .replace(/\\/g, "\\\\")
-    .replace(/\r?\n/g, "\\n")
+    .replace(/\r\n|\r|\n/g, "\\n")
     .replace(/;/g, "\\;")
     .replace(/,/g, "\\,");
 }
 
-function foldLine(line: string): string {
-  if (line.length <= LINE_LIMIT) return line;
+const textEncoder = new TextEncoder();
 
+function foldLine(line: string): string {
+  // RFC 5545 limits a content line to 75 octets, excluding CRLF. The leading
+  // space of a folded continuation is part of the line, so later chunks may
+  // only carry 74 octets. Walk code points so a UTF-8 character (for example
+  // a surrogate pair in an emoji) is never split across lines.
   const chunks: string[] = [];
-  let rest = line;
-  while (rest.length > LINE_LIMIT) {
-    chunks.push(rest.slice(0, LINE_LIMIT));
-    rest = rest.slice(LINE_LIMIT);
+  let chunk = "";
+  let chunkBytes = 0;
+  let limit = LINE_LIMIT;
+  for (const character of line) {
+    const characterBytes = textEncoder.encode(character).length;
+    if (chunk.length > 0 && chunkBytes + characterBytes > limit) {
+      chunks.push(chunk);
+      chunk = character;
+      chunkBytes = characterBytes;
+      limit = LINE_LIMIT - 1;
+    } else {
+      chunk += character;
+      chunkBytes += characterBytes;
+    }
   }
-  chunks.push(rest);
+  chunks.push(chunk);
   return chunks.join("\r\n ");
 }
 

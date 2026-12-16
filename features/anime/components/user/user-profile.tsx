@@ -302,7 +302,7 @@ function FavouritePeople({
       </h3>
       <div className="mt-3 space-y-0.5">
         {items.slice(0, 6).map((person) => {
-          const image = person.image.large ?? person.image.medium;
+          const image = person.image.medium ?? person.image.large;
           return (
             <Link
               key={person.id}

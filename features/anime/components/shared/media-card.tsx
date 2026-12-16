@@ -30,11 +30,9 @@ export function MediaCard({
   // Cards peak around 300px wide. `large` is the right direct-CDN payload;
   // extraLarge belongs to heroes.
   const cover = getMediaCover(media, "large");
-  // Detail uses a larger cover and a banner. Warm both on intent so the
-  // shared-element morph has its destination snapshot ready.
-  const preloadImages = [media.bannerImage, getMediaCover(media, "extraLarge")]
-    .filter((src): src is string => Boolean(src))
-    .join(" ");
+  // Hover warms only the shared morph cover; pressing or focusing also warms
+  // the destination banner.
+  const preloadCover = getMediaCover(media, "extraLarge");
   const color = media.coverImage.color;
   const score = media.averageScore;
   const isReleasing = media.status === "RELEASING";
@@ -56,7 +54,8 @@ export function MediaCard({
     <Link
       href={mediaHref(media)}
       transitionTypes={["nav-forward"]}
-      data-preload-images={preloadImages || undefined}
+      data-preload-images={preloadCover || undefined}
+      data-preload-images-on-press={media.bannerImage}
       className="group block min-w-0 focus-ring-wide"
     >
       <div className="card-frame" style={!cover && color ? { backgroundColor: color } : undefined}>

@@ -186,7 +186,7 @@ function VoiceCreditRow({ edge }: { edge: StaffVoiceEdge }) {
         </Link>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
           {edge.characters.slice(0, 3).map((character) => {
-            const image = character.image?.large ?? character.image?.medium;
+            const image = character.image?.medium ?? character.image?.large;
             return (
               <Link
                 key={character.id}
