@@ -43,6 +43,27 @@ describe("useNow", () => {
     expect(result.current).toBeCloseTo(start + 30, 0);
     unmount();
   });
+
+  test("a late subscriber refreshes an existing shared-clock consumer immediately", () => {
+    jest.useFakeTimers();
+    const start = new Date("2026-01-01T00:00:00Z").getTime();
+    jest.setSystemTime(start);
+    const first = rtl.render(<Clock initialNow={0} />);
+    const startSeconds = String(Math.floor(start / 1000));
+    expect(first.container.textContent).toBe(startSeconds);
+
+    rtl.act(() => {
+      jest.advanceTimersByTime(20_000);
+    });
+    expect(first.container.textContent).toBe(startSeconds);
+
+    const late = rtl.render(<Clock initialNow={0} />);
+    const lateSeconds = String(Math.floor(start / 1000) + 20);
+    expect(late.container.textContent).toBe(lateSeconds);
+    expect(first.container.textContent).toBe(lateSeconds);
+    first.unmount();
+    late.unmount();
+  });
 });
 
 describe("useDebouncedCallback", () => {

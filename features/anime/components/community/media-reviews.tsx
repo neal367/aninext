@@ -84,40 +84,40 @@ export async function MediaReviewsSection({
             ))}
           </div>
         )}
-
-        {!(page <= 1 && !pageInfo.hasNextPage) && (
-          <nav
-            aria-label="Review pages"
-            className="mt-8 flex items-center justify-between border-t border-border-soft pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
-          >
-            {page > 1 ? (
-              <Link
-                href={mediaReviewsHref(media, { page: page - 1, sort })}
-                transitionTypes={["nav-back"]}
-                className={linkClass}
-              >
-                Previous
-              </Link>
-            ) : (
-              <span />
-            )}
-            <span>
-              Page {page} of {totalPages}
-            </span>
-            {pageInfo.hasNextPage ? (
-              <Link
-                href={mediaReviewsHref(media, { page: page + 1, sort })}
-                transitionTypes={["nav-forward"]}
-                className={linkClass}
-              >
-                Next
-              </Link>
-            ) : (
-              <span />
-            )}
-          </nav>
-        )}
       </Crossfade>
+
+      {!(page <= 1 && !pageInfo.hasNextPage) && (
+        <nav
+          aria-label="Review pages"
+          className="mt-8 flex items-center justify-between border-t border-border-soft pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
+        >
+          {page > 1 ? (
+            <Link
+              href={mediaReviewsHref(media, { page: page - 1, sort })}
+              transitionTypes={["nav-back"]}
+              className={linkClass}
+            >
+              Previous
+            </Link>
+          ) : (
+            <span />
+          )}
+          <span>
+            Page {page} of {totalPages}
+          </span>
+          {pageInfo.hasNextPage ? (
+            <Link
+              href={mediaReviewsHref(media, { page: page + 1, sort })}
+              transitionTypes={["nav-forward"]}
+              className={linkClass}
+            >
+              Next
+            </Link>
+          ) : (
+            <span />
+          )}
+        </nav>
+      )}
     </div>
   );
 }

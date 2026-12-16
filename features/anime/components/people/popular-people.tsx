@@ -133,38 +133,38 @@ function PopularPeoplePage({
             })}
           </div>
         )}
-
-        {(page > 1 || data.pageInfo.hasNextPage) && (
-          <nav
-            aria-label="Page navigation"
-            className="mt-8 flex items-center justify-between pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
-          >
-            {page > 1 ? (
-              <Link
-                href={`/${kind === "characters" ? "character" : "staff"}/top${page > 2 ? `?page=${page - 1}` : ""}`}
-                transitionTypes={["nav-back"]}
-                className="inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
-              >
-                ← Previous
-              </Link>
-            ) : (
-              <span />
-            )}
-            <span>Page {page}</span>
-            {data.pageInfo.hasNextPage ? (
-              <Link
-                href={`/${kind === "characters" ? "character" : "staff"}/top?page=${page + 1}`}
-                transitionTypes={["nav-forward"]}
-                className="inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
-              >
-                Next →
-              </Link>
-            ) : (
-              <span />
-            )}
-          </nav>
-        )}
       </Crossfade>
+
+      {(page > 1 || data.pageInfo.hasNextPage) && (
+        <nav
+          aria-label="Page navigation"
+          className="mt-8 flex items-center justify-between pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
+        >
+          {page > 1 ? (
+            <Link
+              href={`/${kind === "characters" ? "character" : "staff"}/top${page > 2 ? `?page=${page - 1}` : ""}`}
+              transitionTypes={["nav-back"]}
+              className="inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+            >
+              ← Previous
+            </Link>
+          ) : (
+            <span />
+          )}
+          <span>Page {page}</span>
+          {data.pageInfo.hasNextPage ? (
+            <Link
+              href={`/${kind === "characters" ? "character" : "staff"}/top?page=${page + 1}`}
+              transitionTypes={["nav-forward"]}
+              className="inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+            >
+              Next →
+            </Link>
+          ) : (
+            <span />
+          )}
+        </nav>
+      )}
     </div>
   );
 }

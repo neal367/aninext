@@ -10,14 +10,14 @@ import { ErrorPanel, RetryButton } from "@/components/ui/error-panel";
  * Its markup comes from the shared ErrorPanel so it matches the boundaries
  * deeper in the tree; what stays local is the handling — this one has no error
  * classification (a Server Component failure arrives stripped to a digest) and
- * retries by re-rendering the segment with `reset`.
+ * uses `retry` so a failed Server Component read is actually refetched.
  */
 export default function GlobalError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   // Reported once per mounted boundary. Our own boundaries already surface the
   // message they classify, so this is the last-resort record, not a per-render one.
@@ -30,7 +30,7 @@ export default function GlobalError({
       <ErrorPanel
         title="Couldn't load this page"
         message="The data source did not respond. Try again in a moment."
-        action={<RetryButton onRetry={reset} />}
+        action={<RetryButton onRetry={retry} />}
       />
     </div>
   );

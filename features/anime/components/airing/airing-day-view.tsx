@@ -3,7 +3,11 @@ import { connection } from "next/server";
 import { Crossfade } from "@/components/ui/crossfade";
 import { SourceErrorPanel } from "@/components/ui/source-error";
 import { getAiringWeek } from "@/features/anime/anime-queries";
-import { createAiringContext, type AiringFormatFilter } from "@/features/anime/lib/airing";
+import {
+  createAiringContext,
+  getVisibleAiringSchedules,
+  type AiringFormatFilter,
+} from "@/features/anime/lib/airing";
 import { safeRead } from "@/features/anime/lib/safe-read";
 import { calendarDayNow, hourInOffset } from "@/lib/date";
 
@@ -38,9 +42,9 @@ export async function AiringDayView(props: {
   const nowSeconds = Date.now() / 1000;
   const bandHours = [
     ...new Set(
-      schedules
-        .filter((schedule) => schedule.media)
-        .map((schedule) => hourInOffset(schedule.airingAt, context.offset)),
+      getVisibleAiringSchedules(schedules, props.formatFilter ?? "ALL").map((schedule) =>
+        hourInOffset(schedule.airingAt, context.offset),
+      ),
     ),
   ].sort((a, b) => a - b);
   const isTodayDay = day === calendarDayNow(context.offset, new Date(nowSeconds * 1000));
@@ -66,15 +70,13 @@ export async function AiringDayView(props: {
             offsetMinutes={context.offsetMinutes}
             initialNow={nowSeconds}
           />
-          <Crossfade key={props.formatFilter ?? "ALL"} name="airing-format">
-            <AiringTimeline
-              day={day}
-              schedules={schedules}
-              context={context}
-              formatFilter={props.formatFilter ?? "ALL"}
-              nowSeconds={nowSeconds}
-            />
-          </Crossfade>
+          <AiringTimeline
+            day={day}
+            schedules={schedules}
+            context={context}
+            formatFilter={props.formatFilter ?? "ALL"}
+            nowSeconds={nowSeconds}
+          />
         </div>
       </Crossfade>
     </div>

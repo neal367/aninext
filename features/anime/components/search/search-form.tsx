@@ -21,13 +21,21 @@ export function SearchForm({ params }: { params: SearchParamsState }) {
   const [value, setValue] = useState(params.query);
   const focusedRef = useRef(false);
   const pendingRef = useRef(false);
+  const requestedRef = useRef(params.query);
+  const issuedRef = useRef(new Set<string>());
 
   // useDebouncedCallback keeps the latest callback in a ref, so this closure
   // can read `params` directly without writing a ref during render.
   const commit = (next: string) => {
-    pendingRef.current = false;
     const query = next.trim();
-    if (query === params.query) return;
+    requestedRef.current = query;
+    if (query === params.query) {
+      pendingRef.current = false;
+      issuedRef.current.clear();
+      return;
+    }
+    issuedRef.current.add(query);
+    pendingRef.current = true;
     startTransition(() => {
       router.replace(searchHref({ ...params, query, page: 1 }), { scroll: false });
     });
@@ -35,7 +43,16 @@ export function SearchForm({ params }: { params: SearchParamsState }) {
   const debounced = useDebouncedCallback(commit, 500);
 
   useEffect(() => {
-    if (!focusedRef.current && !pendingRef.current) setValue(params.query);
+    const committed = params.query;
+    const wasPending = pendingRef.current;
+    if (wasPending && committed !== requestedRef.current && issuedRef.current.has(committed)) {
+      issuedRef.current.delete(committed);
+      return;
+    }
+    const isOwnLatest = wasPending && committed === requestedRef.current;
+    pendingRef.current = false;
+    issuedRef.current.clear();
+    if (!isOwnLatest || !focusedRef.current) setValue(committed);
   }, [params.query]);
 
   useEffect(
@@ -49,6 +66,8 @@ export function SearchForm({ params }: { params: SearchParamsState }) {
     setValue("");
     debounced.cancel();
     pendingRef.current = false;
+    issuedRef.current.clear();
+    requestedRef.current = "";
     commit("");
   }
 
@@ -88,6 +107,7 @@ export function SearchForm({ params }: { params: SearchParamsState }) {
           onChange={(event) => {
             setValue(event.target.value);
             pendingRef.current = true;
+            requestedRef.current = event.target.value.trim();
             debounced.run(event.target.value);
           }}
         />

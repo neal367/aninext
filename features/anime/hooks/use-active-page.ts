@@ -29,7 +29,9 @@ export function useActivePage(
     const el = containerRef.current;
     if (!el) return;
 
-    const visible = new Set<number>();
+    // Cards, not pages, are observed. Two visible cards from one page mean that
+    // page must stay active when either card later leaves the viewport.
+    const visible = new Map<number, number>();
     const observer = new IntersectionObserver(
       (entries) => {
         let changed = false;
@@ -37,17 +39,17 @@ export function useActivePage(
           const page = Number((entry.target as HTMLElement).dataset["page"]);
           if (!Number.isSafeInteger(page)) continue;
           if (entry.isIntersecting) {
-            if (!visible.has(page)) {
-              visible.add(page);
-              changed = true;
-            }
-          } else if (visible.delete(page)) {
+            visible.set(page, (visible.get(page) ?? 0) + 1);
             changed = true;
+          } else {
+            const count = (visible.get(page) ?? 0) - 1;
+            if (count > 0) visible.set(page, count);
+            else if (visible.delete(page)) changed = true;
           }
         }
         // Empty = grid fully out of view: keep the previous highlight.
         if (!changed || visible.size === 0) return;
-        const next = Math.min(...visible);
+        const next = Math.min(...visible.keys());
         setActive((prev) => (prev === next ? prev : next));
       },
       // Shrink the viewport to below the sticky header so entries and exits fire
@@ -78,7 +80,7 @@ export function useActivePage(
     // with real cards, which must be (re-)observed to keep the highlight live.
   }, [containerRef, pages]);
 
-  return pageCount === 0 ? 1 : active;
+  return pageCount === 0 ? 1 : Math.min(active, pageCount);
 }
 
 /** Scroll so the requested page's first card sits just under the sticky header. */

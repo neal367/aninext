@@ -15,7 +15,10 @@ const SWIPE_THRESHOLD = 56;
 export function HeroCarousel({ items }: { items: Media[] }) {
   "use memo";
   const [current, setCurrent] = useState(0);
-  const [prev, setPrev] = useState(-1);
+  // Slides that are still fading out. Keeping this list for the opacity
+  // transition's lifetime prevents rapid next/prev presses from unmounting a
+  // half-faded photo instead of letting it finish fading to zero.
+  const [outgoing, setOutgoing] = useState<number[]>([]);
   const [isPlaying, setIsPlaying] = useState(true);
   // Hovering (or focusing) the hero pauses rotation so the current title can
   // actually be read and clicked; leaving resumes without touching the
@@ -31,14 +34,22 @@ export function HeroCarousel({ items }: { items: Media[] }) {
 
   const goTo = useCallback(
     (index: number) => {
-      setPrev(current);
-      setCurrent((index + len) % len);
+      const target = (index + len) % len;
+      if (target === current) return;
+      setOutgoing((ids) => (ids.includes(current) ? ids : [...ids, current]));
+      setCurrent(target);
     },
     [current, len],
   );
 
   const next = useCallback(() => goTo(current + 1), [current, goTo]);
   const prevSlide = useCallback(() => goTo(current - 1), [current, goTo]);
+
+  useEffect(() => {
+    if (outgoing.length === 0) return;
+    const timer = setTimeout(() => setOutgoing([]), 1450);
+    return () => clearTimeout(timer);
+  }, [outgoing]);
 
   // Autoplay runs unless the visitor pauses it. prefers-reduced-motion drops the
   // cinematic zoom below, but it must not silently stop the slideshow: the
@@ -51,6 +62,12 @@ export function HeroCarousel({ items }: { items: Media[] }) {
     const timeoutId = setTimeout(next, AUTOPLAY_INTERVAL);
     return () => clearTimeout(timeoutId);
   }, [current, effectivePlaying, len, next]);
+
+  // A refreshed hero list can be shorter than the old one; do not leave the
+  // counter and autoplay index pointing past the new last slide.
+  useEffect(() => {
+    if (len > 0 && current >= len) setCurrent(0);
+  }, [current, len]);
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
     if (event.key === "ArrowLeft") {
@@ -122,9 +139,9 @@ export function HeroCarousel({ items }: { items: Media[] }) {
         {items.map((item, i) => {
           const image = item.bannerImage ?? item.coverImage.extraLarge;
           const isCurrent = i === current;
-          const isPrev = i === prev;
+          const isOutgoing = outgoing.includes(i);
           const isAdjacent = i === (current + 1) % len || i === (current - 1 + len) % len;
-          if (!(isCurrent || isPrev || isAdjacent)) return null;
+          if (!(isCurrent || isOutgoing || isAdjacent)) return null;
 
           return (
             <div

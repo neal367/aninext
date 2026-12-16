@@ -153,6 +153,24 @@ describe("StaffCredits", () => {
     expect(sources.some((src) => src.includes("/character/medium/40.jpg"))).toBe(true);
     expect(sources.some((src) => src.includes("/character/large/40.jpg"))).toBe(false);
   });
+
+  test("falls back to production when updated credits no longer have voice roles", () => {
+    const voice: StaffVoiceEdge = {
+      characters: [{ id: 1, name: { full: "Luffy" } }],
+      node: { id: 1, title: { english: "Voice work" }, coverImage: {} },
+    };
+    const production = {
+      staffRole: "Director",
+      node: { id: 2, title: { english: "Direction credit" }, coverImage: {} },
+    };
+    const { container, getByRole, rerender } = rtl.render(
+      <StaffCredits voice={[voice]} production={[production]} />,
+    );
+
+    rerender(<StaffCredits voice={[]} production={[production]} />);
+    expect(container.textContent).toContain("Direction credit");
+    expect(getByRole("button", { name: /Production/ }).getAttribute("aria-pressed")).toBe("true");
+  });
 });
 
 describe("card image preload hints", () => {

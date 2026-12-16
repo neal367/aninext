@@ -1,24 +1,24 @@
 "use client";
 
 import { ChevronDownIcon } from "lucide-react";
-import { useSearchParams } from "next/navigation";
 
 import { SearchBar } from "@/features/anime/components/search/search-bar";
 
 import { useFilterActions } from "../../hooks/use-filter-actions";
+import { useFilterState } from "../../hooks/use-filter-state";
 import { sortOptionsForMediaType } from "../../lib/filter-constants";
 
 import type { MediaType } from "@/features/anime/types/anime";
 
 function SortSelect({ mediaType }: { mediaType: MediaType }) {
-  const searchParams = useSearchParams();
+  const { state } = useFilterState();
   const { updateFilter, isPending } = useFilterActions();
   return (
     <label className="relative min-w-0 flex-1 sm:flex-none">
       <span className="sr-only">Sort results</span>
       <select
         aria-label="Sort results"
-        value={searchParams.get("sort") ?? ""}
+        value={state.sort ?? ""}
         disabled={isPending}
         onChange={(event) => updateFilter("sort", event.target.value || undefined)}
         className="h-11 w-full appearance-none truncate rounded-[2px] border border-border-soft bg-surface-1 pl-3 pr-8 font-mono text-[0.75rem] uppercase tracking-[0.08em] text-foreground focus-ring disabled:opacity-50 sm:w-auto sm:max-w-56"

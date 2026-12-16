@@ -10,6 +10,8 @@ import {
 
 import { FILTER_ADULT_GENRES } from "./filter-constants";
 
+import type { AiringScheduleNode, VisibleAiringSchedule } from "@/features/anime/types/anime";
+
 /**
  * Day windows and offset handling for the airing schedule.
  *
@@ -112,6 +114,17 @@ export function isAdultAiringGenres(genres: readonly string[] | undefined): bool
   return (
     genres?.some((genre) => (FILTER_ADULT_GENRES as readonly string[]).includes(genre)) ?? false
   );
+}
+
+/** The single row filter shared by the timeline and its hour links. */
+export function getVisibleAiringSchedules(
+  schedules: AiringScheduleNode[],
+  formatFilter: AiringFormatFilter,
+): VisibleAiringSchedule[] {
+  return schedules.filter((schedule): schedule is VisibleAiringSchedule => {
+    if (!schedule.media || isAdultAiringGenres(schedule.media.genres)) return false;
+    return formatFilter === "ALL" || schedule.media.format === formatFilter;
+  });
 }
 
 /** `?format=` on the day page; unknown values fall back to ALL (no reload loop). */

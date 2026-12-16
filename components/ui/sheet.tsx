@@ -118,6 +118,7 @@ function SheetContent({
 }) {
   const ref = React.useRef<HTMLDialogElement>(null);
   const { isOpen, setOpen, close } = React.useContext(SheetContext);
+  const setOpenRef = React.useRef(setOpen);
 
   React.useEffect(() => {
     const dialog = ref.current;
@@ -125,6 +126,20 @@ function SheetContent({
     if (isOpen && !dialog.open) dialog.showModal();
     else if (!isOpen && dialog.open) dialog.close();
   }, [isOpen]);
+
+  React.useEffect(() => {
+    setOpenRef.current = setOpen;
+  }, [setOpen]);
+
+  // Activity hides a route instead of unmounting it; close the native modal
+  // and reset its owner so returning to the route does not reopen it.
+  React.useLayoutEffect(() => {
+    const dialog = ref.current;
+    return () => {
+      dialog?.close();
+      setOpenRef.current(false);
+    };
+  }, []);
 
   return (
     <>

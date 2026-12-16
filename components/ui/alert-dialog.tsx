@@ -25,6 +25,7 @@ function AlertDialog({
   children: React.ReactNode;
 }) {
   const ref = React.useRef<HTMLDialogElement>(null);
+  const onOpenChangeRef = React.useRef(onOpenChange);
 
   React.useEffect(() => {
     const dialog = ref.current;
@@ -32,6 +33,19 @@ function AlertDialog({
     if (open && !dialog.open) dialog.showModal();
     else if (!open && dialog.open) dialog.close();
   }, [open]);
+
+  React.useEffect(() => {
+    onOpenChangeRef.current = onOpenChange;
+  }, [onOpenChange]);
+
+  // Keep Activity-hidden routes from leaving a modal dialog in the top layer.
+  React.useLayoutEffect(() => {
+    const dialog = ref.current;
+    return () => {
+      dialog?.close();
+      onOpenChangeRef.current(false);
+    };
+  }, []);
 
   const close = React.useCallback(() => onOpenChange(false), [onOpenChange]);
 

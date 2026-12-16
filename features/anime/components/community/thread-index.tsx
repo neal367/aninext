@@ -32,7 +32,7 @@ export async function ThreadListSection({ sort, page }: { sort: ThreadSortParam;
     "inline-flex min-h-9 items-center rounded-[2px] font-mono text-[0.75rem] uppercase tracking-[0.12em] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring text-muted-foreground";
 
   return (
-    <Crossfade key={`${sort}-${page}`} name="threads-list">
+    <>
       <div
         role="group"
         aria-label="Thread sort"
@@ -55,19 +55,24 @@ export async function ThreadListSection({ sort, page }: { sort: ThreadSortParam;
         ))}
       </div>
 
-      {items.length === 0 ? (
-        <div className="mt-8">
-          <EmptyState icon={MessagesSquareIcon} title="No threads" />
-        </div>
-      ) : (
-        <div className="mt-6 grid grid-cols-1 gap-x-10 gap-y-1 xl:grid-cols-2">
-          {items.map((thread) => (
-            <div key={thread.id} className="rounded-[2px] transition-colors hover:bg-surface-1/40">
-              <ThreadRow thread={thread} />
-            </div>
-          ))}
-        </div>
-      )}
+      <Crossfade key={`${sort}-${page}`} name="threads-list">
+        {items.length === 0 ? (
+          <div className="mt-8">
+            <EmptyState icon={MessagesSquareIcon} title="No threads" />
+          </div>
+        ) : (
+          <div className="mt-6 grid grid-cols-1 gap-x-10 gap-y-1 xl:grid-cols-2">
+            {items.map((thread) => (
+              <div
+                key={thread.id}
+                className="rounded-[2px] transition-colors hover:bg-surface-1/40"
+              >
+                <ThreadRow thread={thread} />
+              </div>
+            ))}
+          </div>
+        )}
+      </Crossfade>
 
       {!(page <= 1 && !pageInfo.hasNextPage) && (
         <nav
@@ -101,7 +106,7 @@ export async function ThreadListSection({ sort, page }: { sort: ThreadSortParam;
           )}
         </nav>
       )}
-    </Crossfade>
+    </>
   );
 }
 

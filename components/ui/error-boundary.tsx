@@ -1,36 +1,36 @@
 "use client";
 
 import { catchError, type ErrorInfo } from "next/error";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
 import { ErrorPanel, RetryButton } from "@/components/ui/error-panel";
 import { KIND_COPY, isRetryingKind, sourceErrorInfo } from "@/lib/source-error";
 
 function RateLimitCountdown({ seconds, onTick }: { seconds: number; onTick: () => void }) {
   const [remaining, setRemaining] = useState(seconds);
-  const tickedRef = useRef(false);
   // The countdown effect should not restart when the parent passes a new retry
   // callback; useEffectEvent reads the latest callback from inside the effect.
   const onCountdownEnd = useEffectEvent(() => onTick());
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      setRemaining((value) => {
-        if (value <= 1) {
-          clearInterval(timer);
-          return 0;
-        }
-        return value - 1;
-      });
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
+    setRemaining(seconds);
+  }, [seconds]);
 
   useEffect(() => {
-    if (remaining !== 0 || tickedRef.current) return;
-    tickedRef.current = true;
-    onCountdownEnd();
-  }, [remaining]);
+    if (remaining > 0) {
+      const timer = setTimeout(() => setRemaining((value) => Math.max(0, value - 1)), 1000);
+      return () => clearTimeout(timer);
+    }
+    // Keep retrying every countdown window when the fault outlives one attempt.
+
+    // Re-arming locally is deliberate: a failed retry can reuse this same
+    // boundary instance (and error object), so props alone cannot restart it.
+    const timer = setTimeout(() => {
+      onCountdownEnd();
+      setRemaining(seconds);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [remaining, seconds]);
 
   if (remaining <= 0) return null;
   return (
@@ -70,7 +70,7 @@ function ErrorFallback(props: { title: string }, { error, retry }: ErrorInfo) {
         action={
           isRetrying ? (
             <RateLimitCountdown
-              seconds={Math.min(info?.retryAfterSeconds ?? 30, 60)}
+              seconds={Math.max(1, Math.min(info?.retryAfterSeconds ?? 30, 60))}
               onTick={() => retry()}
             />
           ) : (

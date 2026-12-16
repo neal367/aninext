@@ -26,14 +26,16 @@ export async function ReviewsIndex({ page }: { page: number }) {
   const totalPages = Math.max(1, Math.ceil(pageInfo.total / 24));
 
   return (
-    <Crossfade key={page} name="reviews-list">
-      <div className="mt-8 grid grid-cols-1 gap-x-10 gap-y-2 lg:grid-cols-2">
-        {items.map((review) => (
-          <div key={review.id} className="rounded-[2px] transition-colors hover:bg-surface-1/40">
-            <ReviewCard review={review} showMedia />
-          </div>
-        ))}
-      </div>
+    <>
+      <Crossfade key={page} name="reviews-list">
+        <div className="mt-8 grid grid-cols-1 gap-x-10 gap-y-2 lg:grid-cols-2">
+          {items.map((review) => (
+            <div key={review.id} className="rounded-[2px] transition-colors hover:bg-surface-1/40">
+              <ReviewCard review={review} showMedia />
+            </div>
+          ))}
+        </div>
+      </Crossfade>
 
       {!(page <= 1 && !pageInfo.hasNextPage) && (
         <nav
@@ -67,7 +69,7 @@ export async function ReviewsIndex({ page }: { page: number }) {
           )}
         </nav>
       )}
-    </Crossfade>
+    </>
   );
 }
 

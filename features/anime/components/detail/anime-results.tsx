@@ -59,7 +59,7 @@ export async function AnimeResults({
         </p>
       )}
       <BrowsePaginator
-        key={buildFilterHash(filters)}
+        key={`${mediaType}:${collection}:${buildFilterHash(filters)}`}
         initialPage={Promise.resolve(initialPage)}
         collection={collection}
         filters={filters}

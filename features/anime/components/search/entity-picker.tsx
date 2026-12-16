@@ -77,6 +77,16 @@ export function EntityPicker({
     [search],
   );
 
+  // Server-rendered option links snapshot the URL they were requested with.
+  // Once that URL changes, discard both the query and any late response so a
+  // click can never roll back filters the visitor just changed.
+  useEffect(() => {
+    requestIdRef.current += 1;
+    search.cancel();
+    setQuery("");
+    setOptions(null);
+  }, [pathname, searchParams, search]);
+
   return (
     <div>
       {selectedId && (

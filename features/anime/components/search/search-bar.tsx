@@ -28,27 +28,38 @@ export function SearchBar({ mediaType = "ANIME" }: { mediaType?: MediaType }) {
   // characters back whenever an older commit landed mid-typing.
   const focusedRef = useRef(false);
   const pendingRef = useRef(false);
+  const requestedRef = useRef("");
+  const issuedRef = useRef(new Set<string>());
   // Entity catalogs (studio/character) can't combine with text search.
   const entityActive = searchParams.has("studio") || searchParams.has("character");
 
   const updateSearch = useCallback(
     (nextValue: string) => {
+      const nextQuery = nextValue.trim();
+      requestedRef.current = nextQuery;
+      if (nextQuery === (searchParams.get("search") ?? "")) {
+        pendingRef.current = false;
+        issuedRef.current.clear();
+        return;
+      }
       const params = new URLSearchParams(currentSearch());
-      if (nextValue.trim()) params.set("search", nextValue.trim());
+      if (nextQuery) params.set("search", nextQuery);
       else params.delete("search");
       const query = params.toString();
       rememberSearch(query);
-      pendingRef.current = false;
+      issuedRef.current.add(nextQuery);
+      pendingRef.current = true;
       startTransition(() => {
         router.replace(query ? `?${query}` : "?", { scroll: false });
       });
     },
-    [router],
+    [router, searchParams],
   );
   const debouncedUpdate = useDebouncedCallback(updateSearch, 450);
 
   useEffect(() => {
     forgetSearch();
+    issuedRef.current.clear();
   }, [pathname]);
 
   useEffect(() => {
@@ -58,9 +69,17 @@ export function SearchBar({ mediaType = "ANIME" }: { mediaType?: MediaType }) {
   }, []);
 
   useEffect(() => {
-    if (!focusedRef.current && !pendingRef.current) {
-      setValue(searchParams.get("search") ?? "");
+    const committed = searchParams.get("search") ?? "";
+    const wasPending = pendingRef.current;
+    if (wasPending && committed !== requestedRef.current && issuedRef.current.has(committed)) {
+      issuedRef.current.delete(committed);
+      clearPendingSearchIfCommitted(searchParams);
+      return;
     }
+    const isOwnLatest = wasPending && committed === requestedRef.current;
+    pendingRef.current = false;
+    issuedRef.current.clear();
+    if (!isOwnLatest || !focusedRef.current) setValue(committed);
     clearPendingSearchIfCommitted(searchParams);
   }, [searchParams]);
 
@@ -77,6 +96,8 @@ export function SearchBar({ mediaType = "ANIME" }: { mediaType?: MediaType }) {
     setValue("");
     debouncedUpdate.cancel();
     pendingRef.current = false;
+    issuedRef.current.clear();
+    requestedRef.current = "";
     updateSearch("");
   }
 
@@ -107,6 +128,7 @@ export function SearchBar({ mediaType = "ANIME" }: { mediaType?: MediaType }) {
             const nextValue = event.target.value;
             setValue(nextValue);
             pendingRef.current = true;
+            requestedRef.current = nextValue.trim();
             debouncedUpdate.run(nextValue);
           }}
           aria-label={`Search ${label}`}

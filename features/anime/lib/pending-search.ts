@@ -10,6 +10,10 @@
  * the mobile drawer and the active-filter chips all mutate the same value.
  */
 let pendingSearch: string | null = null;
+// Queries this module has actually sent to the router. An older entry in the
+// chain can commit after a newer edit is queued; it must not clear the newer
+// pending value. A commit from any other navigation must clear all of it.
+const requested = new Set<string>();
 
 /** The query string a new edit should start from. */
 export function currentSearch(): string {
@@ -20,11 +24,13 @@ export function currentSearch(): string {
 /** Remember the query passed to the router. */
 export function rememberSearch(query: string): void {
   pendingSearch = query;
+  requested.add(query);
 }
 
 /** Drop remembered state when the route (not just the query) changes. */
 export function forgetSearch(): void {
   pendingSearch = null;
+  requested.clear();
 }
 
 /** Drop remembered state once the committed URL matches it. */
@@ -33,11 +39,16 @@ export function clearPendingSearchIfCommitted(searchParams: { toString(): string
   const committed = searchParams.toString();
   if (committed === pendingSearch) {
     pendingSearch = null;
+    requested.clear();
     return;
   }
-  // A pending "clear everything" cannot survive a URL that already has
-  // different params (back/forward, or another surface's navigation).
-  if (pendingSearch === "" && committed !== "") {
-    pendingSearch = null;
+  if (requested.has(committed)) {
+    // An older edit from this burst landed; keep the newest pending query.
+    requested.delete(committed);
+    return;
   }
+  // A URL from outside the edit chain (back/forward, a Link, another control)
+  // won; discarding the stale pending query stops the next edit resurrecting it.
+  pendingSearch = null;
+  requested.clear();
 }

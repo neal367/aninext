@@ -51,9 +51,19 @@ export function BrowsePaginator({
   emptyComponent: ReactNode;
   mediaType?: MediaType;
 }) {
+  // router.refresh() keeps this client boundary mounted but hands it a new
+  // server page. Remount the stateful content so page 1, hasMore and in-flight
+  // request caches all restart from that page instead of showing the old list.
+  const [seenPage, setSeenPage] = useState(initialPage);
+  const [generation, setGeneration] = useState(0);
+  if (seenPage !== initialPage) {
+    setSeenPage(initialPage);
+    setGeneration((value) => value + 1);
+  }
   return (
     <RevealSuspense fallback={skeleton}>
       <BrowsePaginatorContent
+        key={generation}
         initialPage={initialPage}
         collection={collection}
         filters={filters}

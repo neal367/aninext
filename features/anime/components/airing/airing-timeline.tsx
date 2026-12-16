@@ -1,3 +1,5 @@
+"use client";
+
 import { CalendarIcon, CalendarPlusIcon } from "lucide-react";
 import Link from "next/link";
 
@@ -6,6 +8,7 @@ import { ScrollActiveNav } from "@/components/ui/scroll-active-nav";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   AIRING_FORMAT_FILTERS,
+  getVisibleAiringSchedules,
   type AiringContext,
   type AiringFormatFilter,
 } from "@/features/anime/lib/airing";
@@ -13,16 +16,18 @@ import { formatFormat, getTimezoneLabel } from "@/features/anime/lib/media-helpe
 import { calendarDayNow, calendarDayToUtc, hourInOffset } from "@/lib/date";
 import { cn } from "@/lib/utils";
 
+import { useNow } from "../../hooks/use-now";
 import { EmptyState } from "../shared/empty-state";
 import { AiringAutoScroll } from "./airing-autoscroll";
-import { ScheduleRow, getPhase, isAdultContent } from "./airing-schedule-row";
+import { ScheduleRow, getPhase } from "./airing-schedule-row";
 
 import type { AiringScheduleNode, VisibleAiringSchedule } from "@/features/anime/types/anime";
 import type { Route } from "next";
 
 /**
- * Server-rendered day lineup. Bands and phases are computed at request time
- * from the resolved visitor offset; the format filter is URL state
+ * Live day lineup. The initial clock is server-rendered from the resolved
+ * visitor offset; the timeline then shares useNow with the hero so bands,
+ * phases and countdowns cross the same boundary at the same moment. The format filter is URL state
  * (`?format=`) so switching re-renders from the cached week slice instead
  * of shipping the schedule to a client filter. First-visit band labels use
  * the server offset until the tz cookie lands, then self-correct.
@@ -41,17 +46,12 @@ export function AiringTimeline({
   nowSeconds: number;
 }) {
   const offset = context.offset;
-  const isToday = day === calendarDayNow(offset, new Date(nowSeconds * 1000));
+  const now = useNow(nowSeconds);
+  const isToday = day === calendarDayNow(offset, new Date(now * 1000));
   const timezone = getTimezoneLabel(offset);
 
-  const visible = schedules.filter(
-    (schedule): schedule is VisibleAiringSchedule =>
-      schedule.media !== undefined && !isAdultContent(schedule.media),
-  );
-  const filtered =
-    formatFilter === "ALL"
-      ? visible
-      : visible.filter((schedule) => schedule.media.format === formatFilter);
+  const visible = getVisibleAiringSchedules(schedules, "ALL");
+  const filtered = getVisibleAiringSchedules(schedules, formatFilter);
   const sorted = [...filtered].sort((a, b) => a.airingAt - b.airingAt);
 
   const bandMap = new Map<number, VisibleAiringSchedule[]>();
@@ -65,16 +65,17 @@ export function AiringTimeline({
     .sort((a, b) => a[0] - b[0])
     .map(([hour, items]) => ({ hour, items }));
 
-  const liveCount = sorted.filter(
-    (schedule) => getPhase(schedule.airingAt, nowSeconds) === "live",
-  ).length;
+  const liveCount = sorted.filter((schedule) => getPhase(schedule.airingAt, now) === "live").length;
   const firstUpcoming = bands.find((band) =>
-    band.items.some((schedule) => getPhase(schedule.airingAt, nowSeconds) === "upcoming"),
+    band.items.some((schedule) => getPhase(schedule.airingAt, now) === "upcoming"),
   );
+  const lastBand = bands.at(-1);
   const autoScrollTarget = isToday
     ? firstUpcoming
       ? `band-${firstUpcoming.hour}`
-      : "now-indicator"
+      : lastBand
+        ? `band-${lastBand.hour}`
+        : null
     : null;
 
   const formatHref = (filter: AiringFormatFilter) =>
@@ -143,7 +144,7 @@ export function AiringTimeline({
         />
       ) : (
         bands.map((band, index) => {
-          const phases = band.items.map((schedule) => getPhase(schedule.airingAt, nowSeconds));
+          const phases = band.items.map((schedule) => getPhase(schedule.airingAt, now));
           const hasUpcoming = phases.includes("upcoming");
           const hasLive = phases.includes("live");
           const isNext =
@@ -151,9 +152,7 @@ export function AiringTimeline({
             !bands
               .slice(0, index)
               .some((previous) =>
-                previous.items.some(
-                  (schedule) => getPhase(schedule.airingAt, nowSeconds) === "upcoming",
-                ),
+                previous.items.some((schedule) => getPhase(schedule.airingAt, now) === "upcoming"),
               );
 
           return (
@@ -170,7 +169,7 @@ export function AiringTimeline({
                     <span className="relative inline-flex size-1 rounded-full bg-signal" />
                   </span>
                   <LocalTime
-                    timestamp={nowSeconds}
+                    timestamp={now}
                     offsetMinutes={offset}
                     className="font-mono text-[0.8125rem] font-semibold tabular-nums text-signal"
                   />
@@ -201,7 +200,7 @@ export function AiringTimeline({
                   <ScheduleRow
                     key={`${item.media.id}-${item.episode}`}
                     item={item}
-                    now={nowSeconds}
+                    now={now}
                     offsetMinutes={offset}
                   />
                 ))}

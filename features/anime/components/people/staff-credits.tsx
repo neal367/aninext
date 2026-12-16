@@ -36,20 +36,22 @@ export function StaffCredits({
   const hasVoice = voice.length > 0;
   const hasProduction = production.length > 0;
   const [tab, setTab] = useState<CreditTab>(hasVoice ? "voice" : "production");
-  const [expanded, setExpanded] = useState(false);
+  const [expandedTab, setExpandedTab] = useState<CreditTab | null>(null);
   const [, startTransition] = useTransition();
 
   if (!hasVoice && !hasProduction) return null;
 
-  const activeItems = tab === "voice" ? voice : production;
-  const activeLabel = tab === "voice" ? "voice role" : "production role";
+  const effectiveTab: CreditTab =
+    tab === "voice" ? (hasVoice ? "voice" : "production") : hasProduction ? "production" : "voice";
+  const expanded = expandedTab === effectiveTab;
+  const activeItems = effectiveTab === "voice" ? voice : production;
+  const activeLabel = effectiveTab === "voice" ? "voice role" : "production role";
   const visibleLimit = expanded ? activeItems.length : INITIAL_CREDITS;
 
   function select(next: CreditTab) {
-    if (next === tab) return;
+    if (next === effectiveTab) return;
     startTransition(() => {
       setTab(next);
-      setExpanded(false);
     });
   }
 
@@ -72,17 +74,19 @@ export function StaffCredits({
           {hasVoice && (
             <button
               type="button"
-              aria-pressed={tab === "voice"}
+              aria-pressed={effectiveTab === "voice"}
               onClick={() => select("voice")}
               className={cn(
                 "inline-flex min-h-9 items-center gap-2 rounded-[2px] px-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors focus-ring",
-                tab === "voice"
+                effectiveTab === "voice"
                   ? "bg-signal text-signal-foreground"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
               Voice
-              <span className={tab === "voice" ? "text-white/70" : "text-muted-foreground"}>
+              <span
+                className={effectiveTab === "voice" ? "text-white/70" : "text-muted-foreground"}
+              >
                 {voice.length}
               </span>
             </button>
@@ -90,17 +94,21 @@ export function StaffCredits({
           {hasProduction && (
             <button
               type="button"
-              aria-pressed={tab === "production"}
+              aria-pressed={effectiveTab === "production"}
               onClick={() => select("production")}
               className={cn(
                 "inline-flex min-h-9 items-center gap-2 rounded-[2px] px-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors focus-ring",
-                tab === "production"
+                effectiveTab === "production"
                   ? "bg-signal text-signal-foreground"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
               Production
-              <span className={tab === "production" ? "text-white/70" : "text-muted-foreground"}>
+              <span
+                className={
+                  effectiveTab === "production" ? "text-white/70" : "text-muted-foreground"
+                }
+              >
                 {production.length}
               </span>
             </button>
@@ -108,9 +116,9 @@ export function StaffCredits({
         </div>
       </div>
 
-      <ViewTransition key={tab} enter="reveal-in" exit="reveal-out" default="none">
+      <ViewTransition key={effectiveTab} enter="reveal-in" exit="reveal-out" default="none">
         <div className="mt-3 grid grid-cols-1 gap-x-10 lg:grid-cols-2">
-          {tab === "voice"
+          {effectiveTab === "voice"
             ? voice
                 .slice(0, visibleLimit)
                 .map((edge, index) => (
@@ -127,7 +135,7 @@ export function StaffCredits({
       {activeItems.length > INITIAL_CREDITS && (
         <button
           type="button"
-          onClick={() => setExpanded((value) => !value)}
+          onClick={() => setExpandedTab(expanded ? null : effectiveTab)}
           className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-[2px] font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:text-foreground focus-ring"
         >
           {expanded ? <ChevronUpIcon className="size-3" /> : <ChevronDownIcon className="size-3" />}

@@ -19,12 +19,19 @@ describe("pending search", () => {
   });
 
   test("does not clear on an older committed URL", () => {
+    rememberSearch("genre=Action");
     rememberSearch("genre=Action&format=TV");
 
     clearPendingSearchIfCommitted(new URLSearchParams("genre=Action"));
     expect(currentSearch()).toBe("genre=Action&format=TV");
 
     clearPendingSearchIfCommitted(new URLSearchParams("genre=Action&format=TV"));
+    expect(currentSearch()).toBe("");
+  });
+
+  test("clears a stale pending query when another navigation commits", () => {
+    rememberSearch("genre=Action");
+    clearPendingSearchIfCommitted(new URLSearchParams("studio=123"));
     expect(currentSearch()).toBe("");
   });
 
