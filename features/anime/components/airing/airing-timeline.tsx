@@ -109,7 +109,7 @@ export function AiringTimeline({
           <a
             href="/airing/calendar.ics"
             download
-            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-[2px] border border-border-soft bg-surface-1/20 px-3 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:border-signal/50 hover:text-foreground focus-ring"
+            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-[2px] border border-border-soft bg-surface-1/20 px-3 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:border-signal/50 hover:text-signal focus-ring"
           >
             <CalendarPlusIcon aria-hidden="true" className="size-3.5" />
             Calendar
@@ -130,7 +130,7 @@ export function AiringTimeline({
                   "relative inline-flex min-h-8 shrink-0 items-center rounded-[2px] px-2.5 font-mono text-[0.75rem] uppercase tracking-[0.12em] transition-colors before:absolute before:-inset-x-0.5 before:-inset-y-1.5 before:content-[''] focus-ring",
                   formatFilter === filter
                     ? "bg-signal text-signal-foreground"
-                    : "text-muted-foreground hover:bg-surface-1 hover:text-foreground",
+                    : "text-muted-foreground hover:bg-surface-1 hover:text-signal",
                 )}
               >
                 {formatFilterLabel(filter)}
@@ -140,7 +140,7 @@ export function AiringTimeline({
         </div>
       </div>
 
-      <Crossfade key={formatFilter} name="airing-lineup">
+      <Crossfade key={`${day}:${formatFilter}`} name="airing-lineup">
         {sorted.length === 0 ? (
           <EmptyState
             icon={CalendarIcon}

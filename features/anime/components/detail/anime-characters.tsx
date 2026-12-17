@@ -74,7 +74,7 @@ export function AnimeCharacters({
                   "min-h-8 rounded-[2px] px-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors focus-ring",
                   effectiveLanguage === value
                     ? "bg-signal text-signal-foreground"
-                    : "text-muted-foreground hover:text-foreground",
+                    : "text-muted-foreground hover:text-signal",
                 )}
               >
                 {formatStaffLanguage(value)}
@@ -198,7 +198,7 @@ export function AnimeCharacters({
             <button
               type="button"
               onClick={() => setExpanded(true)}
-              className="inline-flex min-h-10 items-center gap-2 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:text-foreground focus-ring"
+              className="inline-flex min-h-10 items-center gap-2 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:text-signal focus-ring"
             >
               <ChevronDownIcon className="size-3" />
               Show all {edges.length} characters
@@ -208,7 +208,7 @@ export function AnimeCharacters({
             <Link
               href={castHref}
               transitionTypes={["nav-forward"]}
-              className="inline-flex min-h-10 items-center font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+              className="inline-flex min-h-10 items-center font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring"
             >
               Full cast
             </Link>

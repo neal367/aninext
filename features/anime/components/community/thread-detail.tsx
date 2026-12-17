@@ -28,11 +28,13 @@ export async function ThreadDetailSection({ id, page }: { id: number | null; pag
   const created = formatReviewDate(thread.createdAt);
   const site = isSafeExternalUrl(thread.siteUrl) ? thread.siteUrl : undefined;
   const linkClass =
-    "font-mono text-[0.75rem] uppercase tracking-[0.12em] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring text-muted-foreground";
+    "font-mono text-[0.75rem] uppercase tracking-[0.12em] underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring text-muted-foreground";
+  const backLinkClass =
+    "font-mono text-[0.75rem] uppercase tracking-[0.12em] text-signal underline-offset-4 transition-colors hover:text-signal/80 hover:underline focus-ring";
 
   return (
     <div className="mx-auto w-full max-w-[980px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
-      <Link href={threadsHref()} transitionTypes={["nav-back"]} className={linkClass}>
+      <Link href={threadsHref()} transitionTypes={["nav-back"]} className={backLinkClass}>
         ← All threads
       </Link>
 
@@ -108,7 +110,7 @@ export async function ThreadDetailSection({ id, page }: { id: number | null; pag
                       <MediaImage src={cover} alt="" fill sizes="28px" className="object-cover" />
                     )}
                   </span>
-                  <span className="max-w-48 truncate font-mono text-[0.6875rem] text-muted-foreground transition-colors group-hover:text-foreground">
+                  <span className="max-w-48 truncate font-mono text-[0.6875rem] text-muted-foreground transition-colors group-hover:text-signal">
                     {getTitle(media.title)}
                   </span>
                 </Link>

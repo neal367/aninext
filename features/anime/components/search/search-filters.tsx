@@ -172,7 +172,7 @@ export function SearchFilters({ params }: { params: SearchParamsState }) {
                 page: 1,
               })}
               onClick={() => setOpen(false)}
-              className="ml-1 inline-flex min-h-9 items-center rounded-[2px] px-1 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+              className="ml-1 inline-flex min-h-9 items-center rounded-[2px] px-1 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring"
             >
               Clear
             </Link>

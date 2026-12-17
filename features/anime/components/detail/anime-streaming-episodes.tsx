@@ -84,7 +84,7 @@ function EpisodeList({
       {totalEpisodes !== undefined && totalEpisodes > episodes.length && (
         <Link
           href={episodesHref(mediaId)}
-          className="mt-2 inline-flex min-h-10 items-center px-1 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+          className="mt-2 inline-flex min-h-10 items-center px-1 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring"
         >
           All {totalEpisodes} episodes →
         </Link>

@@ -16,7 +16,7 @@ export function DetailAnchorNav({ items }: { items: readonly { id: string; label
           <a
             key={item.id}
             href={`#${item.id}`}
-            className="inline-flex min-h-9 shrink-0 items-center rounded-[2px] px-2.5 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:bg-surface-1 hover:text-foreground focus-ring"
+            className="inline-flex min-h-9 shrink-0 items-center rounded-[2px] px-2.5 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:bg-signal/10 hover:text-signal focus-ring"
           >
             {item.label}
           </a>

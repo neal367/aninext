@@ -14,6 +14,9 @@ import { join } from "node:path";
  *
  * Intentionally not listed:
  *   - `/airing` is a redirect (`instant = false`) and has no shell by design.
+ *   - `/airing/[day]` is a blocking dynamic route (`instant = false`): day
+ *     switches keep the old lineup on screen until the new day resolves
+ *     instead of flashing the full-page skeleton. Its layout header is static.
  *
  * No browser or e2e framework needed: the generated HTML *is* the shell.
  */
@@ -28,7 +31,6 @@ function shell(path: string, extraMarkers: readonly string[] = []) {
 const SHELLS = [
   // Dynamic route templates with unresolved params.
   shell("app/[facet]/[value].html", ['aria-label="Loading anime results"']),
-  shell("app/airing/[day].html", [">Schedule</h1>"]),
   shell("app/anime/[id].html", [
     'data-testid="anime-hero-skeleton"',
     'data-testid="anime-detail-skeleton"',

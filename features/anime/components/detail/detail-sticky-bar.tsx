@@ -116,8 +116,8 @@ export function DetailStickyBar({
                     className={cn(
                       "inline-flex min-h-9 shrink-0 items-center rounded-[2px] px-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors focus-ring",
                       active
-                        ? "bg-surface-1 text-foreground"
-                        : "text-muted-foreground hover:bg-surface-1 hover:text-foreground",
+                        ? "bg-signal/10 text-signal"
+                        : "text-muted-foreground hover:bg-signal/10 hover:text-signal",
                     )}
                   >
                     {item.label}

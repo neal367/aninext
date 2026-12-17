@@ -33,7 +33,7 @@ export function MediaSubpageHeader({
       <Link
         href={href}
         transitionTypes={["nav-back"]}
-        className="inline-flex min-h-9 items-center rounded-[2px] font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+        className="inline-flex min-h-9 items-center rounded-[2px] font-mono text-[0.75rem] uppercase tracking-[0.12em] text-signal underline-offset-4 transition-colors hover:text-signal/80 hover:underline focus-ring"
       >
         ← Back to {title}
       </Link>

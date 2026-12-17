@@ -113,7 +113,7 @@ function SiteHeaderContent() {
                 {...(active ? { "aria-current": "page" as const } : {})}
                 className={cn(
                   "relative whitespace-nowrap rounded-[2px] py-1 font-mono text-[0.75rem] uppercase tracking-[0.1em] transition-colors before:absolute before:-inset-x-1.5 before:-inset-y-3 before:content-[''] focus-ring lg:text-[0.8125rem] xl:tracking-[0.14em]",
-                  active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                  active ? "text-signal" : "text-muted-foreground hover:text-signal",
                 )}
               >
                 {item.label}
@@ -134,13 +134,13 @@ function SiteHeaderContent() {
             onClick={() => document.dispatchEvent(new CustomEvent("open-search"))}
             data-search-trigger
             aria-keyshortcuts="Control+K Meta+K /"
-            className="group flex h-11 w-11 items-center justify-center gap-2 rounded-[2px] text-muted-foreground transition-colors hover:text-foreground focus-ring md:h-10 md:w-auto md:justify-start md:px-0"
+            className="group flex h-11 w-11 items-center justify-center gap-2 rounded-[2px] text-muted-foreground transition-colors hover:text-signal focus-ring md:h-10 md:w-auto md:justify-start md:px-0"
           >
             <SearchIcon aria-hidden="true" className="size-4 md:hidden" strokeWidth={1.5} />
-            <span className="hidden h-9 items-center gap-2 rounded-full border border-border-soft bg-surface-1/60 px-3 text-[0.8125rem] text-muted-foreground transition-colors group-hover:border-signal/60 group-hover:text-foreground md:inline-flex md:w-44 lg:w-56 xl:w-64">
+            <span className="hidden h-9 items-center gap-2 rounded-full border border-border-soft bg-surface-1/60 px-3 text-[0.8125rem] text-muted-foreground transition-colors group-hover:border-signal/60 group-hover:text-signal md:inline-flex md:w-44 lg:w-56 xl:w-64">
               <SearchIcon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.5} />
               <span className="flex-1 truncate text-left">Search…</span>
-              <ShortcutKey className="shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
+              <ShortcutKey className="shrink-0 text-muted-foreground transition-colors group-hover:text-signal" />
             </span>
             <span className="sr-only">Search anime, manga, people, and studios</span>
           </button>
@@ -181,7 +181,7 @@ export function SiteHeaderFallback() {
             <Link
               key={item.href}
               href={item.href}
-              className="rounded-[2px] py-1 font-mono text-[0.75rem] uppercase tracking-[0.1em] text-muted-foreground transition-colors hover:text-foreground focus-ring lg:text-[0.8125rem] xl:tracking-[0.14em]"
+              className="rounded-[2px] py-1 font-mono text-[0.75rem] uppercase tracking-[0.1em] text-muted-foreground transition-colors hover:text-signal focus-ring lg:text-[0.8125rem] xl:tracking-[0.14em]"
             >
               {item.label}
             </Link>
@@ -192,10 +192,10 @@ export function SiteHeaderFallback() {
           <Link
             href="/search"
             aria-label="Search anime, manga, people, and studios"
-            className="flex h-11 w-11 items-center justify-center gap-2 rounded-[2px] text-muted-foreground transition-colors hover:text-foreground focus-ring md:h-10 md:w-auto md:justify-start md:px-0"
+            className="flex h-11 w-11 items-center justify-center gap-2 rounded-[2px] text-muted-foreground transition-colors hover:text-signal focus-ring md:h-10 md:w-auto md:justify-start md:px-0"
           >
             <SearchIcon aria-hidden="true" className="size-4 md:hidden" strokeWidth={1.5} />
-            <span className="hidden h-9 items-center gap-2 rounded-full border border-border-soft bg-surface-1/60 px-3 text-[0.8125rem] text-muted-foreground md:inline-flex md:w-44 lg:w-56 xl:w-64">
+            <span className="hidden h-9 items-center gap-2 rounded-full border border-border-soft bg-surface-1/60 px-3 text-[0.8125rem] text-muted-foreground transition-colors group-hover:border-signal/60 group-hover:text-signal md:inline-flex md:w-44 lg:w-56 xl:w-64">
               <SearchIcon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.5} />
               <span className="flex-1 truncate text-left">Search…</span>
             </span>

@@ -691,3 +691,31 @@ html[data-platform="mac"] .shortcut-mac {
 html[data-platform="mac"] .shortcut-other {
   display: none;
 }
+
+/* Auto-looping scroll rails: the duplicated marquee copy stays out of the DOM
+   layout (and tab order) until client setup has removed its focusable links
+   and switched the viewport to the compositor-driven transform track. Native
+   overflow scrolling stays available for manual rails and reduced motion. */
+.scroll-rail-clone {
+  display: none;
+}
+
+[data-scroll-rail-mode="transform"] {
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+[data-scroll-rail-mode="transform"] .scroll-rail-clone {
+  display: flex;
+}
+
+/* Duplicate cards must not emit duplicate view-transition names. */
+[data-scroll-rail-loop="ready"] .scroll-rail-clone * {
+  view-transition-name: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-scroll-rail-mode="transform"] .scroll-rail-clone {
+    display: none;
+  }
+}

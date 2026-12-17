@@ -27,8 +27,8 @@ export function CommunityNav({ active }: { active: "activity" | "reviews" | "thr
             className={cn(
               "relative -mb-px flex min-h-11 shrink-0 items-center rounded-t-[2px] px-3 pb-3 pt-2 font-mono text-[0.75rem] uppercase tracking-[0.14em] transition-colors focus-ring",
               isActive
-                ? "text-foreground"
-                : "text-muted-foreground hover:bg-surface-1/40 hover:text-foreground",
+                ? "text-signal"
+                : "text-muted-foreground hover:bg-surface-1/40 hover:text-signal",
             )}
           >
             {tab.label}

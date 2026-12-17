@@ -109,7 +109,7 @@ export function EntityHero({
             </p>
           )}
           {description && (
-            <p className="mt-4 line-clamp-4 max-w-3xl text-[0.95rem] leading-7 text-pretty text-muted-foreground">
+            <p className="mt-4 max-w-3xl text-[0.95rem] leading-7 text-pretty text-muted-foreground">
               {description}
             </p>
           )}
@@ -138,7 +138,7 @@ export function EntityHero({
                 href={safeSite}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-10 items-center gap-2 rounded-[2px] border border-border-soft px-3 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:border-signal/60 hover:text-foreground focus-ring"
+                className="inline-flex min-h-10 items-center gap-2 rounded-[2px] border border-border-soft px-3 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:border-signal/60 hover:text-signal focus-ring"
               >
                 <ExternalLinkIcon className="size-3" /> AniList profile
               </a>

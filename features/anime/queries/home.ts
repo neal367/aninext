@@ -24,17 +24,17 @@ const HOME_FEED_QUERY = `
   query HomeFeed(
     $season: MediaSeason, $seasonYear: Int, $airingStart: Int, $airingEnd: Int
   ) {
-    trending: Page(page: 1, perPage: 7) {
+    trending: Page(page: 1, perPage: 12) {
       media(type: ANIME, sort: [TRENDING_DESC], isAdult: false) {
         ${MEDIA_CARD_FIELDS}
       }
     }
-    popular: Page(page: 1, perPage: 5) {
+    popular: Page(page: 1, perPage: 10) {
       media(type: ANIME, sort: [POPULARITY_DESC], season: $season, seasonYear: $seasonYear, isAdult: false) {
         ${MEDIA_CARD_FIELDS}
       }
     }
-    upcoming: Page(page: 1, perPage: 4) {
+    upcoming: Page(page: 1, perPage: 8) {
       media(type: ANIME, status: NOT_YET_RELEASED, sort: [POPULARITY_DESC], isAdult: false) {
         ${MEDIA_SUMMARY_FIELDS}
       }
@@ -44,12 +44,12 @@ const HOME_FEED_QUERY = `
         ${MEDIA_SUMMARY_FIELDS}
       }
     }
-    mangaTrending: Page(page: 1, perPage: 5) {
+    mangaTrending: Page(page: 1, perPage: 10) {
       media(type: MANGA, sort: [TRENDING_DESC], isAdult: false) {
         ${MEDIA_CARD_FIELDS}
       }
     }
-    reviews: Page(page: 1, perPage: 4) {
+    reviews: Page(page: 1, perPage: 6) {
       reviews(sort: [RATING_DESC]) {
         id
         summary

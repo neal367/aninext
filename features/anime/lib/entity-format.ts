@@ -1,4 +1,6 @@
-import type { FuzzyDate, HeightInfo } from "../types/anime";
+import { formatSeasonLabel } from "./season";
+
+import type { FuzzyDate, HeightInfo, MediaSeason } from "../types/anime";
 
 const compactNumber = new Intl.NumberFormat("en-US", {
   notation: "compact",
@@ -33,6 +35,74 @@ export function formatFuzzyDate(date: FuzzyDate | undefined): string | undefined
   }
   if (month) return date.year ? `${month} ${date.year}` : month;
   return date.year ? String(date.year) : undefined;
+}
+
+export interface MediaReleaseInput {
+  status?: string | undefined;
+  startDate?: FuzzyDate | undefined;
+  endDate?: FuzzyDate | undefined;
+  season?: MediaSeason | undefined;
+  seasonYear?: number | undefined;
+}
+
+/**
+ * Human-readable release/publication status for detail metadata.
+ *
+ * Upcoming titles often carry an endDate without a startDate; prefixing that
+ * date with "Ended" (the old hero behaviour) contradicted "Not yet released".
+ * Upcoming entries now read as expectations, running entries stay open-ended,
+ * and finished entries use the start/end span when both are known.
+ */
+export function formatMediaRelease(media: MediaReleaseInput): string | undefined {
+  const start = formatFuzzyDate(media.startDate);
+  const end = formatFuzzyDate(media.endDate);
+
+  if (media.status === "NOT_YET_RELEASED") {
+    const season =
+      media.season && media.seasonYear
+        ? `${formatSeasonLabel(media.season)} ${media.seasonYear}`
+        : undefined;
+    const expected =
+      (media.startDate?.month !== undefined ? start : undefined) ??
+      season ??
+      start ??
+      end ??
+      (media.seasonYear ? String(media.seasonYear) : undefined);
+    return expected ? `Expected ${expected}` : "TBA";
+  }
+
+  if (start && end) return start === end ? start : `${start} – ${end}`;
+  if (start) return media.status === "RELEASING" ? `${start} – present` : start;
+  return end;
+}
+
+function formatUnitCount(
+  count: number | undefined,
+  singular: string,
+  plural: string,
+): string | undefined {
+  if (!count) return undefined;
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
+export function formatEpisodeCount(count: number | undefined): string | undefined {
+  return formatUnitCount(count, "episode", "episodes");
+}
+
+export function formatChapterCount(count: number | undefined): string | undefined {
+  return formatUnitCount(count, "chapter", "chapters");
+}
+
+export function formatVolumeCount(count: number | undefined): string | undefined {
+  return formatUnitCount(count, "volume", "volumes");
+}
+
+export function formatRuntime(minutes: number | undefined): string | undefined {
+  if (!minutes || minutes <= 0) return undefined;
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  return remainder === 0 ? `${hours}h` : `${hours}h ${remainder}m`;
 }
 
 /** `[start, end?]` as a readable activity span. */

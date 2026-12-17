@@ -127,7 +127,7 @@ function UserLists({
             scroll={false}
             {...(params.sort === tab.value ? { "aria-current": "page" as const } : {})}
             className={cn(
-              "font-mono text-[0.6875rem] uppercase tracking-[0.1em] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring",
+              "font-mono text-[0.6875rem] uppercase tracking-[0.1em] underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring",
               params.sort === tab.value ? "text-signal" : "text-muted-foreground",
             )}
           >
@@ -166,7 +166,7 @@ function UserLists({
             <Link
               href={userListHref(name, { ...params, page: params.page - 1 })}
               transitionTypes={["nav-back"]}
-              className="inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+              className="inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring"
             >
               Previous
             </Link>
@@ -178,7 +178,7 @@ function UserLists({
             <Link
               href={userListHref(name, { ...params, page: params.page + 1 })}
               transitionTypes={["nav-forward"]}
-              className="inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+              className="inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring"
             >
               Next
             </Link>

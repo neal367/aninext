@@ -18,7 +18,7 @@ export function AnimeStaff({ edges }: { edges: StaffEdge[] }) {
   "use memo";
   const [expanded, setExpanded] = useState(false);
 
-  if (edges.length === 0) return <EmptyState icon={UserIcon} title="No staff" />;
+  if (edges.length === 0) return <EmptyState compact icon={UserIcon} title="No staff" />;
 
   const visible = expanded ? edges : edges.slice(0, INITIAL_ROWS);
   const seenStaff = new Set<number>();
@@ -33,13 +33,7 @@ export function AnimeStaff({ edges }: { edges: StaffEdge[] }) {
           const avatar = (
             <div className="relative size-10 shrink-0 overflow-hidden rounded-full bg-surface-2">
               {image ? (
-                <MediaImage
-                  src={image}
-                  alt={edge.node.name.full}
-                  fill
-                  sizes="40px"
-                  className="object-cover"
-                />
+                <MediaImage src={image} alt="" fill sizes="40px" className="object-cover" />
               ) : (
                 <span className="flex size-full items-center justify-center font-mono text-[0.8125rem] text-muted-foreground">
                   {edge.node.name.full.charAt(0)}
@@ -77,7 +71,7 @@ export function AnimeStaff({ edges }: { edges: StaffEdge[] }) {
         <button
           type="button"
           onClick={() => setExpanded(true)}
-          className="mt-3 inline-flex min-h-9 items-center gap-2 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:text-foreground focus-ring"
+          className="mt-3 inline-flex min-h-9 items-center gap-2 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:text-signal focus-ring"
         >
           <ChevronDownIcon className="size-3" />
           Show all {edges.length} staff

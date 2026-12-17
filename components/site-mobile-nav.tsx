@@ -58,7 +58,7 @@ function SiteMobileNavFallback() {
         <Link
           key={href}
           href={href}
-          className="flex-auto flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[2px] font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground focus-ring"
+          className="flex-auto flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[2px] font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground transition-colors hover:text-signal focus-ring"
         >
           <Icon aria-hidden="true" className="size-4" strokeWidth={1.4} />
           {label}
@@ -67,7 +67,7 @@ function SiteMobileNavFallback() {
       <Link
         href="/search"
         aria-label="Search anime, manga, people, and studios"
-        className="flex-auto flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[2px] font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground focus-ring"
+        className="flex-auto flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[2px] font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground transition-colors hover:text-signal focus-ring"
       >
         <SearchIcon aria-hidden="true" className="size-4" strokeWidth={1.4} />
         Search
@@ -124,7 +124,7 @@ function SiteMobileNavContent() {
             {...(active ? { "aria-current": "page" as const } : {})}
             className={cn(
               "relative flex-auto flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[2px] font-mono text-[0.6875rem] uppercase tracking-[0.08em] transition-colors focus-ring",
-              active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+              active ? "text-signal" : "text-muted-foreground hover:text-signal",
             )}
           >
             {active && <span aria-hidden="true" className="absolute top-0 h-px w-7 bg-signal" />}
@@ -142,7 +142,7 @@ function SiteMobileNavContent() {
         {...(searchActive ? { "aria-current": "page" as const } : {})}
         className={cn(
           "relative flex-auto flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[2px] font-mono text-[0.6875rem] uppercase tracking-[0.08em] transition-colors focus-ring",
-          searchActive ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+          searchActive ? "text-signal" : "text-muted-foreground hover:text-signal",
         )}
       >
         {searchActive && <span aria-hidden="true" className="absolute top-0 h-px w-7 bg-signal" />}

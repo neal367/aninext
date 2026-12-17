@@ -30,9 +30,9 @@ export function MediaLinks({ links }: { links: MediaExternalLink[] | undefined }
                 <Image
                   src={favicon}
                   alt=""
-                  width={14}
-                  height={14}
-                  className="size-3.5 shrink-0 rounded-[2px]"
+                  width={16}
+                  height={16}
+                  className="size-4 shrink-0 rounded-[2px]"
                   unoptimized
                 />
               ) : (

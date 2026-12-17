@@ -1,19 +1,11 @@
 import Link from "next/link";
 
-import { formatFuzzyDate } from "@/features/anime/lib/entity-format";
+import { formatMediaRelease } from "@/features/anime/lib/entity-format";
 import { formatCountry, formatSource } from "@/features/anime/lib/labels";
 import { stripHtml } from "@/features/anime/lib/media-helpers";
 import { staffHref } from "@/lib/routes";
 
 import type { Media, StaffEdge } from "@/features/anime/types/anime";
-
-function publicationRange(media: Media): string | undefined {
-  const start = formatFuzzyDate(media.startDate);
-  const end = formatFuzzyDate(media.endDate);
-  if (start && end) return `${start} – ${end}`;
-  if (start) return media.status === "RELEASING" ? `${start} – present` : start;
-  return end;
-}
 
 /**
  * The full synopsis and publication facts for a manga entry. The hero clamps
@@ -23,7 +15,7 @@ function publicationRange(media: Media): string | undefined {
 export function MangaAbout({ media, authors }: { media: Media; authors: StaffEdge[] }) {
   const description = stripHtml(media.description);
   const details = [
-    { label: "Published", value: publicationRange(media) },
+    { label: "Published", value: formatMediaRelease(media) },
     { label: "Chapters", value: media.chapters ? String(media.chapters) : undefined },
     { label: "Volumes", value: media.volumes ? String(media.volumes) : undefined },
     {

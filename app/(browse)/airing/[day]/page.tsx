@@ -2,12 +2,9 @@ import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { PageTransition, RevealSuspense } from "@/components/ui/crossfade";
+import { PageTransition } from "@/components/ui/crossfade";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
-import {
-  AiringDayView,
-  AiringDayViewSkeleton,
-} from "@/features/anime/components/airing/airing-day-view";
+import { AiringDayView } from "@/features/anime/components/airing/airing-day-view";
 import {
   isAiringDayWithinWindow,
   parseAiringFormat,
@@ -17,6 +14,8 @@ import {
 import { todayInOffset } from "@/lib/date";
 
 import type { Metadata, Route } from "next";
+
+export const instant = false;
 
 export async function generateMetadata({
   params,
@@ -36,22 +35,13 @@ export async function generateMetadata({
   };
 }
 
-export default function AiringDayPage({
-  params,
-  searchParams,
-}: Pick<PageProps<"/airing/[day]">, "params" | "searchParams">) {
-  return (
-    <PageTransition>
-      <ErrorBoundary title="Airing schedule failed to load">
-        <RevealSuspense fallback={<AiringDayViewSkeleton />}>
-          <AiringDayResolver params={params} searchParams={searchParams} />
-        </RevealSuspense>
-      </ErrorBoundary>
-    </PageTransition>
-  );
-}
-
-async function AiringDayResolver({
+/**
+ * Day requests resolve before rendering so switching days blocks the route
+ * transition instead of flashing the full-page skeleton shell. The old lineup
+ * stays on screen until the new day is ready, then only the day rail highlight
+ * and the crossfaded lineup sections update.
+ */
+export default async function AiringDayPage({
   params,
   searchParams,
 }: Pick<PageProps<"/airing/[day]">, "params" | "searchParams">) {
@@ -73,5 +63,12 @@ async function AiringDayResolver({
     const query = legacy.toString();
     redirect(`/airing/${day}${query ? `?${query}` : ""}` as Route);
   }
-  return <AiringDayView day={day} offsetMinutes={resolvedOffset} formatFilter={formatFilter} />;
+
+  return (
+    <PageTransition>
+      <ErrorBoundary title="Airing schedule failed to load">
+        <AiringDayView day={day} offsetMinutes={resolvedOffset} formatFilter={formatFilter} />
+      </ErrorBoundary>
+    </PageTransition>
+  );
 }

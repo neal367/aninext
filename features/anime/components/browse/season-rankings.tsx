@@ -64,7 +64,7 @@ export function SeasonRankingsContent({
               className={
                 mediaType === type
                   ? "inline-flex min-h-8 items-center rounded-[2px] bg-signal px-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-signal-foreground transition-colors focus-ring"
-                  : "inline-flex min-h-8 items-center rounded-[2px] px-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:text-foreground focus-ring"
+                  : "inline-flex min-h-8 items-center rounded-[2px] px-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:text-signal focus-ring"
               }
             >
               {type === "ANIME" ? "Anime" : "Manga"}
@@ -76,7 +76,7 @@ export function SeasonRankingsContent({
             href={rankingsHref(previous.season, previous.seasonYear, mediaType)}
             scroll={false}
             transitionTypes={["nav-back"]}
-            className="underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+            className="text-signal underline-offset-4 transition-colors hover:text-signal/80 hover:underline focus-ring"
           >
             ← {formatSeasonLabel(previous.season)} {previous.seasonYear}
           </Link>
@@ -84,7 +84,7 @@ export function SeasonRankingsContent({
             href={rankingsHref(next.season, next.seasonYear, mediaType)}
             scroll={false}
             transitionTypes={["nav-forward"]}
-            className="underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+            className="text-signal underline-offset-4 transition-colors hover:text-signal/80 hover:underline focus-ring"
           >
             {formatSeasonLabel(next.season)} {next.seasonYear} →
           </Link>

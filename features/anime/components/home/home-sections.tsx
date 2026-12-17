@@ -1,6 +1,8 @@
 import Link from "next/link";
 
+import { AutoScrollList } from "@/components/ui/auto-scroll-list";
 import { MediaImage } from "@/components/ui/media-image";
+import { ScrollRail } from "@/components/ui/scroll-rail";
 import { ViewAllLink } from "@/components/ui/view-all-link";
 import { getMediaCover, getMediaMetaLine, getMediaTitle } from "@/features/anime/lib/media-helpers";
 import { collectionHref, mediaHref } from "@/lib/routes";
@@ -20,7 +22,7 @@ export function TrendingIndex({ items }: { items: Media[] }) {
 
   const lead = items[0];
   if (!lead) return null;
-  const rest = items.slice(1, 7);
+  const rest = items.slice(1);
 
   return (
     <section aria-labelledby="trending">
@@ -42,7 +44,7 @@ export function TrendingIndex({ items }: { items: Media[] }) {
           className="min-h-[420px] lg:min-h-[560px]"
         />
 
-        <ol className="space-y-0.5">
+        <AutoScrollList label="Trending titles" className="h-[420px] lg:h-[560px]">
           {rest.map((item, index) => {
             const title = getMediaTitle(item);
             const cover = getMediaCover(item, "medium");
@@ -51,7 +53,7 @@ export function TrendingIndex({ items }: { items: Media[] }) {
                 <Link
                   href={mediaHref(item)}
                   transitionTypes={["nav-forward"]}
-                  className="group flex items-center gap-4 py-4 focus-ring"
+                  className="group flex items-center gap-4 rounded-[2px] px-1 py-4 focus-ring"
                 >
                   <span className="w-6 shrink-0 font-mono text-[0.8125rem] tabular-nums text-muted-foreground">
                     {String(index + 2).padStart(2, "0")}
@@ -86,13 +88,13 @@ export function TrendingIndex({ items }: { items: Media[] }) {
               </li>
             );
           })}
-        </ol>
+        </AutoScrollList>
       </div>
     </section>
   );
 }
 
-/** 02 — one large poster and four quiet covers. */
+/** 02 — one highlight poster beside a horizontally looping season rail. */
 export function SeasonMosaic({
   title,
   href,
@@ -122,18 +124,71 @@ export function SeasonMosaic({
         title={title}
         action={<ViewAllLink href={href}>{actionLabel}</ViewAllLink>}
       />
-      <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-4 sm:gap-x-5 2xl:grid-cols-[3fr_repeat(4,1fr)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.02fr)_minmax(0,1.38fr)] lg:items-stretch lg:gap-8">
         <PosterHero
           media={lead}
-          sizes="(min-width: 1536px) 42vw, (min-width: 640px) 90vw, 100vw"
+          sizes="(min-width: 1024px) 44vw, 100vw"
           titleClassName="text-2xl leading-[1.05] tracking-[-0.03em] sm:text-3xl"
-          className="col-span-2 aspect-[16/9] sm:col-span-4 lg:aspect-[21/9] 2xl:col-span-1 2xl:aspect-auto 2xl:min-h-[420px]"
+          className="aspect-[16/9] sm:aspect-[21/9] lg:aspect-auto lg:min-h-[440px]"
         />
 
-        {rest.slice(0, 4).map((item) => (
-          <MediaCard key={item.id} media={item} />
-        ))}
+        <ScrollRail label={`${title} titles`} autoLoop className="self-center">
+          {rest.slice(0, 9).map((item) => (
+            <div
+              key={item.id}
+              className="w-[42vw] max-w-[196px] shrink-0 snap-start sm:w-48 lg:w-52"
+            >
+              <MediaCard
+                media={item}
+                viewTransition
+                sizes="(min-width: 1024px) 208px, (min-width: 640px) 192px, 42vw"
+              />
+            </div>
+          ))}
+        </ScrollRail>
       </div>
+    </section>
+  );
+}
+
+/** 05 — a horizontal poster rail for visual browsing. */
+export function PosterRail({
+  title,
+  href,
+  items,
+  id,
+  index,
+  actionLabel,
+}: {
+  title: string;
+  href: Route<string>;
+  items: Media[];
+  id: string;
+  index: string;
+  actionLabel: string;
+}) {
+  "use memo";
+  if (items.length === 0) return null;
+
+  return (
+    <section aria-labelledby={id}>
+      <SectionHeader
+        id={id}
+        index={index}
+        title={title}
+        action={<ViewAllLink href={href}>{actionLabel}</ViewAllLink>}
+      />
+      <ScrollRail label={`${title} titles`} bleed autoLoop>
+        {items.map((item) => (
+          <div key={item.id} className="w-[42vw] max-w-[196px] shrink-0 snap-start sm:w-48 lg:w-52">
+            <MediaCard
+              media={item}
+              viewTransition
+              sizes="(min-width: 1024px) 208px, (min-width: 640px) 192px, 42vw"
+            />
+          </div>
+        ))}
+      </ScrollRail>
     </section>
   );
 }

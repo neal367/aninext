@@ -66,7 +66,7 @@ export function HeroInfo({ media }: { media: Media }) {
         <Link
           href={animeHref(media.id, title)}
           transitionTypes={["nav-forward"]}
-          className="group inline-flex min-h-10 items-center gap-2 font-mono text-[0.875rem] uppercase tracking-[0.16em] text-foreground focus-ring-wide"
+          className="group inline-flex min-h-10 items-center gap-2 font-mono text-[0.875rem] uppercase tracking-[0.16em] text-foreground transition-colors hover:text-signal focus-ring-wide"
         >
           Open title
           <ArrowRightIcon className="size-3.5 transition-transform duration-300 group-hover:translate-x-1" />
@@ -76,7 +76,7 @@ export function HeroInfo({ media }: { media: Media }) {
             href={`https://www.youtube.com/watch?v=${media.trailer.id}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-10 items-center gap-2 font-mono text-[0.875rem] uppercase tracking-[0.16em] text-muted-foreground transition-colors hover:text-foreground focus-ring-wide"
+            className="inline-flex min-h-10 items-center gap-2 font-mono text-[0.875rem] uppercase tracking-[0.16em] text-muted-foreground transition-colors hover:text-signal focus-ring-wide"
           >
             <PlayIcon className="size-3 fill-current" />
             Trailer

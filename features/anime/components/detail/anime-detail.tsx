@@ -30,6 +30,12 @@ import { AnimeStats, AnimeStatsSkeleton } from "./anime-stats";
 import { AnimeStreamingEpisodes, AnimeStreamingEpisodesSkeleton } from "./anime-streaming-episodes";
 import { AnimeTags, AnimeTagsSkeleton } from "./anime-tags";
 import { AnimeTrailer, AnimeTrailerSkeleton } from "./anime-trailer";
+import {
+  DetailSidebar,
+  detailSidebarActionClass,
+  detailSidebarSectionClass,
+  DetailSidebarSection,
+} from "./detail-sidebar";
 import { DetailStickyBar } from "./detail-sticky-bar";
 import { MediaLinks } from "./media-links";
 
@@ -74,6 +80,7 @@ function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAnimePageB
   );
   const anchorItems = [
     ...(hasWatch ? [{ id: "watch", label: "Watch" }] : []),
+    ...(hasAiring ? [{ id: "schedule", label: "Schedule" }] : []),
     { id: "characters", label: "Characters" },
     { id: "reviews", label: "Reviews" },
     { id: "more-like-this", label: "More like this" },
@@ -135,7 +142,7 @@ function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAnimePageB
                 <Link
                   href={mediaReviewsHref(media)}
                   transitionTypes={["nav-forward"]}
-                  className="inline-flex min-h-9 items-center rounded-[2px] font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+                  className="inline-flex min-h-9 items-center rounded-[2px] font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring"
                 >
                   All reviews
                 </Link>
@@ -156,7 +163,7 @@ function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAnimePageB
                 <Link
                   href={recommendationsHref(media.id)}
                   transitionTypes={["nav-forward"]}
-                  className="inline-flex min-h-9 items-center rounded-[2px] font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+                  className="inline-flex min-h-9 items-center rounded-[2px] font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring"
                 >
                   All recommendations
                 </Link>
@@ -170,78 +177,69 @@ function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAnimePageB
           </section>
         </div>
 
-        <aside className="min-w-0 space-y-6">
+        <DetailSidebar>
           {hasAiring && (
-            <section
-              aria-label="Airing schedule"
-              className="rounded-[3px] border border-border-soft/60 bg-surface-1/15 p-5 sm:p-6"
-            >
+            <DetailSidebarSection id="schedule" title="Next episodes">
               <ErrorBoundary title="Schedule failed to load">
                 <Suspense fallback={<AnimeAiringScheduleSkeleton />}>
                   <AnimeAiringSchedule nodes={airingSchedule} mediaId={media.id} />
                 </Suspense>
               </ErrorBoundary>
-            </section>
+            </DetailSidebarSection>
           )}
 
           {hasStats && (
-            <section aria-labelledby="stats" className={sectionPanel}>
-              <SectionHeader id="stats" title="Stats" />
+            <DetailSidebarSection id="stats" title="Stats">
               <AnimeStats media={media} />
-            </section>
+            </DetailSidebarSection>
           )}
 
-          <section aria-labelledby="related" className={sectionPanel}>
-            <SectionHeader
-              id="related"
-              title="Related"
-              action={
-                <Link
-                  href={franchiseHref(media.id)}
-                  transitionTypes={["nav-forward"]}
-                  className="inline-flex min-h-9 items-center rounded-[2px] font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
-                >
-                  Watch order
-                </Link>
-              }
-            />
+          <DetailSidebarSection
+            id="related"
+            title="Related"
+            action={
+              <Link
+                href={franchiseHref(media.id)}
+                transitionTypes={["nav-forward"]}
+                className={detailSidebarActionClass}
+              >
+                Watch order
+              </Link>
+            }
+          >
             <ErrorBoundary title="Related anime failed to load">
               <Suspense fallback={<AnimeRelationsSkeleton />}>
                 <AnimeRelations edges={relations} />
               </Suspense>
             </ErrorBoundary>
-          </section>
+          </DetailSidebarSection>
 
-          <section aria-labelledby="staff" className={sectionPanel}>
-            <SectionHeader id="staff" title="Staff" />
+          <DetailSidebarSection id="staff" title="Staff">
             <ErrorBoundary title="Staff failed to load">
               <Suspense fallback={<AnimeStaffSkeleton />}>
                 <AnimeStaff edges={staff} />
               </Suspense>
             </ErrorBoundary>
-          </section>
+          </DetailSidebarSection>
 
           {hasTags && (
-            <section aria-labelledby="tags" className={sectionPanel}>
-              <SectionHeader id="tags" title="Tags" />
+            <DetailSidebarSection id="tags" title="Tags">
               <AnimeTags tags={media.tags ?? []} />
-            </section>
+            </DetailSidebarSection>
           )}
 
           {hasGenres && (
-            <section aria-labelledby="genres" className={sectionPanel}>
-              <SectionHeader id="genres" title="Genres" />
+            <DetailSidebarSection id="genres" title="Genres">
               <GenreList genres={media.genres} />
-            </section>
+            </DetailSidebarSection>
           )}
 
           {hasLinks && (
-            <section aria-labelledby="links" className={sectionPanel}>
-              <SectionHeader id="links" title="Links" />
+            <DetailSidebarSection id="links" title="Links">
               <MediaLinks links={media.externalLinks} />
-            </section>
+            </DetailSidebarSection>
           )}
-        </aside>
+        </DetailSidebar>
       </div>
     </div>
   );
@@ -287,35 +285,38 @@ export function AnimeDetailSkeleton() {
           </section>
         </div>
 
-        <aside className="min-w-0 space-y-12 lg:border-l lg:border-border-soft lg:pl-8">
-          <section aria-label="Airing schedule">
+        <DetailSidebar>
+          <section aria-label="Next episodes" className={detailSidebarSectionClass}>
+            <div className="mb-3.5">
+              <div className="shimmer h-6 w-32 rounded-[2px]" />
+            </div>
             <AnimeAiringScheduleSkeleton />
           </section>
-          <section aria-label="Stats">
-            <div className="mb-5">
-              <div className="shimmer h-7 w-20 rounded-[2px]" />
+          <section aria-label="Stats" className={detailSidebarSectionClass}>
+            <div className="mb-3.5">
+              <div className="shimmer h-6 w-20 rounded-[2px]" />
             </div>
             <AnimeStatsSkeleton />
           </section>
-          <section aria-label="Related anime">
-            <div className="mb-5">
-              <div className="shimmer h-7 w-24 rounded-[2px]" />
+          <section aria-label="Related anime" className={detailSidebarSectionClass}>
+            <div className="mb-3.5">
+              <div className="shimmer h-6 w-24 rounded-[2px]" />
             </div>
             <AnimeRelationsSkeleton />
           </section>
-          <section aria-label="Staff">
-            <div className="mb-5">
-              <div className="shimmer h-7 w-20 rounded-[2px]" />
+          <section aria-label="Staff" className={detailSidebarSectionClass}>
+            <div className="mb-3.5">
+              <div className="shimmer h-6 w-20 rounded-[2px]" />
             </div>
             <AnimeStaffSkeleton />
           </section>
-          <section aria-label="Tags">
-            <div className="mb-5">
-              <div className="shimmer h-7 w-16 rounded-[2px]" />
+          <section aria-label="Tags" className={detailSidebarSectionClass}>
+            <div className="mb-3.5">
+              <div className="shimmer h-6 w-16 rounded-[2px]" />
             </div>
             <AnimeTagsSkeleton />
           </section>
-        </aside>
+        </DetailSidebar>
       </div>
     </div>
   );

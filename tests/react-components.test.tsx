@@ -3,6 +3,7 @@ import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { ErrorBoundary, InlineErrorBoundary } from "@/components/ui/error-boundary";
 import { CollectionNav } from "@/features/anime/components/browse/collection-nav";
 import { AnimeCharacters } from "@/features/anime/components/detail/anime-characters";
+import { AnimeRecommendations } from "@/features/anime/components/detail/anime-recommendations";
 import { HeroCarousel } from "@/features/anime/components/home/hero-carousel";
 import { StaffCredits } from "@/features/anime/components/people/staff-credits";
 import { MediaCard } from "@/features/anime/components/shared/media-card";
@@ -212,6 +213,74 @@ describe("StaffCredits", () => {
     });
     expect((await findAllByText("Direction credit")).length).toBeGreaterThan(0);
     expect(getByRole("button", { name: /Production/ }).getAttribute("aria-pressed")).toBe("true");
+  });
+});
+
+describe("AnimeRecommendations", () => {
+  const media: Media = {
+    id: 22,
+    title: { english: "Hunter x Hunter (2011)" },
+    coverImage: {
+      medium: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/22.jpg",
+      large: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/22.jpg",
+    },
+    genres: [],
+    format: "TV",
+    seasonYear: 2011,
+  };
+
+  test("shows the empty state when every recommendation points to a removed title", () => {
+    const { getByText, queryByRole } = rtl.render(
+      <AnimeRecommendations nodes={[{ mediaRecommendation: null, rating: 12 }]} />,
+    );
+    expect(getByText("No recommendations yet")).toBeTruthy();
+    expect(queryByRole("region", { name: "Recommended titles" })).toBeNull();
+  });
+
+  test("deduplicates recommendations and labels votes and author clearly", () => {
+    const originalMatchMedia = window.matchMedia;
+    const originalRaf = globalThis.requestAnimationFrame;
+    const originalCancelRaf = globalThis.cancelAnimationFrame;
+    const originalWindowRaf = window.requestAnimationFrame;
+    const originalWindowCancelRaf = window.cancelAnimationFrame;
+    const raf = () => 1;
+    window.matchMedia = () => ({
+      matches: false,
+      media: "",
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    });
+    globalThis.requestAnimationFrame = raf;
+    globalThis.cancelAnimationFrame = () => {};
+    window.requestAnimationFrame = raf;
+    window.cancelAnimationFrame = () => {};
+    try {
+      const { container, getByTitle } = rtl.render(
+        <AnimeRecommendations
+          nodes={[
+            { mediaRecommendation: media, rating: 2219, user: { id: 1, name: "Kaizo" } },
+            { mediaRecommendation: media, rating: 10, user: { id: 2, name: "Other" } },
+            { mediaRecommendation: null, rating: 4 },
+          ]}
+        />,
+      );
+      expect(getByTitle("2,219 recommendation votes")).toBeTruthy();
+      expect(getByTitle("Recommended by Kaizo")).toBeTruthy();
+      expect(container.querySelectorAll("article, [data-slot='card-preview']")).toHaveLength(0);
+      expect(container.textContent).toContain("recommendation votes");
+      expect(container.textContent).not.toContain("recommend ·");
+      expect(container.textContent?.match(/Hunter x Hunter/g)?.length).toBe(1);
+    } finally {
+      window.matchMedia = originalMatchMedia;
+      globalThis.requestAnimationFrame = originalRaf;
+      globalThis.cancelAnimationFrame = originalCancelRaf;
+      window.requestAnimationFrame = originalWindowRaf;
+      window.cancelAnimationFrame = originalWindowCancelRaf;
+    }
   });
 });
 

@@ -53,7 +53,7 @@ function ReviewPage({ review }: { review: Review }) {
       <Link
         href="/reviews"
         transitionTypes={["nav-back"]}
-        className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+        className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-signal underline-offset-4 transition-colors hover:text-signal/80 hover:underline focus-ring"
       >
         ← All reviews
       </Link>
@@ -148,7 +148,7 @@ function ReviewPage({ review }: { review: Review }) {
         {media && (
           <Link
             href={mediaHref(media)}
-            className="underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+            className="text-signal underline-offset-4 transition-colors hover:text-signal/80 hover:underline focus-ring"
           >
             Back to {title}
           </Link>

@@ -23,12 +23,12 @@ export function AnimeAiringScheduleList({ nodes }: { nodes: AiringScheduleNode[]
         >
           <span className="flex items-center gap-2 font-mono text-[0.8125rem] uppercase tracking-[0.1em] text-foreground">
             <span className="size-1 rounded-full bg-signal" />
-            Ep {node.episode}
+            Episode {node.episode}
           </span>
           <LocalTime
             timestamp={node.airingAt}
             format="date-time"
-            className="font-mono text-[0.8125rem] tabular-nums text-muted-foreground"
+            className="shrink-0 font-mono text-[0.75rem] tabular-nums text-muted-foreground"
           />
         </div>
       ))}

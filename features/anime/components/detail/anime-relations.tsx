@@ -18,7 +18,7 @@ function typeLabel(type: string | undefined): string | undefined {
 
 export function AnimeRelations({ edges }: { edges: RelationEdge[] }) {
   if (edges.length === 0) {
-    return <EmptyState icon={LinkIcon} title="No related titles" />;
+    return <EmptyState compact icon={LinkIcon} title="No related titles" />;
   }
 
   return (
@@ -54,7 +54,7 @@ export function AnimeRelations({ edges }: { edges: RelationEdge[] }) {
               {cover ? (
                 <MediaImage
                   src={cover}
-                  alt={title}
+                  alt=""
                   fill
                   sizes="32px"
                   className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none"

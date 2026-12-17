@@ -41,7 +41,7 @@ export function SearchTypeTabs({ params }: { params: SearchParamsState }) {
             {...(active ? { "aria-current": "page" as const } : {})}
             className={cn(
               "relative flex min-h-11 shrink-0 items-center rounded-t-[2px] pb-2.5 pt-1 font-mono text-[0.75rem] uppercase tracking-[0.14em] transition-colors focus-ring",
-              active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+              active ? "text-signal" : "text-muted-foreground hover:text-signal",
             )}
           >
             {tab.label}

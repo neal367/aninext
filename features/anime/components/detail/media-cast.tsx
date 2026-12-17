@@ -28,7 +28,7 @@ export async function MediaCastSection({
   if (!media) notFound();
   const totalPages = Math.max(1, Math.ceil(pageInfo.total / 50));
   const linkClass =
-    "inline-flex min-h-9 items-center rounded-[2px] font-mono text-[0.75rem] uppercase tracking-[0.12em] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring text-muted-foreground";
+    "inline-flex min-h-9 items-center rounded-[2px] font-mono text-[0.75rem] uppercase tracking-[0.12em] underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring text-muted-foreground";
 
   return (
     <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">

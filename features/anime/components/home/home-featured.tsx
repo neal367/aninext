@@ -12,9 +12,9 @@ import { collectionHref } from "@/lib/routes";
 
 import { AiringHomeSection } from "./airing-home-section";
 import { HeroCarousel } from "./hero-carousel";
-import { GenreIndex, RankingList, UpcomingStrip } from "./home-lists";
+import { GenreIndex, RankingList, UpcomingRail } from "./home-lists";
 import { HomeReviews } from "./home-reviews";
-import { SeasonMosaic, TrendingIndex } from "./home-sections";
+import { PosterRail, SeasonMosaic, TrendingIndex } from "./home-sections";
 
 export function HomeFeaturedShell({
   hero,
@@ -63,7 +63,7 @@ export async function HomeHero() {
 export async function HomeTrending() {
   const { error, feed } = await readHomeFeed("Trending");
   if (error || !feed) return error;
-  return <TrendingIndex items={feed.trending.slice(0, 7)} />;
+  return <TrendingIndex items={feed.trending.slice(0, 12)} />;
 }
 
 export async function HomeSeason() {
@@ -73,7 +73,7 @@ export async function HomeSeason() {
     <SeasonMosaic
       title="This season"
       href={collectionHref("popular")}
-      items={feed.popular.slice(0, 5)}
+      items={feed.popular.slice(0, 10)}
     />
   );
 }
@@ -102,10 +102,10 @@ export async function HomeManga() {
   const { error, feed } = await readHomeFeed("Manga");
   if (error || !feed) return error;
   return (
-    <SeasonMosaic
+    <PosterRail
       title="Trending manga"
       href={collectionHref("trending", "MANGA")}
-      items={feed.mangaTrending.slice(0, 5)}
+      items={feed.mangaTrending.slice(0, 10)}
       id="manga"
       index="05"
       actionLabel="All manga"
@@ -123,10 +123,10 @@ export async function HomeUpcoming() {
   const { error, feed } = await readHomeFeed("Coming soon");
   if (error || !feed) return error;
   return (
-    <UpcomingStrip
+    <UpcomingRail
       title="Coming soon"
       href={collectionHref("upcoming")}
-      items={feed.upcoming.slice(0, 4)}
+      items={feed.upcoming.slice(0, 8)}
     />
   );
 }

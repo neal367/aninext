@@ -51,8 +51,8 @@ export function AiringDayStrip({
                 className={cn(
                   "group relative flex min-w-[4.25rem] snap-start flex-col items-center gap-0.5 rounded-[2px] border px-2 pb-2 pt-2 transition-colors sm:min-w-0 sm:flex-1",
                   isSelected
-                    ? "border-signal/40 bg-signal/[0.06] text-foreground"
-                    : "border-transparent text-muted-foreground hover:border-border-soft hover:bg-surface-1/70 hover:text-foreground",
+                    ? "border-signal/40 bg-signal/[0.06] text-signal"
+                    : "border-transparent text-muted-foreground hover:border-border-soft hover:bg-surface-1/70 hover:text-signal",
                 )}
               >
                 <span
@@ -76,7 +76,7 @@ export function AiringDayStrip({
                 <span
                   className={cn(
                     "font-mono text-[0.6875rem] uppercase tracking-[0.1em]",
-                    isToday ? "text-signal" : "text-muted-foreground",
+                    isToday || isSelected ? "text-signal" : "text-muted-foreground",
                   )}
                 >
                   {isToday ? "Today" : count > 0 ? `${count} eps` : "—"}
@@ -101,7 +101,7 @@ export function AiringDayStrip({
                     "relative inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-[2px] px-2 font-mono text-[0.75rem] tabular-nums transition-colors before:absolute before:-inset-x-0.5 before:-inset-y-1.5 before:content-['']",
                     isNow
                       ? "bg-signal/10 text-signal hover:bg-signal/15"
-                      : "text-muted-foreground hover:bg-surface-1/70 hover:text-foreground",
+                      : "text-muted-foreground hover:bg-surface-1/70 hover:text-signal",
                   )}
                 >
                   {isNow && <span className="size-1 rounded-full bg-signal" />}

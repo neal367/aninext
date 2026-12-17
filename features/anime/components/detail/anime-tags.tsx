@@ -32,19 +32,38 @@ export function AnimeTags({
 
   if (visible.length === 0 && spoilers.length === 0) return null;
 
+  const primaryVisible = visible.slice(0, 12);
+  const extraVisible = visible.slice(12);
+  const summaryClass =
+    "flex min-h-8 cursor-pointer list-none items-center gap-1.5 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:text-signal focus-ring [&::-webkit-details-marker]:hidden";
+
   return (
     <div className="space-y-3">
-      {visible.length > 0 && (
+      {primaryVisible.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
-          {visible.slice(0, 14).map((tag) => (
+          {primaryVisible.map((tag) => (
             <Tag key={tag.id} tag={tag} mediaType={mediaType} />
           ))}
         </div>
       )}
 
+      {extraVisible.length > 0 && (
+        <details className="group">
+          <summary className={summaryClass}>
+            <ChevronDownIcon className="size-3 transition-transform group-open:rotate-180" />
+            {extraVisible.length} more {extraVisible.length === 1 ? "tag" : "tags"}
+          </summary>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {extraVisible.map((tag) => (
+              <Tag key={tag.id} tag={tag} mediaType={mediaType} />
+            ))}
+          </div>
+        </details>
+      )}
+
       {spoilers.length > 0 && (
         <details className="group">
-          <summary className="flex min-h-8 cursor-pointer list-none items-center gap-1.5 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:text-foreground focus-ring [&::-webkit-details-marker]:hidden">
+          <summary className={summaryClass}>
             <ChevronDownIcon className="size-3 transition-transform group-open:rotate-180" />
             {spoilers.length} spoiler {spoilers.length === 1 ? "tag" : "tags"}
           </summary>
@@ -69,8 +88,8 @@ function Tag({
   mediaType?: MediaType;
 }) {
   const className = cn(
-    "inline-flex items-center rounded-[2px] border border-border-soft bg-surface-1 px-2 py-1 font-mono text-[0.75rem] leading-none text-muted-foreground transition-colors hover:border-signal/60 hover:text-foreground focus-ring",
-    spoiler && "border-dashed text-muted-foreground/70",
+    "inline-flex items-center rounded-[2px] border border-border-soft bg-surface-1 px-2 py-1 font-mono text-[0.75rem] leading-none text-muted-foreground transition-colors hover:border-signal/60 hover:text-signal focus-ring",
+    spoiler && "border-dashed",
   );
 
   return (

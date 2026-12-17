@@ -185,7 +185,7 @@ export function AiringNow({
                   href={streamingLinks[0].url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-[2px] border border-border-soft bg-background/40 px-3 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:border-signal/50 hover:text-foreground focus-ring"
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-[2px] border border-border-soft bg-background/40 px-3 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:border-signal/50 hover:text-signal focus-ring"
                 >
                   <PlayIcon className="size-3" />
                   Watch{streamingLinks[0].site ? ` on ${streamingLinks[0].site}` : ""}
@@ -199,7 +199,7 @@ export function AiringNow({
                   target="_blank"
                   rel="noopener noreferrer"
                   title={`Watch on ${link.site ?? "streaming"}`}
-                  className="flex min-h-6 items-center gap-1 font-mono text-[0.75rem] uppercase tracking-[0.1em] text-muted-foreground transition-colors hover:text-foreground"
+                  className="flex min-h-6 items-center gap-1 font-mono text-[0.75rem] uppercase tracking-[0.1em] text-muted-foreground transition-colors hover:text-signal"
                 >
                   {getFaviconUrl(link.url) ? (
                     <Image

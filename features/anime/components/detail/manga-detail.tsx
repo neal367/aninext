@@ -31,6 +31,12 @@ import { AnimeReviews, AnimeReviewsSkeleton } from "./anime-reviews";
 import { AnimeStaff, AnimeStaffSkeleton } from "./anime-staff";
 import { AnimeStats, AnimeStatsSkeleton } from "./anime-stats";
 import { AnimeTags, AnimeTagsSkeleton } from "./anime-tags";
+import {
+  DetailSidebar,
+  detailSidebarActionClass,
+  detailSidebarSectionClass,
+  DetailSidebarSection,
+} from "./detail-sidebar";
 import { DetailStickyBar } from "./detail-sticky-bar";
 import { MangaAbout } from "./manga-about";
 import { MediaLinks } from "./media-links";
@@ -123,7 +129,7 @@ function MangaDetail({ batch }: { batch: MangaPageBatch }) {
                 <Link
                   href={mediaReviewsHref(media)}
                   transitionTypes={["nav-forward"]}
-                  className="inline-flex min-h-9 items-center rounded-[2px] font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+                  className="inline-flex min-h-9 items-center rounded-[2px] font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring"
                 >
                   All reviews
                 </Link>
@@ -144,7 +150,7 @@ function MangaDetail({ batch }: { batch: MangaPageBatch }) {
                 <Link
                   href={recommendationsHref(media.id)}
                   transitionTypes={["nav-forward"]}
-                  className="inline-flex min-h-9 items-center rounded-[2px] font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+                  className="inline-flex min-h-9 items-center rounded-[2px] font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring"
                 >
                   All recommendations
                 </Link>
@@ -158,65 +164,59 @@ function MangaDetail({ batch }: { batch: MangaPageBatch }) {
           </section>
         </div>
 
-        <aside className="min-w-0 space-y-12 lg:border-l lg:border-border-soft lg:pl-8">
+        <DetailSidebar>
           {hasStats && (
-            <section aria-labelledby="stats" className="scroll-mt-36">
-              <SectionHeader id="stats" title="Stats" />
+            <DetailSidebarSection id="stats" title="Stats">
               <AnimeStats media={media} kind="manga" />
-            </section>
+            </DetailSidebarSection>
           )}
 
-          <section aria-labelledby="related" className="scroll-mt-36">
-            <SectionHeader
-              id="related"
-              title="Related"
-              action={
-                <Link
-                  href={mediaFranchiseHref(media)}
-                  transitionTypes={["nav-forward"]}
-                  className="inline-flex min-h-9 items-center rounded-[2px] font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
-                >
-                  Read order
-                </Link>
-              }
-            />
+          <DetailSidebarSection
+            id="related"
+            title="Related"
+            action={
+              <Link
+                href={mediaFranchiseHref(media)}
+                transitionTypes={["nav-forward"]}
+                className={detailSidebarActionClass}
+              >
+                Read order
+              </Link>
+            }
+          >
             <ErrorBoundary title="Related manga failed to load">
               <Suspense fallback={<AnimeRelationsSkeleton />}>
                 <AnimeRelations edges={relations} />
               </Suspense>
             </ErrorBoundary>
-          </section>
+          </DetailSidebarSection>
 
-          <section aria-labelledby="staff" className="scroll-mt-36">
-            <SectionHeader id="staff" title="Staff" />
+          <DetailSidebarSection id="staff" title="Staff">
             <ErrorBoundary title="Staff failed to load">
               <Suspense fallback={<AnimeStaffSkeleton />}>
                 <AnimeStaff edges={staff} />
               </Suspense>
             </ErrorBoundary>
-          </section>
+          </DetailSidebarSection>
 
           {hasTags && (
-            <section aria-labelledby="tags" className="scroll-mt-36">
-              <SectionHeader id="tags" title="Tags" />
+            <DetailSidebarSection id="tags" title="Tags">
               <AnimeTags tags={media.tags ?? []} mediaType="MANGA" />
-            </section>
+            </DetailSidebarSection>
           )}
 
           {hasGenres && (
-            <section aria-labelledby="genres" className="scroll-mt-36">
-              <SectionHeader id="genres" title="Genres" />
+            <DetailSidebarSection id="genres" title="Genres">
               <GenreList genres={media.genres} />
-            </section>
+            </DetailSidebarSection>
           )}
 
           {hasLinks && (
-            <section aria-labelledby="links" className="scroll-mt-36">
-              <SectionHeader id="links" title="Links" />
+            <DetailSidebarSection id="links" title="Links">
               <MediaLinks links={media.externalLinks} />
-            </section>
+            </DetailSidebarSection>
           )}
-        </aside>
+        </DetailSidebar>
       </div>
     </div>
   );
@@ -271,32 +271,32 @@ export function MangaDetailSkeleton() {
           </section>
         </div>
 
-        <aside className="min-w-0 space-y-12 lg:border-l lg:border-border-soft lg:pl-8">
-          <section aria-label="Stats">
-            <div className="mb-5">
-              <div className="shimmer h-7 w-20 rounded-[2px]" />
+        <DetailSidebar>
+          <section aria-label="Stats" className={detailSidebarSectionClass}>
+            <div className="mb-3.5">
+              <div className="shimmer h-6 w-20 rounded-[2px]" />
             </div>
             <AnimeStatsSkeleton />
           </section>
-          <section aria-label="Related manga">
-            <div className="mb-5">
-              <div className="shimmer h-7 w-24 rounded-[2px]" />
+          <section aria-label="Related manga" className={detailSidebarSectionClass}>
+            <div className="mb-3.5">
+              <div className="shimmer h-6 w-24 rounded-[2px]" />
             </div>
             <AnimeRelationsSkeleton />
           </section>
-          <section aria-label="Staff">
-            <div className="mb-5">
-              <div className="shimmer h-7 w-20 rounded-[2px]" />
+          <section aria-label="Staff" className={detailSidebarSectionClass}>
+            <div className="mb-3.5">
+              <div className="shimmer h-6 w-20 rounded-[2px]" />
             </div>
             <AnimeStaffSkeleton />
           </section>
-          <section aria-label="Tags">
-            <div className="mb-5">
-              <div className="shimmer h-7 w-16 rounded-[2px]" />
+          <section aria-label="Tags" className={detailSidebarSectionClass}>
+            <div className="mb-3.5">
+              <div className="shimmer h-6 w-16 rounded-[2px]" />
             </div>
             <AnimeTagsSkeleton />
           </section>
-        </aside>
+        </DetailSidebar>
       </div>
     </div>
   );

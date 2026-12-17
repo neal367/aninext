@@ -73,8 +73,7 @@ function browseMedia(
   };
 }
 
-function airingMedia(): Record<string, unknown> {
-  const id = 900;
+function airingMedia(id = 900): Record<string, unknown> {
   return {
     id,
     type: "ANIME",
@@ -178,7 +177,18 @@ function detailMedia(id: number, mediaType: "ANIME" | "MANGA", base: string) {
     characters: { edges: [] },
     staff: { edges: [] },
     relations: { edges: [] },
-    recommendations: { nodes: [] },
+    recommendations: {
+      nodes: Array.from({ length: 6 }, (_, index) => ({
+        mediaRecommendation: browseMedia(
+          (mediaType === "MANGA" ? 600 : 500) + index,
+          index,
+          mediaType,
+          base,
+        ),
+        rating: 1200 - index * 150,
+        user: { id: 6000 + index, name: `Fixture Recommender ${index + 1}` },
+      })),
+    },
     reviews: { nodes: [] },
     airingSchedule: {
       nodes: mediaType === "ANIME" ? [{ episode: 2, airingAt: now + 86_400 }] : [],
@@ -316,15 +326,21 @@ export function fixtureResponse(
         );
       return {
         trending: { media: mediaList(14, "ANIME") },
-        popular: { media: mediaList(5, "ANIME", 100) },
-        upcoming: { media: mediaList(7, "ANIME", 200) },
+        popular: { media: mediaList(10, "ANIME", 100) },
+        upcoming: { media: mediaList(8, "ANIME", 200) },
         top100: { media: mediaList(10, "ANIME", 300) },
-        mangaTrending: { media: mediaList(5, "MANGA", 400) },
+        mangaTrending: { media: mediaList(10, "MANGA", 400) },
         reviews: {
-          reviews: [fixtureReview(1, 21, "ANIME", base), fixtureReview(2, 22, "MANGA", base)],
+          reviews: Array.from({ length: 6 }, (_, index) =>
+            fixtureReview(index + 1, 21 + index, index % 2 === 0 ? "ANIME" : "MANGA", base),
+          ),
         },
         airing: {
-          airingSchedules: [{ episode: 2, airingAt: now + 3_600, media: airingMedia() }],
+          airingSchedules: Array.from({ length: 6 }, (_, index) => ({
+            episode: index + 1,
+            airingAt: now + (index + 1) * 2_700,
+            media: airingMedia(900 + index),
+          })),
         },
       };
     }

@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { LocalTime } from "@/components/ui/local-time";
 import { SourceErrorPanel } from "@/components/ui/source-error";
 import { getMediaEpisodes } from "@/features/anime/anime-queries";
+import { formatEpisodeCount } from "@/features/anime/lib/entity-format";
 import { getStreamingLinks, isSafeExternalUrl } from "@/features/anime/lib/media-helpers";
 import { safeRead } from "@/features/anime/lib/safe-read";
 import { mediaHref } from "@/lib/routes";
@@ -35,7 +36,7 @@ export async function MediaEpisodesSection({ id }: { id: number | null }) {
       <MediaSubpageHeader
         media={media}
         label="Episodes"
-        meta={media.episodes !== undefined ? `${media.episodes} episodes` : undefined}
+        meta={formatEpisodeCount(media.episodes)}
       />
 
       {upcoming.length > 0 && (

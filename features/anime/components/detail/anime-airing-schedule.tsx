@@ -19,13 +19,12 @@ export function AnimeAiringSchedule({
 
   return (
     <>
-      <h2 className="mb-4 font-serif text-2xl leading-tight tracking-[-0.03em]">Next episodes</h2>
       <AnimeAiringScheduleList nodes={nodes} />
       {mediaId !== undefined && (
         <a
           href={calendarHref(mediaId)}
           download
-          className="mt-3 inline-flex min-h-9 items-center gap-1.5 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:text-foreground focus-ring"
+          className="mt-2 inline-flex min-h-8 items-center gap-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring"
         >
           <CalendarPlusIcon aria-hidden="true" className="size-3.5" />
           Add to calendar
@@ -38,10 +37,10 @@ export function AnimeAiringSchedule({
 export function AnimeAiringScheduleSkeleton() {
   return (
     <div className="flex flex-col gap-2">
-      {Array.from({ length: 4 }).map((_, i) => (
+      {Array.from({ length: 3 }).map((_, i) => (
         <div
           key={i}
-          className="flex items-center justify-between border-b border-border-soft py-2.5"
+          className="flex items-center justify-between border-b border-border-soft py-2 last:border-b-0"
         >
           <Skeleton className="h-3.5 w-20" />
           <Skeleton className="h-3 w-24" />

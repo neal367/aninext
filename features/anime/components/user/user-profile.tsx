@@ -148,7 +148,7 @@ export function UserProfile({
         </div>
 
         {about && (
-          <p className="mt-4 line-clamp-6 max-w-3xl px-1 text-[0.95rem] leading-7 text-pretty text-muted-foreground">
+          <p className="mt-4 max-w-3xl px-1 text-[0.95rem] leading-7 text-pretty text-muted-foreground">
             {about}
           </p>
         )}
@@ -242,7 +242,7 @@ function Favourites({ name, favourites }: { name: string; favourites: UserFavour
         action={
           <Link
             href={userFavouritesHref(name)}
-            className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+            className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring"
           >
             View all
           </Link>

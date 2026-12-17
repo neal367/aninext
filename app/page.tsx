@@ -70,7 +70,7 @@ export default function HomePage() {
               <HomeRanking />
             </HomeRow>
 
-            <HomeRow label="Trending manga" fallback={<HomeSectionSkeleton kind="mosaic" />}>
+            <HomeRow label="Trending manga" fallback={<HomeSectionSkeleton kind="posters" />}>
               <HomeManga />
             </HomeRow>
 
@@ -78,11 +78,11 @@ export default function HomePage() {
               <HomeUpcoming />
             </HomeRow>
 
-            <HomeRow label="Community reviews" fallback={<HomeSectionSkeleton kind="list" />}>
+            <HomeRow label="Community reviews" fallback={<HomeSectionSkeleton kind="reviews" />}>
               <HomeAllReviews />
             </HomeRow>
 
-            <HomeRow label="Genres" fallback={<HomeSectionSkeleton kind="wide" />}>
+            <HomeRow label="Genres" fallback={<HomeSectionSkeleton kind="genres" />}>
               <HomeGenres />
             </HomeRow>
           </HomeFeaturedShell>

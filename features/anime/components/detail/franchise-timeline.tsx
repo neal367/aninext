@@ -64,7 +64,7 @@ export function FranchisePage({
       <Link
         href={mediaHref(media)}
         transitionTypes={["nav-back"]}
-        className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+        className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-signal underline-offset-4 transition-colors hover:text-signal/80 hover:underline focus-ring"
       >
         ← Back to {title}
       </Link>
@@ -120,8 +120,8 @@ function FranchiseModeLink({
       {...(active ? { "aria-current": "page" as const } : {})}
       className={
         active
-          ? "text-foreground underline decoration-signal underline-offset-4"
-          : "text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+          ? "text-signal underline decoration-signal underline-offset-4"
+          : "text-muted-foreground underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring"
       }
     >
       {children}

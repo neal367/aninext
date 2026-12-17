@@ -220,7 +220,7 @@ export function FilterPanelContent({
               type="button"
               onClick={clearAll}
               disabled={isPending}
-              className="ml-0.5 inline-flex min-h-8 items-center rounded-[2px] px-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring disabled:opacity-40"
+              className="ml-0.5 inline-flex min-h-8 items-center rounded-[2px] px-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring disabled:opacity-40"
             >
               Clear all
             </button>

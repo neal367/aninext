@@ -46,7 +46,7 @@ export function ActiveFilters({
         type="button"
         onClick={clearAll}
         disabled={isPending}
-        className="ml-1 inline-flex min-h-9 items-center rounded-[2px] px-1 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring disabled:pointer-events-none disabled:opacity-40"
+        className="ml-1 inline-flex min-h-9 items-center rounded-[2px] px-1 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring disabled:pointer-events-none disabled:opacity-40"
       >
         Clear
       </button>

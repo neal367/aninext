@@ -2,9 +2,11 @@ import { ArrowUpRightIcon } from "lucide-react";
 import Link from "next/link";
 
 import { MediaImage } from "@/components/ui/media-image";
+import { ScrollRail } from "@/components/ui/scroll-rail";
 import { ViewAllLink } from "@/components/ui/view-all-link";
 import { getMediaCover, getMediaMetaLine, getMediaTitle } from "@/features/anime/lib/media-helpers";
 import { collectionHref, mediaHref } from "@/lib/routes";
+import { cn } from "@/lib/utils";
 
 import { MediaScore } from "../shared/media-score";
 import { SectionHeader } from "../shared/section-header";
@@ -12,7 +14,7 @@ import { SectionHeader } from "../shared/section-header";
 import type { Media } from "@/features/anime/types/anime";
 import type { Route } from "next";
 
-/** 04 — a ranked ledger, no card chrome. */
+/** 04 — a ranked cover ledger, compact and editorial. */
 export function RankingList({
   title,
   href,
@@ -33,18 +35,36 @@ export function RankingList({
         title={title}
         action={<ViewAllLink href={href}>Full ranking</ViewAllLink>}
       />
-      <ol className="grid grid-cols-1 gap-x-12 md:grid-cols-2">
+      <ol className="grid grid-cols-1 gap-x-10 md:grid-cols-2">
         {items.slice(0, 10).map((item, index) => {
           const itemTitle = getMediaTitle(item);
+          const cover = getMediaCover(item, "medium");
           return (
             <li key={item.id}>
               <Link
                 href={mediaHref(item)}
                 transitionTypes={["nav-forward"]}
-                className="group flex items-baseline gap-4 rounded-[2px] px-1 py-3.5 transition-colors hover:bg-surface-1/40 focus-ring"
+                className="group flex items-center gap-4 rounded-[2px] px-2 py-3 transition-colors hover:bg-surface-1/40 focus-ring"
               >
-                <span className="w-7 shrink-0 font-serif text-lg tabular-nums text-muted-foreground">
+                <span
+                  className={cn(
+                    "w-7 shrink-0 text-right font-mono text-[0.8125rem] tabular-nums",
+                    index < 3 ? "text-signal" : "text-muted-foreground",
+                  )}
+                >
                   {String(index + 1).padStart(2, "0")}
+                </span>
+                <span className="relative aspect-[2/3] w-10 shrink-0 overflow-hidden rounded-[2px] bg-surface-2">
+                  {cover && (
+                    <MediaImage
+                      src={cover}
+                      alt=""
+                      fill
+                      sizes="40px"
+                      loading="lazy"
+                      className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none"
+                    />
+                  )}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-serif text-base leading-snug text-foreground transition-colors group-hover:text-signal sm:text-lg">
@@ -66,8 +86,8 @@ export function RankingList({
   );
 }
 
-/** 06 — wide, cinematic anticipation cards. */
-export function UpcomingStrip({
+/** 06 — wide, cinematic anticipation cards in a horizontal rail. */
+export function UpcomingRail({
   title,
   href,
   items,
@@ -85,66 +105,75 @@ export function UpcomingStrip({
         id="upcoming"
         index="06"
         title={title}
-        action={<ViewAllLink href={href}>Coming soon</ViewAllLink>}
+        action={<ViewAllLink href={href}>All upcoming</ViewAllLink>}
       />
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 sm:gap-5">
-        {items.slice(0, 4).map((item) => {
-          const itemTitle = getMediaTitle(item);
-          const banner = item.bannerImage;
-          const cover = getMediaCover(item, "extraLarge");
-          return (
-            <Link
-              key={item.id}
-              href={mediaHref(item)}
-              className="group relative block aspect-[16/10] overflow-hidden rounded-[3px] bg-surface-1 focus-ring-wide"
-            >
-              {banner ? (
-                <MediaImage
-                  src={banner}
-                  alt={itemTitle}
-                  fill
-                  sizes="(min-width: 1024px) 23vw, (min-width: 640px) 46vw, 94vw"
-                  loading="lazy"
-                  className="object-cover object-[50%_28%] transition-transform duration-[1000ms] ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04] motion-reduce:transform-none"
-                />
-              ) : cover ? (
-                <>
-                  <MediaImage
-                    src={cover}
-                    alt=""
-                    fill
-                    sizes="(min-width: 1024px) 23vw, (min-width: 640px) 46vw, 94vw"
-                    loading="lazy"
-                    className="scale-110 object-cover opacity-40 blur-2xl"
-                  />
-                  <div className="absolute inset-0 flex items-center justify-center pb-10">
-                    <div className="relative aspect-[2/3] h-[70%] overflow-hidden rounded-[2px] shadow-[0_18px_36px_-14px_rgba(0,0,0,0.9)]">
-                      <MediaImage
-                        src={cover}
-                        alt={itemTitle}
-                        fill
-                        sizes="120px"
-                        loading="lazy"
-                        className="object-cover"
-                      />
-                    </div>
-                  </div>
-                </>
-              ) : null}
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-transparent" />
-              <div className="absolute inset-x-0 bottom-0 p-4">
-                <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-white/75">
-                  {item.seasonYear ?? "TBA"}
-                </p>
-                <h3 className="mt-1 line-clamp-2 font-serif text-lg leading-[1.15] tracking-[-0.02em] text-white">
-                  {itemTitle}
-                </h3>
-              </div>
-            </Link>
-          );
-        })}
-      </div>
+      <ScrollRail label={`${title} titles`} autoLoop>
+        {items.map((item) => (
+          <div
+            key={item.id}
+            className="w-[86%] shrink-0 snap-start sm:w-[62%] lg:w-[360px] xl:w-[400px]"
+          >
+            <UpcomingCard item={item} />
+          </div>
+        ))}
+      </ScrollRail>
     </section>
+  );
+}
+
+function UpcomingCard({ item }: { item: Media }) {
+  const itemTitle = getMediaTitle(item);
+  const banner = item.bannerImage;
+  const cover = getMediaCover(item, "extraLarge");
+  return (
+    <Link
+      href={mediaHref(item)}
+      transitionTypes={["nav-forward"]}
+      className="group relative block aspect-[16/10] overflow-hidden rounded-[3px] bg-surface-1 focus-ring-wide"
+    >
+      {banner ? (
+        <MediaImage
+          src={banner}
+          alt={itemTitle}
+          fill
+          sizes="(min-width: 1280px) 400px, (min-width: 1024px) 360px, (min-width: 640px) 48vw, 84vw"
+          loading="lazy"
+          className="object-cover object-[50%_28%] transition-transform duration-[1000ms] ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04] motion-reduce:transform-none"
+        />
+      ) : cover ? (
+        <>
+          <MediaImage
+            src={cover}
+            alt=""
+            fill
+            sizes="(min-width: 1280px) 400px, (min-width: 1024px) 360px, (min-width: 640px) 48vw, 84vw"
+            loading="lazy"
+            className="scale-110 object-cover opacity-40 blur-2xl"
+          />
+          <div className="absolute inset-0 flex items-center justify-center pb-10">
+            <div className="relative aspect-[2/3] h-[70%] overflow-hidden rounded-[2px] shadow-[0_18px_36px_-14px_rgba(0,0,0,0.9)]">
+              <MediaImage
+                src={cover}
+                alt={itemTitle}
+                fill
+                sizes="120px"
+                loading="lazy"
+                className="object-cover"
+              />
+            </div>
+          </div>
+        </>
+      ) : null}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-transparent" />
+      <div className="absolute inset-x-0 bottom-0 p-4">
+        <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-white/75">
+          {item.seasonYear ?? "TBA"}
+        </p>
+        <h3 className="mt-1 line-clamp-2 font-serif text-lg leading-[1.15] tracking-[-0.02em] text-white">
+          {itemTitle}
+        </h3>
+      </div>
+    </Link>
   );
 }
 
@@ -177,17 +206,23 @@ export function GenreIndex({ genres }: { genres: string[] }) {
 export function HomeSectionSkeleton({
   kind = "row",
 }: {
-  kind?: "row" | "mosaic" | "list" | "wide";
+  kind?: "row" | "mosaic" | "list" | "posters" | "wide" | "reviews" | "genres";
 }) {
   if (kind === "mosaic") {
     return (
       <section>
         <SectionHeaderSkeleton widthClassName="w-56" />
-        <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-4 sm:gap-x-5 2xl:grid-cols-[3fr_repeat(4,1fr)]">
-          <div className="col-span-2 aspect-[16/9] shimmer rounded-[3px] sm:col-span-4 lg:aspect-[21/9] 2xl:col-span-1 2xl:aspect-auto 2xl:min-h-[420px]" />
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="shimmer aspect-[2/3] rounded-[3px]" />
-          ))}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.02fr)_minmax(0,1.38fr)] lg:items-stretch lg:gap-8">
+          <div className="shimmer aspect-[16/9] rounded-[3px] sm:aspect-[21/9] lg:aspect-auto lg:min-h-[440px]" />
+          <div className="flex gap-4 self-center overflow-hidden sm:gap-5">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="w-[42vw] max-w-[196px] shrink-0 sm:w-48 lg:w-52">
+                <div className="shimmer aspect-[2/3] rounded-[3px]" />
+                <div className="shimmer mt-2.5 h-4 w-4/5 rounded-[2px]" />
+                <div className="shimmer mt-2 h-3 w-1/2 rounded-[2px]" />
+              </div>
+            ))}
+          </div>
         </div>
       </section>
     );
@@ -197,10 +232,33 @@ export function HomeSectionSkeleton({
     return (
       <section>
         <SectionHeaderSkeleton widthClassName="w-56" />
-        <div className="grid grid-cols-1 gap-x-12 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-x-10 md:grid-cols-2">
           {Array.from({ length: 10 }).map((_, i) => (
-            <div key={i} className="py-4">
-              <div className="shimmer h-5 w-full max-w-sm rounded-[2px]" />
+            <div key={i} className="flex items-center gap-4 py-3">
+              <div className="shimmer h-4 w-6 shrink-0 rounded-[2px]" />
+              <div className="shimmer aspect-[2/3] w-10 shrink-0 rounded-[2px]" />
+              <div className="flex-1 space-y-2">
+                <div className="shimmer h-4 w-4/5 rounded-[2px]" />
+                <div className="shimmer h-2.5 w-1/2 rounded-[2px]" />
+              </div>
+              <div className="shimmer h-3 w-8 shrink-0 rounded-[2px]" />
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  }
+
+  if (kind === "posters") {
+    return (
+      <section>
+        <SectionHeaderSkeleton widthClassName="w-56" />
+        <div className="-mx-4 flex gap-4 overflow-hidden px-4 sm:-mx-7 sm:gap-5 sm:px-7 lg:-mx-10 lg:px-10">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="w-[42vw] max-w-[196px] shrink-0 sm:w-48 lg:w-52">
+              <div className="shimmer aspect-[2/3] rounded-[3px]" />
+              <div className="shimmer mt-2.5 h-4 w-4/5 rounded-[2px]" />
+              <div className="shimmer mt-2 h-3 w-1/2 rounded-[2px]" />
             </div>
           ))}
         </div>
@@ -210,11 +268,46 @@ export function HomeSectionSkeleton({
 
   if (kind === "wide") {
     return (
-      <section>
+      <section className="rounded-[3px] bg-surface-1/40 p-5 sm:p-7">
         <SectionHeaderSkeleton widthClassName="w-48" />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 sm:gap-5">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="shimmer aspect-[16/10] rounded-[3px]" />
+        <div className="flex gap-4 overflow-hidden sm:gap-5">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="w-[86%] shrink-0 sm:w-[62%] lg:w-[360px] xl:w-[400px]">
+              <div className="shimmer aspect-[16/10] rounded-[3px]" />
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  }
+
+  if (kind === "reviews") {
+    return (
+      <section>
+        <SectionHeaderSkeleton widthClassName="w-64" />
+        <div className="-mx-4 flex gap-4 overflow-hidden px-4 sm:-mx-7 sm:gap-5 sm:px-7 lg:-mx-10 lg:px-10">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div
+              key={i}
+              className="h-52 w-[86vw] max-w-[460px] shrink-0 rounded-[3px] shimmer sm:w-[58vw] lg:w-[420px]"
+            />
+          ))}
+        </div>
+      </section>
+    );
+  }
+
+  if (kind === "genres") {
+    return (
+      <section>
+        <SectionHeaderSkeleton widthClassName="w-36" />
+        <div className="flex flex-wrap gap-x-6 gap-y-3">
+          {Array.from({ length: 12 }).map((_, i) => (
+            <div
+              key={i}
+              className="shimmer h-6 rounded-[2px]"
+              style={{ width: `${64 + ((i * 23) % 56)}px` }}
+            />
           ))}
         </div>
       </section>

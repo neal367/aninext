@@ -47,7 +47,7 @@ export async function RecommendationsSection({
   const totalPages = Math.max(1, Math.ceil(pageInfo.total / 24));
   const title = anchor ? `Fans of ${getTitle(anchor.title)} also like` : "Top recommendations";
   const linkClass =
-    "inline-flex min-h-9 items-center rounded-[2px] font-mono text-[0.75rem] uppercase tracking-[0.12em] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring text-muted-foreground";
+    "inline-flex min-h-9 items-center rounded-[2px] font-mono text-[0.75rem] uppercase tracking-[0.12em] underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring text-muted-foreground";
 
   return (
     <div className="mx-auto w-full max-w-[1400px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
@@ -151,7 +151,7 @@ function PairRow({ pair, showSource }: { pair: RecommendationPair; showSource: b
             by{" "}
             <Link
               href={userHref(pair.user.name)}
-              className="underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+              className="underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring"
             >
               {pair.user.name}
             </Link>

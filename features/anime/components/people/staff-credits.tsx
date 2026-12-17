@@ -106,7 +106,7 @@ export function StaffCredits({
                 "inline-flex min-h-9 items-center gap-2 rounded-[2px] px-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors focus-ring",
                 effectiveTab === "voice"
                   ? "bg-signal text-signal-foreground"
-                  : "text-muted-foreground hover:text-foreground",
+                  : "text-muted-foreground hover:text-signal",
               )}
             >
               Voice
@@ -126,7 +126,7 @@ export function StaffCredits({
                 "inline-flex min-h-9 items-center gap-2 rounded-[2px] px-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors focus-ring",
                 effectiveTab === "production"
                   ? "bg-signal text-signal-foreground"
-                  : "text-muted-foreground hover:text-foreground",
+                  : "text-muted-foreground hover:text-signal",
               )}
             >
               Production
@@ -166,7 +166,7 @@ export function StaffCredits({
         <button
           type="button"
           onClick={() => setExpandedTab(expanded ? null : effectiveTab)}
-          className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-[2px] border border-border-soft px-3 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:border-signal/50 hover:text-foreground focus-ring"
+          className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-[2px] border border-border-soft px-3 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:border-signal/50 hover:text-signal focus-ring"
         >
           {expanded ? <ChevronUpIcon className="size-3" /> : <ChevronDownIcon className="size-3" />}
           {expanded ? "Show fewer credits" : `Show all ${activeItems.length} credits`}

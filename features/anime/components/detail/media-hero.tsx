@@ -11,7 +11,13 @@ import { ViewTransition } from "react";
 import { preload } from "react-dom";
 
 import { MediaImage } from "@/components/ui/media-image";
-import { formatFuzzyDate } from "@/features/anime/lib/entity-format";
+import {
+  formatChapterCount,
+  formatEpisodeCount,
+  formatMediaRelease,
+  formatRuntime,
+  formatVolumeCount,
+} from "@/features/anime/lib/entity-format";
 import { formatCountry } from "@/features/anime/lib/labels";
 import {
   formatFormat,
@@ -37,6 +43,7 @@ import { cn } from "@/lib/utils";
 import { MediaScore } from "../shared/media-score";
 
 import type { Media, StaffEdge } from "@/features/anime/types/anime";
+import type { ReactNode } from "react";
 
 /**
  * Shared hero for anime and manga. The two differ only in the metadata run and
@@ -60,6 +67,40 @@ export function MediaHero({
   const description = stripHtml(media.description);
   const studio = media.studios?.nodes[0];
   const streamingLinks = getStreamingLinks(media.externalLinks);
+  const statusLabel = media.status
+    ? formatStatus(media.status, isManga ? "MANGA" : "ANIME")
+    : undefined;
+  const release = formatMediaRelease(media);
+  const summaryParts = [
+    media.format ? formatFormat(media.format) : undefined,
+    isManga ? formatChapterCount(media.chapters) : formatEpisodeCount(media.episodes),
+    isManga ? formatVolumeCount(media.volumes) : formatRuntime(media.duration),
+  ].filter((part): part is string => Boolean(part));
+  const factCandidates: Array<{ label: string; value: ReactNode } | null> = [
+    media.source ? { label: "Source", value: formatSource(media.source) } : null,
+    release ? { label: isManga ? "Published" : "Release", value: release } : null,
+    media.countryOfOrigin
+      ? { label: "Country", value: formatCountry(media.countryOfOrigin) }
+      : null,
+    !isManga && studio
+      ? {
+          label: "Studio",
+          value: (
+            <Link
+              href={studioHref(studio.id, studio.name)}
+              transitionTypes={["nav-forward"]}
+              className="text-white/90 underline decoration-white/25 underline-offset-4 transition-colors hover:text-signal hover:decoration-signal focus-ring"
+            >
+              {studio.name}
+            </Link>
+          ),
+        }
+      : null,
+    media.isLicensed ? { label: "Licensed", value: "Yes" } : null,
+  ];
+  const facts = factCandidates.filter(
+    (fact): fact is { label: string; value: ReactNode } => fact !== null,
+  );
   const actionClass =
     "inline-flex min-h-9 items-center gap-1.5 rounded-[2px] border border-white/20 bg-black/25 px-3 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-white/85 backdrop-blur-sm transition-colors hover:border-white/50 hover:text-white focus-ring";
   // The banner is this page's LCP element and the cover is the shared-element
@@ -141,50 +182,28 @@ export function MediaHero({
               {title}
             </h1>
 
-            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[0.875rem] uppercase tracking-[0.1em] text-white/75">
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
               {media.averageScore !== undefined && (
                 <MediaScore score={media.averageScore} className="text-[0.875rem] text-white" />
               )}
-              {media.format && <span>{formatFormat(media.format)}</span>}
-              {isManga ? (
-                <>
-                  {media.chapters && <span>{media.chapters} chapters</span>}
-                  {media.volumes && <span>{media.volumes} volumes</span>}
-                </>
-              ) : (
-                <>
-                  {media.episodes && <span>{media.episodes} episodes</span>}
-                  {media.duration && <span>{media.duration} min</span>}
-                </>
-              )}
-              {media.source && <span>{formatSource(media.source)}</span>}
-              {media.endDate && formatFuzzyDate(media.endDate) && (
-                <span>Ended {formatFuzzyDate(media.endDate)}</span>
-              )}
-              {media.countryOfOrigin && <span>{formatCountry(media.countryOfOrigin)}</span>}
-              {media.isLicensed && <span>Licensed</span>}
-              {!isManga && studio && (
-                <Link
-                  href={studioHref(studio.id, studio.name)}
-                  transitionTypes={["nav-forward"]}
-                  className="text-white/80 transition-colors hover:text-signal focus-ring"
-                >
-                  {studio.name}
-                </Link>
-              )}
-              {media.status && (
+              {statusLabel && (
                 <span
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-0.5",
+                    "inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-0.5 font-mono text-[0.75rem] uppercase tracking-[0.1em]",
                     media.status === "RELEASING"
                       ? "border-signal/50 bg-signal/15 text-signal"
-                      : "border-white/15 bg-black/20 text-white/75",
+                      : "border-white/15 bg-black/20 text-white/80",
                   )}
                 >
                   {media.status === "RELEASING" && (
                     <span className="size-1 rounded-full bg-signal" />
                   )}
-                  {formatStatus(media.status, isManga ? "MANGA" : "ANIME")}
+                  {statusLabel}
+                </span>
+              )}
+              {summaryParts.length > 0 && (
+                <span className="font-mono text-[0.8125rem] uppercase tracking-[0.1em] text-white/80">
+                  {summaryParts.join(" · ")}
                 </span>
               )}
               {media.idMal && (
@@ -192,24 +211,39 @@ export function MediaHero({
                   href={`https://myanimelist.net/${isManga ? "manga" : "anime"}/${media.idMal}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-white/75 transition-colors hover:text-white focus-ring"
+                  className="inline-flex items-center gap-1 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-white/70 transition-colors hover:text-signal focus-ring"
                 >
-                  MAL <ExternalLinkIcon className="size-3" />
+                  MyAnimeList <ExternalLinkIcon className="size-3" />
                 </a>
               )}
             </div>
 
+            {facts.length > 0 && (
+              <dl className="mt-4 grid max-w-3xl grid-cols-2 gap-x-6 gap-y-3.5 border-t border-white/10 pt-4 sm:flex sm:flex-wrap sm:gap-x-9">
+                {facts.map((fact) => (
+                  <div key={fact.label} className="min-w-0 sm:min-w-[5.5rem]">
+                    <dt className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-white/70">
+                      {fact.label}
+                    </dt>
+                    <dd className="mt-0.5 text-[0.9375rem] leading-6 text-white/90">
+                      {fact.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+
             {isManga && authors.length > 0 && (
-              <p className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[0.875rem] leading-6 text-white/65">
+              <p className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[0.875rem] leading-6 text-white/75">
                 {authors.map((edge) => (
                   <span key={`${edge.node.id}-${edge.role}`}>
-                    <span className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-white/45">
+                    <span className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-white/70">
                       {edge.role}
                     </span>{" "}
                     <Link
                       href={staffHref(edge.node.id, edge.node.name.full)}
                       transitionTypes={["nav-forward"]}
-                      className="text-white/80 transition-colors hover:text-signal focus-ring"
+                      className="text-white/90 transition-colors hover:text-signal focus-ring"
                     >
                       {edge.node.name.full}
                     </Link>
@@ -219,13 +253,20 @@ export function MediaHero({
             )}
 
             {media.synonyms && media.synonyms.length > 0 && (
-              <p className="mt-2 text-[0.875rem] leading-6 text-white/65">
+              <p className="mt-2 text-[0.875rem] leading-6 text-white/75">
                 Also known as {media.synonyms.slice(0, 3).join(" · ")}
               </p>
             )}
 
             {description && (
-              <p className="mt-5 line-clamp-3 max-w-3xl text-[0.95rem] leading-7 text-pretty text-white/85">
+              <p
+                className={cn(
+                  "mt-5 max-w-3xl text-[0.95rem] leading-7 text-pretty text-white/85",
+                  // Manga repeats the full synopsis in its About section below
+                  // the hero; anime has no About section, so show all of it here.
+                  isManga && "line-clamp-3",
+                )}
+              >
                 {description}
               </p>
             )}

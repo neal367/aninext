@@ -18,11 +18,17 @@ export function MediaCard({
   rank,
   viewTransition = false,
   priority = false,
+  preview = true,
+  sizes = "(min-width: 1280px) 20vw, (min-width: 1024px) 26vw, (min-width: 640px) 32vw, 48vw",
 }: {
   media: Media;
   rank?: number | undefined;
   viewTransition?: boolean | undefined;
   priority?: boolean | undefined;
+  /** CSS-only hover synopsis; disable on compact cards where it would be cramped. */
+  preview?: boolean | undefined;
+  /** Responsive `sizes` for the cover; rails pass their fixed card width. */
+  sizes?: string | undefined;
 }) {
   "use memo";
   const title = getMediaTitle(media);
@@ -44,7 +50,7 @@ export function MediaCard({
       alt={`${title} cover`}
       fill
       priority={priority}
-      sizes="(min-width: 1280px) 20vw, (min-width: 1024px) 26vw, (min-width: 640px) 32vw, 48vw"
+      sizes={sizes}
       className="card-cover"
       // A plain CSS view-transition-name (not a React <ViewTransition>):
       // browse grids remount when filters change, and React ViewTransition
@@ -83,16 +89,18 @@ export function MediaCard({
         <div className="card-scrim" />
 
         {/* CSS-only hover preview: no client JS per card. */}
-        <div data-slot="card-preview" aria-hidden="true" className="card-preview">
-          <p className="line-clamp-3 text-[0.875rem] leading-5 text-white/75">
-            {synopsis ?? media.genres.slice(0, 3).join(" · ")}
-          </p>
-          {studio && (
-            <p className="mt-2 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-white/75">
-              {studio}
+        {preview && (
+          <div data-slot="card-preview" aria-hidden="true" className="card-preview">
+            <p className="line-clamp-3 text-[0.875rem] leading-5 text-white/75">
+              {synopsis ?? media.genres.slice(0, 3).join(" · ")}
             </p>
-          )}
-        </div>
+            {studio && (
+              <p className="mt-2 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-white/75">
+                {studio}
+              </p>
+            )}
+          </div>
+        )}
 
         {rank !== undefined && rank <= 100 && (
           <span

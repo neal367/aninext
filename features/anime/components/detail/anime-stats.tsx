@@ -51,6 +51,17 @@ function rankLabel(rank: MediaRank): string {
   return rank.type.charAt(0) + rank.type.slice(1).toLowerCase();
 }
 
+const statLabelClass =
+  "font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-muted-foreground";
+const statValueClass = "font-mono text-[0.6875rem] tabular-nums text-muted-foreground";
+const statBlockClass = "py-4 first:pt-0 last:pb-0";
+
+function formatShare(amount: number, total: number): string {
+  if (total <= 0) return "0%";
+  const share = (amount / total) * 100;
+  return share < 1 ? "<1%" : `${Math.round(share)}%`;
+}
+
 /**
  * Community stats for the detail sidebar.
  *
@@ -69,10 +80,14 @@ export function AnimeStats({ media, kind = "anime" }: { media: Media; kind?: "an
   const progression = [...(media.stats?.airingProgression ?? [])].sort(
     (a, b) => a.episode - b.episode,
   );
-  const hasMembers = media.popularity !== undefined || media.favourites !== undefined;
+  const hasMetrics =
+    media.popularity !== undefined ||
+    media.favourites !== undefined ||
+    media.averageScore !== undefined ||
+    media.weightedScore !== undefined;
 
   if (
-    !hasMembers &&
+    !hasMetrics &&
     distribution.length === 0 &&
     statuses.length === 0 &&
     rankings.length === 0 &&
@@ -96,61 +111,59 @@ export function AnimeStats({ media, kind = "anime" }: { media: Media; kind?: "an
   ].slice(0, 4);
 
   return (
-    <div className="space-y-5">
-      {hasMembers && (
-        <dl className="grid grid-cols-2 gap-3 pb-1">
+    <div className="divide-y divide-border-soft/70">
+      {hasMetrics && (
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-4 py-4 first:pt-0 last:pb-0">
           {media.popularity !== undefined && (
             <div>
-              <dt className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-muted-foreground">
-                Members
-              </dt>
-              <dd className="mt-1 font-serif text-xl tabular-nums">
+              <dt className={statLabelClass}>Members</dt>
+              <dd className="mt-1 font-serif text-2xl leading-tight tabular-nums">
                 {compactNumber.format(media.popularity)}
               </dd>
             </div>
           )}
           {media.favourites !== undefined && (
             <div>
-              <dt className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-muted-foreground">
-                Favourites
-              </dt>
-              <dd className="mt-1 font-serif text-xl tabular-nums">
+              <dt className={statLabelClass}>Favourites</dt>
+              <dd className="mt-1 font-serif text-2xl leading-tight tabular-nums">
                 {compactNumber.format(media.favourites)}
+              </dd>
+            </div>
+          )}
+          {media.averageScore !== undefined && (
+            <div>
+              <dt className={statLabelClass}>Average score</dt>
+              <dd className="mt-1 font-serif text-2xl leading-tight tabular-nums">
+                {media.averageScore}
               </dd>
             </div>
           )}
           {media.weightedScore !== undefined && (
             <div>
-              <dt className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-muted-foreground">
-                Weighted score
-              </dt>
-              <dd className="mt-1 font-serif text-xl tabular-nums">{media.weightedScore}</dd>
+              <dt className={statLabelClass}>Weighted score</dt>
+              <dd className="mt-1 font-serif text-2xl leading-tight tabular-nums">
+                {media.weightedScore}
+              </dd>
             </div>
           )}
         </dl>
       )}
 
       {trendValues.length > 1 && (
-        <div>
+        <div className={statBlockClass}>
           <div className="flex items-baseline justify-between gap-3">
-            <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-muted-foreground">
-              30-day trend
-            </p>
-            <p className="font-mono text-[0.6875rem] tabular-nums text-muted-foreground">
-              {compactNumber.format(trendValues.at(-1) ?? 0)}
-            </p>
+            <p className={statLabelClass}>30-day trend</p>
+            <p className={statValueClass}>{compactNumber.format(trendValues.at(-1) ?? 0)}</p>
           </div>
           <TrendSparkline values={trendValues} />
         </div>
       )}
 
       {progression.length > 1 && kind === "anime" && (
-        <div>
+        <div className={statBlockClass}>
           <div className="flex items-baseline justify-between gap-3">
-            <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-muted-foreground">
-              Score by episode
-            </p>
-            <p className="font-mono text-[0.6875rem] tabular-nums text-muted-foreground">
+            <p className={statLabelClass}>Score by episode</p>
+            <p className={statValueClass}>
               {progression[0] ? progression[0].score.toFixed(1) : ""} →{" "}
               {progression.at(-1) ? progression.at(-1)?.score.toFixed(1) : ""}
             </p>
@@ -160,35 +173,35 @@ export function AnimeStats({ media, kind = "anime" }: { media: Media; kind?: "an
       )}
 
       {sortedDistribution.length > 0 && maxRatings > 0 && (
-        <div>
+        <div className={statBlockClass}>
           <div className="flex items-baseline justify-between gap-3">
-            <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-muted-foreground">
-              Score distribution
-            </p>
-            <p className="font-mono text-[0.6875rem] tabular-nums text-muted-foreground">
-              {compactNumber.format(totalRatings)}
-            </p>
+            <p className={statLabelClass}>Score distribution</p>
+            <p className={statValueClass}>{compactNumber.format(totalRatings)} ratings</p>
           </div>
           <div
-            className="mt-2 flex h-24 items-end gap-1"
+            className="mt-2 flex h-20 items-end gap-1"
             role="img"
             aria-label={`Score distribution across ${compactNumber.format(totalRatings)} ratings`}
           >
             {sortedDistribution.map((bucket) => (
               <div
                 key={bucket.score}
-                className="flex h-full flex-1 items-end"
+                className="group/bar flex h-full flex-1 items-end"
                 title={`${bucket.score / 10}/10 — ${compactNumber.format(bucket.amount)} ratings`}
               >
                 <div
                   aria-hidden="true"
-                  className="w-full rounded-t-[1px] bg-signal/70 transition-colors hover:bg-signal"
-                  style={{
-                    height: `${
-                      bucket.amount === 0 ? 0 : Math.max(2, (bucket.amount / maxRatings) * 100)
-                    }%`,
-                  }}
-                />
+                  className="relative flex h-full w-full items-end overflow-hidden rounded-t-[1px] bg-surface-2/45 transition-colors group-hover/bar:bg-surface-2/70"
+                >
+                  <div
+                    className="w-full rounded-t-[1px] bg-signal/75 transition-colors group-hover/bar:bg-signal"
+                    style={{
+                      height: `${
+                        bucket.amount === 0 ? 0 : Math.max(2, (bucket.amount / maxRatings) * 100)
+                      }%`,
+                    }}
+                  />
+                </div>
               </div>
             ))}
           </div>
@@ -201,10 +214,8 @@ export function AnimeStats({ media, kind = "anime" }: { media: Media; kind?: "an
       )}
 
       {visibleRanks.length > 0 && (
-        <div>
-          <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-muted-foreground">
-            Rankings
-          </p>
+        <div className={statBlockClass}>
+          <p className={statLabelClass}>Rankings</p>
           <ul className="mt-2 space-y-1.5">
             {visibleRanks.map((rank, index) => (
               <li
@@ -212,11 +223,11 @@ export function AnimeStats({ media, kind = "anime" }: { media: Media; kind?: "an
                 className="flex items-baseline justify-between gap-3"
                 title={rank.context}
               >
-                <span className="font-mono text-[0.75rem] uppercase tracking-[0.1em] text-muted-foreground">
-                  {rankLabel(rank)}{" "}
-                  <span className="text-muted-foreground/70">{rankScope(rank)}</span>
+                <span className="font-mono text-[0.75rem] uppercase tracking-[0.1em] text-foreground/80">
+                  {rankLabel(rank)}
+                  <span className="text-muted-foreground"> · {rankScope(rank)}</span>
                 </span>
-                <span className="font-mono text-[0.8125rem] tabular-nums text-signal">
+                <span className="shrink-0 font-mono text-[0.8125rem] tabular-nums text-signal">
                   #{rank.rank}
                 </span>
               </li>
@@ -226,12 +237,10 @@ export function AnimeStats({ media, kind = "anime" }: { media: Media; kind?: "an
       )}
 
       {visibleStatuses.length > 0 && statusTotal > 0 && (
-        <div>
-          <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-muted-foreground">
-            List status
-          </p>
+        <div className={statBlockClass}>
+          <p className={statLabelClass}>List status</p>
           <div
-            className="mt-2 flex h-2 overflow-hidden rounded-full bg-surface-2"
+            className="mt-2 flex h-2 gap-0.5 overflow-hidden rounded-full bg-surface-2"
             role="img"
             aria-label="Distribution of AniList list statuses"
           >
@@ -239,7 +248,7 @@ export function AnimeStats({ media, kind = "anime" }: { media: Media; kind?: "an
               <div
                 key={entry.status}
                 className={statusMeta(entry.status, kind).className}
-                style={{ width: `${(entry.amount / statusTotal) * 100}%` }}
+                style={{ flexGrow: entry.amount, flexBasis: 0 }}
               />
             ))}
           </div>
@@ -250,8 +259,8 @@ export function AnimeStats({ media, kind = "anime" }: { media: Media; kind?: "an
                   className={`size-1.5 shrink-0 rounded-full ${statusMeta(entry.status, kind).className}`}
                 />
                 <span className="truncate">{statusMeta(entry.status, kind).label}</span>
-                <span className="ml-auto tabular-nums text-foreground/70">
-                  {Math.round((entry.amount / statusTotal) * 100)}%
+                <span className="ml-auto tabular-nums text-foreground/80">
+                  {formatShare(entry.amount, statusTotal)}
                 </span>
               </span>
             ))}
@@ -266,8 +275,9 @@ export function AnimeStatsSkeleton() {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3">
-        <Skeleton className="h-12" />
-        <Skeleton className="h-12" />
+        {Array.from({ length: 4 }).map((_, index) => (
+          <Skeleton key={index} className="h-12" />
+        ))}
       </div>
       <Skeleton className="h-24" />
       <Skeleton className="h-20" />

@@ -144,7 +144,7 @@ function PopularPeoplePage({
             <Link
               href={`/${kind === "characters" ? "character" : "staff"}/top${page > 2 ? `?page=${page - 1}` : ""}`}
               transitionTypes={["nav-back"]}
-              className="inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+              className="inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring"
             >
               ← Previous
             </Link>
@@ -156,7 +156,7 @@ function PopularPeoplePage({
             <Link
               href={`/${kind === "characters" ? "character" : "staff"}/top?page=${page + 1}`}
               transitionTypes={["nav-forward"]}
-              className="inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+              className="inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring"
             >
               Next →
             </Link>

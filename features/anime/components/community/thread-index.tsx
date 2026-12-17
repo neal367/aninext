@@ -29,7 +29,7 @@ export async function ThreadListSection({ sort, page }: { sort: ThreadSortParam;
   const { items, pageInfo } = result.data;
   const totalPages = Math.max(1, Math.ceil(pageInfo.total / 24));
   const linkClass =
-    "inline-flex min-h-9 items-center rounded-[2px] font-mono text-[0.75rem] uppercase tracking-[0.12em] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring text-muted-foreground";
+    "inline-flex min-h-9 items-center rounded-[2px] font-mono text-[0.75rem] uppercase tracking-[0.12em] underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring text-muted-foreground";
 
   return (
     <>
@@ -149,7 +149,7 @@ function ThreadRow({ thread }: { thread: ThreadSummary }) {
             <Link
               href={userHref(thread.user.name)}
               transitionTypes={["nav-forward"]}
-              className="rounded-[2px] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
+              className="rounded-[2px] underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring"
             >
               {thread.user.name}
             </Link>
@@ -184,7 +184,7 @@ function ThreadRow({ thread }: { thread: ThreadSummary }) {
                     <MediaImage src={cover} alt="" fill sizes="24px" className="object-cover" />
                   )}
                 </span>
-                <span className="max-w-44 truncate font-mono text-[0.6875rem] text-muted-foreground transition-colors group-hover:text-foreground">
+                <span className="max-w-44 truncate font-mono text-[0.6875rem] text-muted-foreground transition-colors group-hover:text-signal">
                   {getTitle(media.title)}
                 </span>
               </Link>

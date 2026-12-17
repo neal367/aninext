@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 
+import { Crossfade } from "@/components/ui/crossfade";
 import { SourceErrorPanel } from "@/components/ui/source-error";
 import { getAiringWeek } from "@/features/anime/anime-queries";
 import {
@@ -10,9 +11,9 @@ import {
 import { safeRead } from "@/features/anime/lib/safe-read";
 import { calendarDayNow, hourInOffset } from "@/lib/date";
 
-import { AiringDayStrip, AiringDayStripSkeleton } from "./airing-day-strip";
-import { AiringNow, AiringNowSkeleton } from "./airing-now";
-import { AiringTimeline, AiringTimelineSkeleton } from "./airing-timeline";
+import { AiringDayStrip } from "./airing-day-strip";
+import { AiringNow } from "./airing-now";
+import { AiringTimeline } from "./airing-timeline";
 
 export async function AiringDayView(props: {
   day: string;
@@ -62,16 +63,18 @@ export async function AiringDayView(props: {
       />
 
       <div className="space-y-8">
-        <AiringNow
-          schedules={schedules}
-          // Keep the hero on the same resolved offset as the timeline and day
-          // strip. Passing the raw cookie (undefined on a first visit) let it
-          // format in the browser zone while the bands stayed on the UTC
-          // fallback, so the two halves of the page disagreed until the next
-          // navigation.
-          offsetMinutes={context.offset}
-          initialNow={nowSeconds}
-        />
+        <Crossfade key={day} name="airing-now">
+          <AiringNow
+            schedules={schedules}
+            // Keep the hero on the same resolved offset as the timeline and day
+            // strip. Passing the raw cookie (undefined on a first visit) let it
+            // format in the browser zone while the bands stayed on the UTC
+            // fallback, so the two halves of the page disagreed until the next
+            // navigation.
+            offsetMinutes={context.offset}
+            initialNow={nowSeconds}
+          />
+        </Crossfade>
         <AiringTimeline
           day={day}
           schedules={schedules}
@@ -80,16 +83,6 @@ export async function AiringDayView(props: {
           nowSeconds={nowSeconds}
         />
       </div>
-    </div>
-  );
-}
-
-export function AiringDayViewSkeleton() {
-  return (
-    <div className="space-y-8">
-      <AiringDayStripSkeleton />
-      <AiringNowSkeleton />
-      <AiringTimelineSkeleton />
     </div>
   );
 }

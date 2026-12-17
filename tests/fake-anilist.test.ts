@@ -89,19 +89,24 @@ describe("fake AniList fixtures", () => {
   test("home, detail, search, review, landing and birthday fixtures parse", () => {
     const home = parseAniList(homeFeedResponseSchema, fixtureResponse("HomeFeed", {}, ASSET_BASE));
     expect(home.trending.media).toHaveLength(14);
-    expect(home.reviews.reviews).toHaveLength(2);
-    expect(home.airing.airingSchedules).toHaveLength(1);
+    expect(home.mangaTrending.media).toHaveLength(10);
+    expect(home.upcoming.media).toHaveLength(8);
+    expect(home.reviews.reviews).toHaveLength(6);
+    expect(home.airing.airingSchedules).toHaveLength(6);
+    expect(home.airing.airingSchedules[0]?.media?.id).toBe(900);
 
     const anime = parseAniList(
       animePageBatchResponseSchema,
       fixtureResponse("AnimePageBatch", { id: 21 }, ASSET_BASE),
     );
     expect(anime.Media?.type).toBe("ANIME");
+    expect(anime.Media?.recommendations.nodes).toHaveLength(6);
     const manga = parseAniList(
       mangaPageBatchResponseSchema,
       fixtureResponse("MangaPageBatch", { id: 105778 }, ASSET_BASE),
     );
     expect(manga.Media?.type).toBe("MANGA");
+    expect(manga.Media?.recommendations.nodes).toHaveLength(6);
 
     const search = parseAniList(
       advancedMediaSearchResponseSchema,

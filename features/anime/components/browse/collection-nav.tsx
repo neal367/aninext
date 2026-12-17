@@ -37,7 +37,7 @@ export function CollectionNav({
             {...(isActive ? { "aria-current": "page" as const } : {})}
             className={cn(
               "relative flex min-h-11 shrink-0 items-center pb-3 pt-2 font-mono text-[0.8125rem] uppercase tracking-[0.16em] transition-colors",
-              isActive ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+              isActive ? "text-signal" : "text-muted-foreground hover:text-signal",
             )}
           >
             {label}

@@ -150,7 +150,7 @@ export function ScheduleRow({
               target="_blank"
               rel="noopener noreferrer"
               title={`Watch on ${link.site ?? "streaming"}`}
-              className="flex min-h-6 items-center gap-1 font-mono text-[0.75rem] uppercase tracking-[0.1em] text-muted-foreground transition-colors hover:text-foreground"
+              className="flex min-h-6 items-center gap-1 font-mono text-[0.75rem] uppercase tracking-[0.1em] text-muted-foreground transition-colors hover:text-signal"
             >
               {getFaviconUrl(link.url) ? (
                 <Image

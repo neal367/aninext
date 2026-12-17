@@ -1,6 +1,6 @@
 "use client";
 
-import { PauseIcon, PlayIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, PauseIcon, PlayIcon } from "lucide-react";
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { preload } from "react-dom";
@@ -270,6 +270,26 @@ export function HeroCarousel({ items }: { items: Media[] }) {
                 <PlayIcon className="ml-0.5 size-3 fill-current" />
               )}
             </button>
+            {len > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={prevSlide}
+                  className="flex size-10 items-center justify-center rounded-full border border-white/20 text-white/80 transition-colors hover:border-white/50 hover:text-white focus-ring"
+                  aria-label="Previous slide"
+                >
+                  <ChevronLeftIcon aria-hidden="true" className="size-4" strokeWidth={1.5} />
+                </button>
+                <button
+                  type="button"
+                  onClick={next}
+                  className="flex size-10 items-center justify-center rounded-full border border-white/20 text-white/80 transition-colors hover:border-white/50 hover:text-white focus-ring"
+                  aria-label="Next slide"
+                >
+                  <ChevronRightIcon aria-hidden="true" className="size-4" strokeWidth={1.5} />
+                </button>
+              </>
+            )}
             <span className="font-mono text-[0.8125rem] tabular-nums tracking-[0.12em] text-white/75">
               {String(activeIndex + 1).padStart(2, "0")} / {String(len).padStart(2, "0")}
             </span>
