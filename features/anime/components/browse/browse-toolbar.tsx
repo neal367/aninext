@@ -52,7 +52,7 @@ export function BrowseToolbar({
   filterSlot?: React.ReactNode;
 }) {
   return (
-    <div className="sticky top-14 z-40 -mx-4 bg-background/85 backdrop-blur-2xl sm:-mx-7 lg:-mx-10">
+    <div className="header-offset sticky top-14 z-40 -mx-4 bg-background/85 backdrop-blur-2xl sm:-mx-7 lg:-mx-10">
       <div className="mx-auto flex w-full max-w-[1760px] flex-col gap-2 px-4 py-2.5 sm:h-16 sm:flex-row sm:items-center sm:gap-3 sm:px-7 sm:py-0 lg:px-10">
         <div className="min-w-0 flex-1">
           <SearchBar mediaType={mediaType} />

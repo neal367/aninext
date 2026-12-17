@@ -1,20 +1,18 @@
 import "server-only";
 import { cacheTag, cacheLife } from "next/cache";
 
-import { anilistFetch } from "@/lib/anilist";
 import { AniListError } from "@/lib/anilist-errors";
 
 import { ANIME_CACHE } from "../anime-cache";
 import { compact } from "../lib/anime-nodes";
 import {
   mediaListCollectionBatchResponseSchema,
-  parseAniList,
   userFavouritesPageResponseSchema,
   userIdResponseSchema,
   userListBundleResponseSchema,
   userProfileResponseSchema,
 } from "../lib/anime-schemas";
-import { MEDIA_CARD_FIELDS, trimCardList } from "./shared";
+import { MEDIA_CARD_FIELDS, trimCardList, readAniList } from "./shared";
 
 import type {
   Media,
@@ -135,8 +133,7 @@ export async function getUserProfile(name: string): Promise<UserProfile | null> 
   cacheLife("detail");
 
   try {
-    const data = await anilistFetch<unknown>(USER_PROFILE_QUERY, { name: key });
-    const parsed = parseAniList(userProfileResponseSchema, data);
+    const parsed = await readAniList(userProfileResponseSchema, USER_PROFILE_QUERY, { name: key });
     const user = parsed.User;
     if (!user) return null;
 
@@ -189,8 +186,7 @@ export async function getUserId(name: string): Promise<{ id: number; name: strin
   cacheLife("detail");
 
   try {
-    const data = await anilistFetch<unknown>(USER_ID_QUERY, { name: key });
-    return parseAniList(userIdResponseSchema, data).User;
+    return (await readAniList(userIdResponseSchema, USER_ID_QUERY, { name: key })).User;
   } catch (error) {
     if (error instanceof AniListError && error.status === 404) return null;
     throw error;
@@ -278,7 +274,7 @@ export async function getUserListBundle(
   cacheLife("home");
 
   try {
-    const data = await anilistFetch<unknown>(USER_LIST_BUNDLE_QUERY, {
+    const parsed = await readAniList(userListBundleResponseSchema, USER_LIST_BUNDLE_QUERY, {
       name: key,
       type,
       status,
@@ -286,7 +282,6 @@ export async function getUserListBundle(
       perPage,
       sort,
     });
-    const parsed = parseAniList(userListBundleResponseSchema, data);
     const customAnime = new Map<string, CustomListAccumulator>();
     const customManga = new Map<string, CustomListAccumulator>();
     mergeCustomGroups(parsed.anime ?? null, customAnime);
@@ -294,11 +289,14 @@ export async function getUserListBundle(
     let hasMoreAnime = parsed.anime?.hasNextChunk ?? false;
     let hasMoreManga = parsed.manga?.hasNextChunk ?? false;
     for (let chunk = 2; chunk <= 3 && (hasMoreAnime || hasMoreManga); chunk += 1) {
-      const chunkData = await anilistFetch<unknown>(MEDIA_LIST_COLLECTION_BATCH_QUERY, {
-        name: key,
-        chunk,
-      });
-      const parsedChunk = parseAniList(mediaListCollectionBatchResponseSchema, chunkData);
+      const parsedChunk = await readAniList(
+        mediaListCollectionBatchResponseSchema,
+        MEDIA_LIST_COLLECTION_BATCH_QUERY,
+        {
+          name: key,
+          chunk,
+        },
+      );
       mergeCustomGroups(parsedChunk.anime, customAnime);
       mergeCustomGroups(parsedChunk.manga, customManga);
       hasMoreAnime = parsedChunk.anime?.hasNextChunk ?? false;
@@ -435,11 +433,10 @@ export async function getUserFavouritesPage(
   cacheLife("detail");
 
   try {
-    const data = await anilistFetch<unknown>(USER_FAVOURITES_PAGE_QUERY, {
+    const parsed = await readAniList(userFavouritesPageResponseSchema, USER_FAVOURITES_PAGE_QUERY, {
       name: key,
       page: currentPage,
     });
-    const parsed = parseAniList(userFavouritesPageResponseSchema, data);
     const favourites = parsed.User?.favourites;
     if (!favourites) return null;
     return {

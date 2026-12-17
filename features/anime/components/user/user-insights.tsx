@@ -92,7 +92,7 @@ function InsightCard({
 
   return (
     <div className="rounded-[2px] border border-border-soft bg-surface-1/40 p-5">
-      <p className="font-serif text-xl leading-none">{title}</p>
+      <p className="font-serif text-xl leading-tight">{title}</p>
 
       {statuses.length > 0 && total > 0 && (
         <div className="mt-4">

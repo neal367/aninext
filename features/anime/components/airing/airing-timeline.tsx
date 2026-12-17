@@ -3,6 +3,7 @@
 import { CalendarIcon, CalendarPlusIcon } from "lucide-react";
 import Link from "next/link";
 
+import { Crossfade } from "@/components/ui/crossfade";
 import { LocalTime } from "@/components/ui/local-time";
 import { ScrollActiveNav } from "@/components/ui/scroll-active-nav";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -14,6 +15,7 @@ import {
 } from "@/features/anime/lib/airing";
 import { formatFormat, getTimezoneLabel } from "@/features/anime/lib/media-helpers";
 import { calendarDayNow, calendarDayToUtc, hourInOffset } from "@/lib/date";
+import { getDateTimeFormat } from "@/lib/intl-formatters";
 import { cn } from "@/lib/utils";
 
 import { useNow } from "../../hooks/use-now";
@@ -45,6 +47,7 @@ export function AiringTimeline({
   formatFilter: AiringFormatFilter;
   nowSeconds: number;
 }) {
+  "use memo";
   const offset = context.offset;
   const now = useNow(nowSeconds);
   const isToday = day === calendarDayNow(offset, new Date(now * 1000));
@@ -90,30 +93,30 @@ export function AiringTimeline({
   return (
     <section className="space-y-6" aria-label="Day lineup">
       {autoScrollTarget && <AiringAutoScroll targetId={autoScrollTarget} />}
-      <div className="flex flex-wrap items-end justify-between gap-4 pb-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 className="display text-3xl sm:text-4xl">
             {isToday ? "Today" : formatDayLabel(day)}
           </h2>
-          <p className="mt-1.5 font-mono text-[0.8125rem] uppercase tracking-[0.12em] text-muted-foreground">
+          <p className="mt-2 font-mono text-[0.8125rem] uppercase tracking-[0.12em] text-muted-foreground">
             {sorted.length} {sorted.length === 1 ? "episode" : "episodes"}
             {liveCount > 0 && <span className="text-signal"> · {liveCount} live</span>}
             <span className="text-muted-foreground"> · {timezone}</span>
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="flex flex-wrap items-center gap-2">
           <a
             href="/airing/calendar.ics"
             download
-            className="inline-flex min-h-8 shrink-0 items-center gap-1.5 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:text-foreground focus-ring"
+            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-[2px] border border-border-soft bg-surface-1/20 px-3 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:border-signal/50 hover:text-foreground focus-ring"
           >
             <CalendarPlusIcon aria-hidden="true" className="size-3.5" />
             Calendar
           </a>
 
           <ScrollActiveNav
-            className="no-scrollbar flex items-center gap-4 overflow-x-auto max-sm:[mask-image:linear-gradient(to_right,black_88%,transparent)]"
+            className="no-scrollbar flex items-center gap-1 overflow-x-auto rounded-[2px] border border-border-soft/70 bg-surface-1/20 p-1 max-sm:[mask-image:linear-gradient(to_right,black_88%,transparent)]"
             role="group"
             aria-label="Filter by format"
           >
@@ -121,12 +124,13 @@ export function AiringTimeline({
               <Link
                 key={filter}
                 href={formatHref(filter)}
+                scroll={false}
                 {...(formatFilter === filter ? { "aria-current": "true" as const } : {})}
                 className={cn(
-                  "relative shrink-0 rounded-t-[2px] border-b px-1.5 pb-1 font-mono text-[0.8125rem] uppercase tracking-[0.14em] transition-colors before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-['']",
+                  "relative inline-flex min-h-8 shrink-0 items-center rounded-[2px] px-2.5 font-mono text-[0.75rem] uppercase tracking-[0.12em] transition-colors before:absolute before:-inset-x-0.5 before:-inset-y-1.5 before:content-[''] focus-ring",
                   formatFilter === filter
-                    ? "border-signal text-foreground"
-                    : "border-transparent text-muted-foreground hover:border-border hover:bg-surface-1/60 hover:text-foreground",
+                    ? "bg-signal text-signal-foreground"
+                    : "text-muted-foreground hover:bg-surface-1 hover:text-foreground",
                 )}
               >
                 {formatFilterLabel(filter)}
@@ -136,94 +140,104 @@ export function AiringTimeline({
         </div>
       </div>
 
-      {sorted.length === 0 ? (
-        <EmptyState
-          icon={CalendarIcon}
-          title={`No ${formatFilterLabel(formatFilter)} airing`}
-          description="Try another format."
-        />
-      ) : (
-        bands.map((band, index) => {
-          const phases = band.items.map((schedule) => getPhase(schedule.airingAt, now));
-          const hasUpcoming = phases.includes("upcoming");
-          const hasLive = phases.includes("live");
-          const isNext =
-            hasUpcoming &&
-            !bands
-              .slice(0, index)
-              .some((previous) =>
-                previous.items.some((schedule) => getPhase(schedule.airingAt, now) === "upcoming"),
-              );
+      <Crossfade key={formatFilter} name="airing-lineup">
+        {sorted.length === 0 ? (
+          <EmptyState
+            icon={CalendarIcon}
+            title={`No ${formatFilterLabel(formatFilter)} airing`}
+            description="Try another format."
+          />
+        ) : (
+          <div className="space-y-6">
+            {bands.map((band, index) => {
+              const phases = band.items.map((schedule) => getPhase(schedule.airingAt, now));
+              const hasUpcoming = phases.includes("upcoming");
+              const hasLive = phases.includes("live");
+              const isNext =
+                hasUpcoming &&
+                !bands
+                  .slice(0, index)
+                  .some((previous) =>
+                    previous.items.some(
+                      (schedule) => getPhase(schedule.airingAt, now) === "upcoming",
+                    ),
+                  );
 
-          return (
-            <div key={band.hour} className="space-y-1">
-              {isToday && isNext && (
-                <div
-                  id="now-indicator"
-                  className="flex items-center gap-3 py-1"
-                  role="separator"
-                  aria-label="Current time"
-                >
-                  <span className="relative flex size-2 items-center justify-center">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-signal opacity-60" />
-                    <span className="relative inline-flex size-1 rounded-full bg-signal" />
-                  </span>
-                  <LocalTime
-                    timestamp={now}
-                    offsetMinutes={offset}
-                    className="font-mono text-[0.8125rem] font-semibold tabular-nums text-signal"
-                  />
-                  <span className="h-px flex-1 bg-signal/20" />
-                  <span className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-muted-foreground">
-                    Now
-                  </span>
-                </div>
-              )}
-
-              <div id={`band-${band.hour}`} className="flex scroll-mt-40 items-center gap-3 pt-3">
-                <span
-                  className={cn(
-                    "font-mono text-sm font-semibold tabular-nums tracking-tight",
-                    hasLive ? "text-signal" : "text-foreground",
+              return (
+                <div key={band.hour} className="space-y-2">
+                  {isToday && isNext && (
+                    <div
+                      id="now-indicator"
+                      className="flex items-center gap-3 py-1"
+                      role="separator"
+                      aria-label="Current time"
+                    >
+                      <span className="relative flex size-2 items-center justify-center">
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-signal opacity-60" />
+                        <span className="relative inline-flex size-1 rounded-full bg-signal" />
+                      </span>
+                      <LocalTime
+                        timestamp={now}
+                        offsetMinutes={offset}
+                        className="font-mono text-[0.8125rem] tabular-nums text-signal"
+                      />
+                      <span className="h-px flex-1 bg-signal/20" />
+                      <span className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-muted-foreground">
+                        Now
+                      </span>
+                    </div>
                   )}
-                >
-                  {String(band.hour).padStart(2, "0")}:00
-                </span>
-                <span className="h-px flex-1 bg-border-soft" />
-                <span className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-muted-foreground">
-                  {band.items.length} {band.items.length === 1 ? "episode" : "episodes"}
-                </span>
-              </div>
 
-              <div>
-                {band.items.map((item) => (
-                  <ScheduleRow
-                    key={`${item.media.id}-${item.episode}`}
-                    item={item}
-                    now={now}
-                    offsetMinutes={offset}
-                  />
-                ))}
-              </div>
-            </div>
-          );
-        })
-      )}
+                  <div
+                    id={`band-${band.hour}`}
+                    className="flex scroll-mt-40 items-center gap-3 rounded-[3px] border border-border-soft/50 bg-surface-1/25 px-4 py-2.5"
+                  >
+                    <span
+                      className={cn(
+                        "font-mono text-sm tabular-nums tracking-tight",
+                        hasLive ? "text-signal" : "text-foreground",
+                      )}
+                    >
+                      {String(band.hour).padStart(2, "0")}:00
+                    </span>
+                    <span className="h-px flex-1 bg-border-soft" />
+                    <span className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-muted-foreground">
+                      {band.items.length} {band.items.length === 1 ? "episode" : "episodes"}
+                    </span>
+                  </div>
+
+                  <div className="overflow-hidden rounded-[3px] border border-border-soft/50 bg-surface-1/10">
+                    {band.items.map((item) => (
+                      <ScheduleRow
+                        key={`${item.media.id}-${item.episode}`}
+                        item={item}
+                        now={now}
+                        offsetMinutes={offset}
+                      />
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Crossfade>
     </section>
   );
 }
+
+const DAY_LABEL_OPTIONS: Intl.DateTimeFormatOptions = {
+  weekday: "long",
+  month: "long",
+  day: "numeric",
+};
 
 function formatDayLabel(day: string): string {
   // Parsed and formatted in UTC: staging this in the runtime's zone shifted the
   // weekday for anyone whose offset crosses the parse boundary.
   const date = calendarDayToUtc(day);
   if (!date) return day;
-  return date.toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    timeZone: "UTC",
-  });
+  return getDateTimeFormat("airing-day-label", "en-US", DAY_LABEL_OPTIONS, "UTC").format(date);
 }
 
 function formatFilterLabel(filter: AiringFormatFilter): string {

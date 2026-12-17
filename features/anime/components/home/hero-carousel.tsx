@@ -3,6 +3,7 @@
 import { PauseIcon, PlayIcon } from "lucide-react";
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { preload } from "react-dom";
 
 import { usePrefersReducedMotion } from "../../hooks/use-reduced-motion";
 import { HeroInfo } from "./hero-info";
@@ -11,14 +12,15 @@ import type { Media } from "@/features/anime/types/anime";
 
 const AUTOPLAY_INTERVAL = 9000;
 const SWIPE_THRESHOLD = 56;
+const SLIDE_TRANSITION_MS = 1400;
+
+function slideImage(item: Media): string | undefined {
+  return item.bannerImage ?? item.coverImage.extraLarge;
+}
 
 export function HeroCarousel({ items }: { items: Media[] }) {
   "use memo";
   const [current, setCurrent] = useState(0);
-  // Slides that are still fading out. Keeping this list for the opacity
-  // transition's lifetime prevents rapid next/prev presses from unmounting a
-  // half-faded photo instead of letting it finish fading to zero.
-  const [outgoing, setOutgoing] = useState<number[]>([]);
   const [isPlaying, setIsPlaying] = useState(true);
   // Hovering (or focusing) the hero pauses rotation so the current title can
   // actually be read and clicked; leaving resumes without touching the
@@ -26,48 +28,109 @@ export function HeroCarousel({ items }: { items: Media[] }) {
   const [hoverPaused, setHoverPaused] = useState(false);
   const effectivePlaying = isPlaying && !hoverPaused;
   const reducedMotion = usePrefersReducedMotion();
+  // Only the current slide and the one fading out keep an <Image> mounted.
+  // Previously all five slides rendered at once, so all five banner-sized
+  // images were in the viewport and downloaded on first paint.
+  const [mountedSlides, setMountedSlides] = useState<ReadonlySet<number>>(() => new Set([0]));
 
   const dragStartX = useRef<number | null>(null);
   const isDragging = useRef(false);
   const len = items.length;
-  const media = items[current] ?? items[0];
+  // A refreshed hero list can be shorter than the old one; keep rendering a
+  // valid slide on the same pass the effect corrects `current`.
+  const activeIndex = len > 0 ? Math.min(Math.max(current, 0), len - 1) : 0;
+  const media = items[activeIndex] ?? items[0];
 
   const goTo = useCallback(
     (index: number) => {
-      const target = (index + len) % len;
-      if (target === current) return;
-      setOutgoing((ids) => (ids.includes(current) ? ids : [...ids, current]));
+      if (len === 0) return;
+      const target = ((index % len) + len) % len;
+      if (target === activeIndex) return;
       setCurrent(target);
     },
-    [current, len],
+    [activeIndex, len],
   );
 
-  const next = useCallback(() => goTo(current + 1), [current, goTo]);
-  const prevSlide = useCallback(() => goTo(current - 1), [current, goTo]);
+  const next = useCallback(() => goTo(activeIndex + 1), [activeIndex, goTo]);
+  const prevSlide = useCallback(() => goTo(activeIndex - 1), [activeIndex, goTo]);
 
-  useEffect(() => {
-    if (outgoing.length === 0) return;
-    const timer = setTimeout(() => setOutgoing([]), 1450);
-    return () => clearTimeout(timer);
-  }, [outgoing]);
+  // Track remaining autoplay time so pausing on hover (or tab blur) pauses the
+  // CSS progress bar and the timer together. Resuming continues both from the
+  // same position instead of finishing the bar early. Toggling play/pause or
+  // changing slide restarts the full interval, matching the bar's keyed
+  // animation restart below.
+  const remainingRef = useRef(AUTOPLAY_INTERVAL);
+  const startedAtRef = useRef<number | null>(null);
+  const lastSlideRef = useRef(activeIndex);
+  const lastPlayingRef = useRef(isPlaying);
 
   // Autoplay runs unless the visitor pauses it. prefers-reduced-motion drops the
   // cinematic zoom below, but it must not silently stop the slideshow: the
   // control still said "Pause", so the carousel just looked broken.
   useEffect(() => {
+    if (lastSlideRef.current !== activeIndex || lastPlayingRef.current !== isPlaying) {
+      lastSlideRef.current = activeIndex;
+      lastPlayingRef.current = isPlaying;
+      remainingRef.current = AUTOPLAY_INTERVAL;
+      startedAtRef.current = null;
+    }
     if (len < 2 || !effectivePlaying) return;
 
-    // One timeout per slide: the countdown bar is a CSS animation, so nothing
-    // re-renders while it runs.
-    const timeoutId = setTimeout(next, AUTOPLAY_INTERVAL);
-    return () => clearTimeout(timeoutId);
-  }, [current, effectivePlaying, len, next]);
+    startedAtRef.current = Date.now();
+    const timeoutId = setTimeout(next, remainingRef.current);
+    return () => {
+      clearTimeout(timeoutId);
+      if (startedAtRef.current !== null) {
+        remainingRef.current = Math.max(
+          0,
+          remainingRef.current - (Date.now() - startedAtRef.current),
+        );
+        startedAtRef.current = null;
+      }
+    };
+  }, [activeIndex, effectivePlaying, isPlaying, len, next]);
 
   // A refreshed hero list can be shorter than the old one; do not leave the
   // counter and autoplay index pointing past the new last slide.
   useEffect(() => {
     if (len > 0 && current >= len) setCurrent(0);
   }, [current, len]);
+
+  // Retain the outgoing slide image through the crossfade, then drop it.
+  useEffect(() => {
+    setMountedSlides((previous) => {
+      if (previous.has(activeIndex) && previous.size === 1) return previous;
+      const next = new Set(previous);
+      next.add(activeIndex);
+      return next;
+    });
+    const timer = window.setTimeout(() => {
+      setMountedSlides((previous) => {
+        if (previous.size === 1 && previous.has(activeIndex)) return previous;
+        return new Set([activeIndex]);
+      });
+    }, SLIDE_TRANSITION_MS);
+    return () => window.clearTimeout(timer);
+  }, [activeIndex]);
+
+  // Warm the next slide after the current one settles, so autoplay crossfades
+  // without preloading every banner up front.
+  useEffect(() => {
+    if (len < 2) return;
+    const nextItem = items[(activeIndex + 1) % len];
+    const nextImage = nextItem ? slideImage(nextItem) : undefined;
+    if (nextImage) preload(nextImage, { as: "image" });
+  }, [activeIndex, items, len]);
+
+  const preloadSlide = useCallback(
+    (index: number) => {
+      if (len === 0) return;
+      const item = items[((index % len) + len) % len];
+      const image = item ? slideImage(item) : undefined;
+      if (image) preload(image, { as: "image" });
+    },
+    [items, len],
+  );
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
     if (event.key === "ArrowLeft") {
@@ -114,6 +177,11 @@ export function HeroCarousel({ items }: { items: Media[] }) {
 
   if (!media) return null;
 
+  // The newly active slide must render its image on the same pass it becomes
+  // visible; mountedSlides only keeps the outgoing slide alive for the fade.
+  const imageIndexes = new Set(mountedSlides);
+  imageIndexes.add(activeIndex);
+
   return (
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the carousel is a composite widget: the handlers implement drag and arrow-key paging, and it is focusable and labelled for exactly that role
     <section
@@ -137,19 +205,23 @@ export function HeroCarousel({ items }: { items: Media[] }) {
     >
       <div className="pointer-events-none absolute inset-0">
         {items.map((item, i) => {
-          const image = item.bannerImage ?? item.coverImage.extraLarge;
-          const isCurrent = i === current;
-          const isOutgoing = outgoing.includes(i);
-          const isAdjacent = i === (current + 1) % len || i === (current - 1 + len) % len;
-          if (!(isCurrent || isOutgoing || isAdjacent)) return null;
+          const image = slideImage(item);
+          const isCurrent = i === activeIndex;
+          // Next/Image rejects `preload` combined with `loading="lazy"`. Keep
+          // the LCP preload only while the first slide is current; after a
+          // transition the retained slide falls back to a normal lazy image.
+          const shouldPreload = i === 0 && isCurrent;
 
+          // Every slide wrapper stays mounted so any dot jump crossfades
+          // through CSS opacity; only the current/outgoing images exist.
           return (
             <div
               key={item.id}
+              aria-hidden={!isCurrent}
               className="absolute inset-0 transition-opacity duration-[1400ms] ease-out"
               style={{ opacity: isCurrent ? 1 : 0 }}
             >
-              {image && (
+              {image && imageIndexes.has(i) && (
                 <div
                   className={`relative h-full w-full ${
                     isCurrent && !reducedMotion ? "animate-cinematic-scale" : ""
@@ -159,7 +231,10 @@ export function HeroCarousel({ items }: { items: Media[] }) {
                     src={image}
                     alt=""
                     fill
-                    priority={i === 0 || isCurrent}
+                    {...(shouldPreload
+                      ? { preload: true }
+                      : { loading: isCurrent ? ("eager" as const) : ("lazy" as const) })}
+                    fetchPriority={isCurrent ? "high" : "auto"}
                     sizes="100vw"
                     className="object-cover object-[50%_28%]"
                   />
@@ -196,18 +271,20 @@ export function HeroCarousel({ items }: { items: Media[] }) {
               )}
             </button>
             <span className="font-mono text-[0.8125rem] tabular-nums tracking-[0.12em] text-white/75">
-              {String(current + 1).padStart(2, "0")} / {String(len).padStart(2, "0")}
+              {String(activeIndex + 1).padStart(2, "0")} / {String(len).padStart(2, "0")}
             </span>
           </div>
 
           <div className="flex flex-1 items-center gap-1.5">
             {items.map((item, index) => {
-              const isActive = index === current;
+              const isActive = index === activeIndex;
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => goTo(index)}
+                  onPointerEnter={() => preloadSlide(index)}
+                  onFocus={() => preloadSlide(index)}
                   aria-label={`Go to slide ${index + 1}`}
                   aria-current={isActive ? "true" : undefined}
                   className="group relative h-11 flex-1 max-w-24 cursor-pointer"
@@ -216,8 +293,9 @@ export function HeroCarousel({ items }: { items: Media[] }) {
                   {isActive && (
                     <span
                       // Restart the bar whenever the slide or play state changes,
-                      // matching the timer that was just (re)scheduled.
-                      key={`${current}:${isPlaying}`}
+                      // matching the timer that was just (re)scheduled. Hover
+                      // pause/resume keeps this node and pauses the animation.
+                      key={`${activeIndex}:${isPlaying}`}
                       className={`absolute left-0 top-1/2 h-px -translate-y-1/2 bg-signal ${
                         reducedMotion ? "" : "animate-carousel-progress"
                       }`}

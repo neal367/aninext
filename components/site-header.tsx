@@ -82,7 +82,7 @@ function SiteHeaderContent() {
   return (
     <header
       style={{ viewTransitionName: "site-header" }}
-      className="sticky top-0 z-50 border-b border-border-soft bg-background/75 backdrop-blur-2xl"
+      className="site-header sticky top-0 z-50 border-b border-border-soft bg-background/75 backdrop-blur-2xl"
     >
       <div className="mx-auto flex h-14 w-full max-w-[1760px] items-center gap-4 px-4 sm:px-7 lg:gap-8 lg:px-10">
         <Link
@@ -132,6 +132,7 @@ function SiteHeaderContent() {
           <button
             type="button"
             onClick={() => document.dispatchEvent(new CustomEvent("open-search"))}
+            data-search-trigger
             aria-keyshortcuts="Control+K Meta+K /"
             className="group flex h-11 w-11 items-center justify-center gap-2 rounded-[2px] text-muted-foreground transition-colors hover:text-foreground focus-ring md:h-10 md:w-auto md:justify-start md:px-0"
           >
@@ -158,7 +159,7 @@ export function SiteHeaderFallback() {
   return (
     <header
       style={{ viewTransitionName: "site-header" }}
-      className="sticky top-0 z-50 border-b border-border-soft bg-background/75 backdrop-blur-2xl"
+      className="site-header sticky top-0 z-50 border-b border-border-soft bg-background/75 backdrop-blur-2xl"
     >
       <div className="mx-auto flex h-14 w-full max-w-[1760px] items-center gap-4 px-4 sm:px-7 lg:gap-8 lg:px-10">
         <Link

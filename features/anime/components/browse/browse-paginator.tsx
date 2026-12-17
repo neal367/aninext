@@ -1,8 +1,7 @@
 "use client";
 
-import { use, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, use, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
-import { RevealSuspense } from "@/components/ui/crossfade";
 import {
   renderBrowsePage,
   type BrowsePage,
@@ -60,8 +59,11 @@ export function BrowsePaginator({
     setSeenPage(initialPage);
     setGeneration((value) => value + 1);
   }
+  // Plain Suspense, not RevealSuspense: infinite scroll appends a page at a
+  // time, and starting a View Transition for each appended page took a fresh
+  // snapshot of the named sticky header, dropping its backdrop blur for a beat.
   return (
-    <RevealSuspense fallback={skeleton}>
+    <Suspense fallback={skeleton}>
       <BrowsePaginatorContent
         key={generation}
         initialPage={initialPage}
@@ -71,7 +73,7 @@ export function BrowsePaginator({
         emptyComponent={emptyComponent}
         mediaType={mediaType}
       />
-    </RevealSuspense>
+    </Suspense>
   );
 }
 
@@ -188,9 +190,9 @@ function BrowsePaginatorContent({
     <>
       <ResultsGrid containerRef={gridRef} storageKey={storageKey} label={`${nounTitle} results`}>
         {pages.map((page, index) => (
-          <RevealSuspense key={index} fallback={pageSkeleton}>
+          <Suspense key={index} fallback={pageSkeleton}>
             <PageContent page={page} />
-          </RevealSuspense>
+          </Suspense>
         ))}
       </ResultsGrid>
       <BrowsePageRail pages={pages} containerRef={gridRef} />

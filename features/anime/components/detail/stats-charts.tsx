@@ -32,7 +32,7 @@ export function ProgressionChart({ points }: { points: { episode: number; score:
           className="text-signal"
         />
       </svg>
-      <div className="mt-1 flex justify-between font-mono text-[0.625rem] tabular-nums text-muted-foreground">
+      <div className="mt-1 flex justify-between font-mono text-[0.6875rem] tabular-nums text-muted-foreground">
         <span>Ep {firstEpisode}</span>
         <span>Ep {lastEpisode}</span>
       </div>

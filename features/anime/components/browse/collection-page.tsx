@@ -1,4 +1,5 @@
-import { RevealSuspense } from "@/components/ui/crossfade";
+import { Suspense } from "react";
+
 import { BrowsePageResults } from "@/features/anime/components/browse/browse-page-shell";
 import { MediaGridSkeleton } from "@/features/anime/components/shared/media-grid";
 import { parseFilters } from "@/features/anime/lib/parse-filters";
@@ -15,7 +16,7 @@ export function CollectionPage({
   mediaType?: MediaType;
 }) {
   return (
-    <RevealSuspense fallback={<MediaGridSkeleton count={20} />}>
+    <Suspense fallback={<MediaGridSkeleton count={25} />}>
       {searchParams.then((sp) => (
         <BrowsePageResults
           collection={collection}
@@ -23,6 +24,6 @@ export function CollectionPage({
           mediaType={mediaType}
         />
       ))}
-    </RevealSuspense>
+    </Suspense>
   );
 }

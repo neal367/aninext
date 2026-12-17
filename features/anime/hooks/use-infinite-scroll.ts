@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const LOAD_COOLDOWN_MS = 800;
 
@@ -23,7 +23,11 @@ export function useInfiniteScroll<T>(
   loadPage: (page: number) => Promise<T | void>,
   opts: InfiniteScrollOptions = {},
 ) {
-  const [isPending, startTransition] = useTransition();
+  // Plain pending state, not useTransition: page appends are background data
+  // loads, and wrapping them in a React Transition made React start a View
+  // Transition on every append, which snapshotted the named sticky header and
+  // dropped its backdrop blur for a beat.
+  const [isPending, setIsPending] = useState(false);
   const [hasMore, setHasMore] = useState(opts.initialHasMore ?? true);
   const [error, setError] = useState<unknown>(null);
   const loadingRef = useRef(false);
@@ -73,18 +77,13 @@ export function useInfiniteScroll<T>(
     lastLoadRef.current = now;
     pageRef.current = nextPage;
     loadingRef.current = true;
+    setIsPending(true);
     setError(null);
 
-    startTransition(async () => {
+    void (async () => {
       try {
         const result = await loadPage(nextPage);
-
-        if (isPageResult(result)) {
-          // State updates after `await` are not automatically part of the
-          // transition; wrap the async result update so `isPending` stays
-          // coherent and the update remains interruptible.
-          startTransition(() => setHasMore(result.hasMore));
-        }
+        if (isPageResult(result)) setHasMore(result.hasMore);
       } catch (cause) {
         // Keep the failed page available for retry instead of skipping it on
         // the next intersection or retry attempt.
@@ -92,9 +91,10 @@ export function useInfiniteScroll<T>(
         setError(cause);
       } finally {
         loadingRef.current = false;
+        setIsPending(false);
       }
-    });
-  }, [hasMore, loadPage, opts.itemsPerPage, opts.maxItems, startTransition]);
+    })();
+  }, [hasMore, loadPage, opts.itemsPerPage, opts.maxItems]);
 
   useEffect(() => {
     loadMoreRef.current = loadMore;

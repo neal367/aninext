@@ -1,5 +1,5 @@
 /**
- * Public collection paths shared by the config rewrites, route validation and
+ * Public collection ids shared by the static collection routes, redirects, validation and
  * client chrome. Kept framework-free in `lib/` so every layer can read the
  * same vocabulary instead of maintaining parallel regexes.
  */

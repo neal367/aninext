@@ -25,6 +25,7 @@ export function InfiniteScrollSentinel({
   error: unknown;
   noun?: string | undefined;
 }) {
+  "use memo";
   const ref = useRef<HTMLDivElement>(null);
   const loadMore = useEffectEvent(() => onLoadMore());
 
@@ -51,7 +52,7 @@ export function InfiniteScrollSentinel({
           <button
             type="button"
             onClick={onRetry}
-            className="min-h-10 cursor-pointer rounded-[2px] px-1 font-mono text-[0.8125rem] font-semibold uppercase tracking-[0.1em] text-signal hover:text-foreground focus-ring"
+            className="min-h-10 cursor-pointer rounded-[2px] px-1 font-mono text-[0.8125rem] uppercase tracking-[0.1em] text-signal hover:text-foreground focus-ring"
           >
             Try again
           </button>
@@ -62,7 +63,7 @@ export function InfiniteScrollSentinel({
         <button
           type="button"
           onClick={onLoadMore}
-          className="min-h-11 cursor-pointer rounded-[2px] px-2 font-mono text-[0.8125rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:text-foreground focus-ring"
+          className="min-h-11 cursor-pointer rounded-[2px] px-2 font-mono text-[0.8125rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:text-foreground focus-ring"
         >
           Load more {noun}
         </button>

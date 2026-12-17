@@ -5,7 +5,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { useMemo } from "react";
 
-import { BrowserOnly } from "@/components/ui/browser-only";
 import { LocalTime } from "@/components/ui/local-time";
 import { MediaImage } from "@/components/ui/media-image";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -67,18 +66,19 @@ export function AiringNow({
   const phase = getPhase(featured.airingAt, now);
   const countdown = phase === "upcoming" ? formatCountdown(featured.airingAt, now) : "";
   const streamingLinks = getStreamingLinks(media.externalLinks);
-  const banner = media.bannerImage ?? media.coverImage.extraLarge;
+  const banner = media.bannerImage;
+  const cover = media.coverImage.extraLarge ?? media.coverImage.large;
   const color = media.coverImage.color;
 
   const label = phase === "live" ? "Live" : phase === "upcoming" ? "Next" : "Aired";
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <section
         aria-label={`${label}: ${title}`}
-        className="relative overflow-hidden rounded-[3px] bg-surface-2"
+        className="relative overflow-hidden rounded-[3px] border border-border-soft/60 bg-surface-2"
       >
-        {banner && (
+        {banner ? (
           <MediaImage
             src={banner}
             alt=""
@@ -87,38 +87,48 @@ export function AiringNow({
             sizes="(min-width: 1280px) 60vw, 100vw"
             className="object-cover object-[50%_25%]"
           />
-        )}
-        {!banner && color && (
+        ) : cover ? (
+          <MediaImage
+            src={cover}
+            alt=""
+            fill
+            priority
+            sizes="(min-width: 1280px) 60vw, 100vw"
+            className="scale-110 object-cover object-[50%_25%] opacity-35 blur-2xl"
+          />
+        ) : color ? (
           <div className="absolute inset-0" style={{ backgroundColor: color }} />
-        )}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-background via-background/80 to-background/20" />
+        ) : null}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-background via-background/85 to-background/25" />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-background/70 to-transparent" />
 
         <div className="relative flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:gap-6 sm:p-7">
           <Link
             href={animeHref(media.id, title)}
             aria-label={`Open ${title}`}
-            className="group hidden shrink-0 sm:block"
+            className="group block shrink-0 self-start sm:self-center"
           >
-            <div className="relative aspect-[2/3] w-24 overflow-hidden rounded-[3px] bg-surface-2 md:w-28">
-              {media.coverImage.large && (
+            <div className="relative aspect-[2/3] w-20 overflow-hidden rounded-[3px] bg-surface-2 shadow-[0_20px_40px_-18px_rgba(0,0,0,0.9)] ring-1 ring-white/10 sm:w-24 md:w-28">
+              {cover ? (
                 <MediaImage
-                  src={media.coverImage.large}
+                  src={cover}
                   alt={`${title} cover`}
                   fill
                   sizes="112px"
                   className="object-cover transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transform-none"
                 />
-              )}
+              ) : null}
             </div>
           </Link>
 
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-3 font-mono text-[0.75rem] uppercase tracking-[0.16em]">
+            <div className="flex flex-wrap items-center gap-2.5 font-mono text-[0.75rem] uppercase tracking-[0.16em]">
               <span
                 className={cn(
-                  "flex items-center gap-1.5",
-                  phase === "live" ? "text-signal" : "text-muted-foreground",
+                  "inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-0.5",
+                  phase === "live"
+                    ? "border-signal/50 bg-signal/15 text-signal"
+                    : "border-border-soft bg-background/50 text-muted-foreground",
                 )}
               >
                 {phase === "live" ? (
@@ -139,19 +149,18 @@ export function AiringNow({
               className="mt-2 block"
               aria-label={`Open ${title}`}
             >
-              <h2 className="line-clamp-2 max-w-2xl font-serif text-2xl leading-[1.05] tracking-[-0.03em] text-foreground transition-colors hover:text-signal sm:text-3xl lg:text-4xl">
+              <h2 className="line-clamp-2 max-w-2xl font-serif text-2xl leading-[1.15] tracking-[-0.03em] text-foreground transition-colors hover:text-signal sm:text-3xl lg:text-4xl">
                 {title}
               </h2>
             </Link>
 
             <p className="mt-2 font-mono text-[0.8125rem] uppercase tracking-[0.1em] text-muted-foreground">
-              {/* Time-derived copy: rendered in the browser so the server and
-                  hydration passes can never disagree about it. */}
-              <BrowserOnly fallback={<span aria-hidden>—</span>}>
-                {phase === "live" && `Started ${formatAgo(featured.airingAt, now)}`}
-                {phase === "upcoming" && countdown && `In ${countdown}`}
-                {phase === "aired" && `Aired ${formatAgo(featured.airingAt, now)}`}
-              </BrowserOnly>
+              {/* `now` comes from useNow's server snapshot during hydration, so
+                  this time-derived copy renders identically on both passes and
+                  needs no placeholder swap. */}
+              {phase === "live" && `Started ${formatAgo(featured.airingAt, now)}`}
+              {phase === "upcoming" && countdown && `In ${countdown}`}
+              {phase === "aired" && `Aired ${formatAgo(featured.airingAt, now)}`}
             </p>
 
             <div className="mt-3 max-w-md">
@@ -162,10 +171,10 @@ export function AiringNow({
               />
             </div>
 
-            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+            <div className="mt-4 flex flex-wrap items-center gap-2">
               <Link
                 href={animeHref(media.id, title)}
-                className="inline-flex min-h-9 items-center gap-1.5 font-mono text-[0.8125rem] uppercase tracking-[0.14em] text-foreground transition-colors hover:text-signal"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-[2px] bg-signal px-3 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-signal-foreground transition-colors hover:bg-signal-strong focus-ring"
               >
                 Open
                 <ArrowRightIcon className="size-3" />
@@ -176,7 +185,7 @@ export function AiringNow({
                   href={streamingLinks[0].url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-9 items-center gap-1.5 font-mono text-[0.8125rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:text-foreground"
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-[2px] border border-border-soft bg-background/40 px-3 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:border-signal/50 hover:text-foreground focus-ring"
                 >
                   <PlayIcon className="size-3" />
                   Watch{streamingLinks[0].site ? ` on ${streamingLinks[0].site}` : ""}
@@ -215,7 +224,7 @@ export function AiringNow({
           <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-muted-foreground">
             Up next
           </p>
-          <div className="space-y-0.5">
+          <div className="grid grid-cols-1 gap-1.5 lg:grid-cols-3">
             {upNext.map((item) => {
               const itemMedia = item.media;
               const itemTitle = getTitle(itemMedia.title);
@@ -224,7 +233,7 @@ export function AiringNow({
                 <Link
                   key={`${itemMedia.id}-${item.episode}`}
                   href={animeHref(itemMedia.id, itemTitle)}
-                  className="group flex items-center gap-3 rounded-[2px] px-1 py-2.5 transition-colors hover:bg-surface-1/40"
+                  className="group flex items-center gap-3 rounded-[3px] border border-border-soft/50 bg-surface-1/20 px-3 py-2.5 transition-colors hover:border-border hover:bg-surface-1/35 focus-ring"
                 >
                   <span className="flex w-12 shrink-0 flex-col gap-0.5 font-mono">
                     <LocalTime
@@ -232,7 +241,7 @@ export function AiringNow({
                       offsetMinutes={offsetMinutes}
                       className="text-[0.8125rem] tabular-nums text-foreground"
                     />
-                    <span className="text-[0.625rem] uppercase tracking-[0.1em] text-muted-foreground">
+                    <span className="text-[0.6875rem] uppercase tracking-[0.1em] text-muted-foreground">
                       Ep {item.episode}
                     </span>
                   </span>
@@ -240,10 +249,8 @@ export function AiringNow({
                     {itemTitle}
                   </span>
                   {itemCountdown && (
-                    <span className="w-16 shrink-0 text-right font-mono text-[0.75rem] tabular-nums text-signal">
-                      <BrowserOnly fallback={<span aria-hidden>—</span>}>
-                        in {itemCountdown}
-                      </BrowserOnly>
+                    <span className="shrink-0 text-right font-mono text-[0.75rem] tabular-nums text-signal">
+                      in {itemCountdown}
                     </span>
                   )}
                 </Link>

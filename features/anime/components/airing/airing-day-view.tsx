@@ -1,6 +1,5 @@
 import { connection } from "next/server";
 
-import { Crossfade } from "@/components/ui/crossfade";
 import { SourceErrorPanel } from "@/components/ui/source-error";
 import { getAiringWeek } from "@/features/anime/anime-queries";
 import {
@@ -50,7 +49,7 @@ export async function AiringDayView(props: {
   const isTodayDay = day === calendarDayNow(context.offset, new Date(nowSeconds * 1000));
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-8">
       {/* Stable across day switches — only the highlight/`currentDay` changes,
           so the sticky rail never remounts or flickers. */}
       <AiringDayStrip
@@ -62,30 +61,32 @@ export async function AiringDayView(props: {
         isTodayDay={isTodayDay}
       />
 
-      {/* Keyed by day: only the day-dependent content remounts and crossfades. */}
-      <Crossfade key={day} name="airing-day">
-        <div className="space-y-10">
-          <AiringNow
-            schedules={schedules}
-            offsetMinutes={context.offsetMinutes}
-            initialNow={nowSeconds}
-          />
-          <AiringTimeline
-            day={day}
-            schedules={schedules}
-            context={context}
-            formatFilter={props.formatFilter ?? "ALL"}
-            nowSeconds={nowSeconds}
-          />
-        </div>
-      </Crossfade>
+      <div className="space-y-8">
+        <AiringNow
+          schedules={schedules}
+          // Keep the hero on the same resolved offset as the timeline and day
+          // strip. Passing the raw cookie (undefined on a first visit) let it
+          // format in the browser zone while the bands stayed on the UTC
+          // fallback, so the two halves of the page disagreed until the next
+          // navigation.
+          offsetMinutes={context.offset}
+          initialNow={nowSeconds}
+        />
+        <AiringTimeline
+          day={day}
+          schedules={schedules}
+          context={context}
+          formatFilter={props.formatFilter ?? "ALL"}
+          nowSeconds={nowSeconds}
+        />
+      </div>
     </div>
   );
 }
 
 export function AiringDayViewSkeleton() {
   return (
-    <div className="space-y-10">
+    <div className="space-y-8">
       <AiringDayStripSkeleton />
       <AiringNowSkeleton />
       <AiringTimelineSkeleton />

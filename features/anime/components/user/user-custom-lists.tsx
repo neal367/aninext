@@ -107,7 +107,7 @@ function CustomEntryRow({ entry, mediaType }: { entry: UserListEntry; mediaType:
         {cover ? (
           <MediaImage src={cover} alt={title} fill sizes="44px" className="object-cover" />
         ) : (
-          <span className="flex h-full items-center justify-center p-1 text-center font-mono text-[0.625rem] uppercase text-muted-foreground">
+          <span className="flex h-full items-center justify-center p-1 text-center font-mono text-[0.6875rem] uppercase text-muted-foreground">
             {title}
           </span>
         )}
@@ -115,7 +115,11 @@ function CustomEntryRow({ entry, mediaType }: { entry: UserListEntry; mediaType:
       <div className="min-w-0 flex-1">
         <p className="row-title">{title}</p>
         <p className="row-sub">{meta}</p>
-        {entry.notes && <p className="row-sub mt-0.5 line-clamp-1 italic">{entry.notes}</p>}
+        {entry.notes && (
+          <p className="mt-0.5 line-clamp-1 text-[0.8125rem] leading-snug text-muted-foreground">
+            {entry.notes}
+          </p>
+        )}
       </div>
       {score !== undefined && (
         <span className="flex shrink-0 items-baseline gap-1 font-mono text-[0.6875rem] text-muted-foreground">

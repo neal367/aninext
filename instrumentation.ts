@@ -1,7 +1,20 @@
+import { registerOTel } from "@vercel/otel";
+
+import { runInBackground } from "./lib/background";
 import { env } from "./lib/env";
 import { logMetric } from "./lib/metrics";
 
 import type { Instrumentation } from "next";
+
+/**
+ * Registers the OpenTelemetry SDK for Vercel Tracing (framework spans, fetch
+ * spans, and the custom AniList scheduler spans in lib/anilist-tracing.ts).
+ * Without a configured exporter/integration the SDK still follows Vercel's
+ * default local no-export behaviour.
+ */
+export function register(): void {
+  registerOTel({ serviceName: "aninext" });
+}
 
 /**
  * Server-error report.
@@ -47,11 +60,13 @@ export const onRequestError: Instrumentation.onRequestError = (err, request, con
     if (env.errorReportToken) {
       headers["authorization"] = `Bearer ${env.errorReportToken}`;
     }
-    void fetch(reportUrl, {
+    const report = fetch(reportUrl, {
       method: "POST",
       headers,
       body: JSON.stringify(payload),
-    }).catch((reportError: unknown) => {
+      signal: AbortSignal.timeout(5_000),
+    });
+    runInBackground(report, (reportError) => {
       logMetric(
         "request.error.report_failed",
         { message: reportError instanceof Error ? reportError.message : String(reportError) },

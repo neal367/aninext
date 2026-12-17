@@ -1,21 +1,20 @@
 import { withPrecompile } from "@ark/aot/turbopack";
 
-import { collectionIdPattern } from "./lib/collection-routes";
 import { contentSecurityPolicy } from "./lib/content-security-policy";
 
 import type { NextConfig } from "next";
 
-// CDN policies mirror the cacheLife windows below. Freshness windows are kept
-// long enough to cut function/origin refreshes to a few times per day; the long
-// stale-while-revalidate tails keep serving cached pages while Vercel refreshes
-// in the background or while AniList is unavailable.
+// CDN policies mirror the cacheLife refresh windows below: short enough that
+// volatile pages turn over within the hour or day, with long
+// stale-while-revalidate tails so Vercel keeps serving the last good shell
+// while it refreshes in the background or while AniList is unavailable.
 // These headers cache only the static PPR shell: per-request dynamic holes
 // (including the season resolved from the visitor's tz_offset cookie) are
 // rendered by the function for each request, never shared through the CDN.
-const CDN_HOME_CACHE = "public, max-age=0, s-maxage=21600, stale-while-revalidate=2592000";
-const CDN_DETAIL_CACHE = "public, max-age=0, s-maxage=86400, stale-while-revalidate=7776000";
+const CDN_HOME_CACHE = "public, max-age=0, s-maxage=3600, stale-while-revalidate=2592000";
+const CDN_DETAIL_CACHE = "public, max-age=0, s-maxage=21600, stale-while-revalidate=7776000";
 const CDN_CALENDAR_CACHE = "public, max-age=0, s-maxage=1800, stale-while-revalidate=2592000";
-const CDN_STATIC_CACHE = "public, max-age=0, s-maxage=604800, stale-while-revalidate=7776000";
+const CDN_STATIC_CACHE = "public, max-age=0, s-maxage=86400, stale-while-revalidate=7776000";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -52,22 +51,22 @@ const nextConfig: NextConfig = {
     },
   },
   cacheLife: {
-    // Degraded upstream (30 req/min): serve stale instantly, refresh in
-    // background. `expire` is deliberately measured in weeks/months rather than
-    // hours: once a page has been read, a long AniList outage or a flood of
-    // requests should keep serving the last good payload from Vercel Runtime
-    // Cache instead of falling back to error panels. Revalidation stays short
-    // so background refreshes still keep data fresh when the origin is healthy.
-    // `stale` is the client-side router cache window; larger windows cut repeat
-    // server requests during a long browsing session.
-    trending: { stale: 1800, revalidate: 21600, expire: 2592000 }, // 6h refresh, 30d fallback
-    home: { stale: 1800, revalidate: 21600, expire: 2592000 },
-    static: { stale: 21600, revalidate: 604800, expire: 7776000 }, // 7d refresh, 90d fallback
-    airing: { stale: 1800, revalidate: 14400, expire: 2592000 }, // 4h refresh
-    max: { stale: 86400, revalidate: 604800, expire: 7776000 },
-    // Detail pages are long-tail: refresh once a day and keep serving the last
+    // Balance freshness against long-lived delivery under the degraded AniList
+    // budget (30 req/min). `revalidate` keeps volatile reads turning over
+    // quickly (background refresh, stale served instantly), while `expire`
+    // stays long so an outage or traffic flood keeps serving the last good
+    // payload from Vercel Runtime Cache instead of falling back to error
+    // panels. `stale` is the client-side router cache window: short enough
+    // that a new navigation revalidates current data, never below the 30s
+    // prerender floor.
+    trending: { stale: 300, revalidate: 1800, expire: 2592000 }, // 30m refresh, 30d fallback
+    home: { stale: 300, revalidate: 3600, expire: 2592000 }, // 1h refresh, 30d fallback
+    static: { stale: 3600, revalidate: 86400, expire: 7776000 }, // 1d refresh, 90d fallback
+    airing: { stale: 300, revalidate: 1800, expire: 2592000 }, // 30m refresh, 30d fallback
+    max: { stale: 86400, revalidate: 604800, expire: 7776000 }, // 7d refresh, 90d fallback
+    // Detail pages are long-tail: refresh every 6h and keep serving the last
     // good payload for 90 days.
-    detail: { stale: 3600, revalidate: 86400, expire: 7776000 },
+    detail: { stale: 900, revalidate: 21600, expire: 7776000 }, // 6h refresh, 90d fallback
   },
   experimental: {
     agentUpgrade: "security",
@@ -83,9 +82,11 @@ const nextConfig: NextConfig = {
     requestInsights: true,
   },
   async redirects() {
-    // Public collection URLs stay clean (`/anime/trending`); the nested
-    // `/anime/collections/[collection]` files are canonical redirect targets
-    // only for direct hits so the implementation route is not indexable.
+    // Public collection URLs (`/anime/trending`, …) are real static routes now.
+    // The nested `/anime/collections/[collection]` files remain as redirect
+    // targets only for old/direct hits so the implementation route is not
+    // indexable, and avoiding a rewrite keeps client prefetching working
+    // (Partial Prefetching resolves the route segment from the filesystem tree).
     return [
       { source: "/anime", destination: "/anime/trending", permanent: true },
       { source: "/manga", destination: "/manga/trending", permanent: true },
@@ -102,27 +103,10 @@ const nextConfig: NextConfig = {
     ];
   },
 
-  async rewrites() {
-    return {
-      beforeFiles: [
-        {
-          source: `/anime/:collection(${collectionIdPattern("ANIME")})`,
-          destination: "/anime/collections/:collection",
-        },
-        {
-          source: `/manga/:collection(${collectionIdPattern("MANGA")})`,
-          destination: "/manga/collections/:collection",
-        },
-      ],
-      afterFiles: [],
-      fallback: [],
-    };
-  },
-
   async headers() {
-    // Each rule below matches its route's own cacheLife refresh window so a CDN
-    // expiry never calls the function more often than the origin refresh cadence;
-    // the long stale-while-revalidate tails cover refreshes and outages.
+    // Each rule below matches its route's own cacheLife refresh window so the
+    // CDN shell turns over with the data while the long stale-while-revalidate
+    // tails cover background refreshes and outages.
     // (/airing is absent on purpose: its day comes from the tz_offset cookie.)
     return [
       {
@@ -182,7 +166,7 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        // Must follow the slug wildcard so it overrides the one-day detail TTL.
+        // Must follow the slug wildcard so it overrides the detail TTL.
         source: "/anime/:id(\\d+)/calendar.ics",
         headers: [
           {
@@ -297,7 +281,11 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-          ...(process.env.NODE_ENV === "production"
+          // HSTS is only meaningful on Vercel's HTTPS deployment (self-hosted
+          // proxies should own it). Emitting it from a local production build
+          // over plain http://127.0.0.1 makes Chromium upgrade client prefetches
+          // to https and fail with ERR_SSL_PROTOCOL_ERROR during smoke tests.
+          ...(process.env.NODE_ENV === "production" && process.env["VERCEL"] === "1"
             ? [
                 {
                   key: "Strict-Transport-Security",
@@ -309,7 +297,10 @@ const nextConfig: NextConfig = {
           // lib/content-security-policy.ts so the CSP contract is testable.
           {
             key: "Content-Security-Policy",
-            value: contentSecurityPolicy(process.env.NODE_ENV !== "production"),
+            value: contentSecurityPolicy(
+              process.env.NODE_ENV !== "production",
+              process.env.NODE_ENV === "production" && process.env["VERCEL"] === "1",
+            ),
           },
         ],
       },

@@ -41,16 +41,17 @@ export async function ActivityFeedSection({
   title,
   description,
   hrefFor,
-  nav,
+  embedded = false,
 }: {
   userId?: number | undefined;
   type: ActivityTypeParam;
   page: number;
   eyebrow?: string | undefined;
-  title: string;
+  title?: string | undefined;
   description?: string | undefined;
   hrefFor: ActivityHrefFn;
-  nav?: React.ReactNode;
+  /** The community route owns the container and header; user tabs keep theirs. */
+  embedded?: boolean | undefined;
 }) {
   const result = await safeRead(() => getActivityFeed({ userId, type, page }));
   if ("error" in result) return <SourceErrorPanel info={result.error} />;
@@ -62,33 +63,21 @@ export async function ActivityFeedSection({
   const linkClass =
     "inline-flex min-h-9 items-center rounded-[2px] font-mono text-[0.75rem] uppercase tracking-[0.12em] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring text-muted-foreground";
 
-  return (
-    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
-      <header>
-        {eyebrow && (
-          <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-signal">
-            {eyebrow}
-          </p>
-        )}
-        <h1 className="display text-[clamp(2.4rem,6vw,4rem)]">{title}</h1>
-        {description && (
-          <p className="mt-3 max-w-xl text-[0.95rem] leading-7 text-muted-foreground">
-            {description}
-          </p>
-        )}
-      </header>
-
-      {nav && <div className="mt-5 sm:mt-6">{nav}</div>}
-
+  const content = (
+    <>
       <div
         role="group"
         aria-label="Activity type"
-        className="sticky top-14 z-30 mt-6 inline-flex rounded-[2px] border border-border-soft bg-background/85 p-0.5 shadow-sm backdrop-blur-2xl"
+        className={cn(
+          "header-offset sticky top-14 z-30 inline-flex rounded-[2px] border border-border-soft bg-background/85 p-0.5 shadow-sm backdrop-blur-2xl",
+          embedded ? "mt-8" : "mt-6",
+        )}
       >
         {TYPE_TABS.map((tab) => (
           <Link
             key={tab.value}
             href={hrefFor({ type: tab.value, page: 1 })}
+            scroll={false}
             {...(type === tab.value ? { "aria-current": "page" as const } : {})}
             className={cn(
               tabClass,
@@ -154,6 +143,27 @@ export async function ActivityFeedSection({
           )}
         </nav>
       )}
+    </>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
+      <header>
+        {eyebrow && (
+          <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-signal">
+            {eyebrow}
+          </p>
+        )}
+        {title && <h1 className="display text-[clamp(2.4rem,6vw,4rem)]">{title}</h1>}
+        {description && (
+          <p className="mt-3 max-w-xl text-[0.95rem] leading-7 text-pretty text-muted-foreground">
+            {description}
+          </p>
+        )}
+      </header>
+      {content}
     </div>
   );
 }
@@ -226,7 +236,7 @@ function ActivityRow({ item }: { item: ActivityItem }) {
       </div>
 
       {item.kind === "text" ? (
-        <p className="mt-2 line-clamp-6 whitespace-pre-wrap break-words text-[0.9375rem] leading-7 text-foreground/85">
+        <p className="mt-2 line-clamp-6 whitespace-pre-wrap break-words text-[0.9375rem] leading-7 text-pretty text-foreground/85">
           {stripHtml(item.text)}
         </p>
       ) : (
@@ -240,7 +250,7 @@ function ListActivityBody({ item }: { item: Extract<ActivityItem, { kind: "list"
   const media = item.media;
   if (!media) {
     return (
-      <p className="mt-2 text-[0.9375rem] leading-7 text-foreground/85">
+      <p className="mt-2 text-[0.9375rem] leading-7 text-pretty text-foreground/85">
         {item.status} {item.progress}
       </p>
     );
@@ -287,13 +297,14 @@ function ActivityAvatar({ user }: { user: ActivityUser }) {
   );
 }
 
-export function ActivityFeedSkeleton() {
-  return (
-    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
-      <div className="shimmer h-14 w-56 rounded-[2px]" />
-      <div className="shimmer mt-4 h-4 w-full max-w-xl rounded-[2px]" />
-      <div className="mt-10 space-y-5">
-        {Array.from({ length: 5 }).map((_, index) => (
+export function ActivityFeedSkeleton({ embedded = false }: { embedded?: boolean } = {}) {
+  const content = (
+    <>
+      <div className={embedded ? "mt-8" : "mt-6"}>
+        <div className="shimmer h-9 w-64 rounded-[2px]" />
+      </div>
+      <div className="mt-6 grid grid-cols-1 gap-x-10 gap-y-5 xl:grid-cols-2">
+        {Array.from({ length: 10 }).map((_, index) => (
           <div key={index} className="flex items-center gap-3">
             <Skeleton className="size-8 rounded-full" />
             <div className="flex-1 space-y-2">
@@ -303,6 +314,16 @@ export function ActivityFeedSkeleton() {
           </div>
         ))}
       </div>
+    </>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
+      <div className="shimmer h-14 w-56 rounded-[2px]" />
+      <div className="shimmer mt-4 h-4 w-full max-w-xl rounded-[2px]" />
+      {content}
     </div>
   );
 }

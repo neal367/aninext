@@ -1,44 +1,27 @@
 import "server-only";
 import { cacheTag, cacheLife } from "next/cache";
 
-import { anilistFetch } from "@/lib/anilist";
 import { AniListError } from "@/lib/anilist-errors";
 
 import { ANIME_CACHE } from "../anime-cache";
-import { compact } from "../lib/anime-nodes";
 import {
-  parseAniList,
-  recommendationsResponseSchema,
-  sourceLandingResponseSchema,
   browseByCharacterResponseSchema,
   browseByStudioResponseSchema,
   browseResponseSchema,
   browseVocabularyResponseSchema,
-  countryLandingResponseSchema,
-  formatLandingResponseSchema,
-  genreLandingResponseSchema,
-  seasonRankingsResponseSchema,
   sitemapBucketsResponseSchema,
-  birthdaysResponseSchema,
 } from "../lib/anime-schemas";
 import { getCollectionConfig } from "../lib/collection-config";
 import { buildFilterHash, formatsForMediaType } from "../lib/filter-core";
-import { seasonDateBounds, shiftSeason } from "../lib/season";
-import { MEDIA_SUMMARY_FIELDS, MEDIA_CARD_FIELDS, trimCardList } from "./shared";
+import { MEDIA_CARD_FIELDS, trimCardList, readAniList } from "./shared";
 
 import type {
   AnimeFilters,
   BrowseCollection,
   ExternalLinkSourceOption,
-  Media,
-  MediaCountry,
-  MediaFormat,
   MediaSeason,
-  MediaSource,
-  MediaTitle,
   MediaType,
-  RecommendationPair,
-  SearchPerson,
+  MediaTitle,
   TagOption,
 } from "../types/anime";
 
@@ -147,14 +130,13 @@ export async function getBrowseCollection(
   const entitySort = filters.sort ? [filters.sort] : config.sort;
   if (filters.characterId !== undefined) {
     try {
-      const data = await anilistFetch<unknown>(BROWSE_BY_CHARACTER_QUERY, {
+      const parsed = await readAniList(browseByCharacterResponseSchema, BROWSE_BY_CHARACTER_QUERY, {
         id: filters.characterId,
         type: mediaType,
         page,
         perPage,
         sort: entitySort,
       });
-      const parsed = parseAniList(browseByCharacterResponseSchema, data);
       return {
         items: parsed.Character ? trimCardList(parsed.Character.media.nodes) : [],
         pageInfo: parsed.Character?.media.pageInfo ?? { total: 0, hasNextPage: false },
@@ -169,13 +151,12 @@ export async function getBrowseCollection(
   }
   if (filters.studioId !== undefined) {
     try {
-      const data = await anilistFetch<unknown>(BROWSE_BY_STUDIO_QUERY, {
+      const parsed = await readAniList(browseByStudioResponseSchema, BROWSE_BY_STUDIO_QUERY, {
         id: filters.studioId,
         page,
         perPage,
         sort: entitySort,
       });
-      const parsed = parseAniList(browseByStudioResponseSchema, data);
       const studio = parsed.Studio;
       return {
         // Studio.media has no type arg and mixes anime with manga. Filtering
@@ -281,13 +262,10 @@ export async function getBrowseCollection(
   }
 
   // A free-text filter is user input too; keep it off the page-read reserve.
-  const data = await anilistFetch<unknown>(
-    BROWSE_QUERY,
-    variables,
-    2,
-    filters.search ? "low" : "high",
-  );
-  const parsed = parseAniList(browseResponseSchema, data);
+  const parsed = await readAniList(browseResponseSchema, BROWSE_QUERY, variables, {
+    retries: 2,
+    priority: filters.search ? "low" : "high",
+  });
 
   return {
     items: trimCardList(parsed.Page.media),
@@ -374,16 +352,17 @@ export async function getSitemapIdLists(): Promise<{
   // boundary: a thrown error from a `"use cache"` function is logged by Next
   // with a digest during build even when the sitemap route catches it. The
   // failure branch uses a short lifetime so the next regeneration refills it.
-  let data: unknown;
-  try {
-    data = await anilistFetch<unknown>(SITEMAP_BUCKETS_QUERY, {}, 1, "low");
-  } catch {
+  const parsed = await readAniList(
+    sitemapBucketsResponseSchema,
+    SITEMAP_BUCKETS_QUERY,
+    {},
+    { retries: 1, priority: "low" },
+  ).catch(() => null);
+  if (!parsed) {
     cacheLife({ stale: 30, revalidate: 60, expire: 300 });
     return { anime: [], manga: [] };
   }
   cacheLife("static");
-
-  const parsed = parseAniList(sitemapBucketsResponseSchema, data);
 
   return {
     anime: dedupeSitemapMedia([
@@ -433,8 +412,7 @@ export async function getBrowseVocabulary(): Promise<BrowseVocabulary> {
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.tags, ANIME_CACHE.externalSources);
   cacheLife("static");
 
-  const data = await anilistFetch<unknown>(BROWSE_VOCABULARY_QUERY, {});
-  const parsed = parseAniList(browseVocabularyResponseSchema, data);
+  const parsed = await readAniList(browseVocabularyResponseSchema, BROWSE_VOCABULARY_QUERY, {});
 
   return {
     tags: parsed.MediaTagCollection.filter((tag) => !tag.isAdult)
@@ -443,342 +421,5 @@ export async function getBrowseVocabulary(): Promise<BrowseVocabulary> {
     providers: parsed.ExternalLinkSourceCollection.filter((source) => source.type === "STREAMING")
       .map((source) => ({ id: source.id, site: source.site }))
       .sort((a, b) => a.site.localeCompare(b.site, "en")),
-  };
-}
-
-const GENRE_LANDING_QUERY = `
-  query GenreLanding($genre: String) {
-    anime: Page(page: 1, perPage: 12) {
-      media(type: ANIME, genre_in: [$genre], sort: [SCORE_DESC], isAdult: false) {
-        ${MEDIA_CARD_FIELDS}
-      }
-    }
-    manga: Page(page: 1, perPage: 12) {
-      media(type: MANGA, genre_in: [$genre], sort: [SCORE_DESC], isAdult: false) {
-        ${MEDIA_CARD_FIELDS}
-      }
-    }
-  }
-`;
-
-export interface GenreLanding {
-  genre: string;
-  anime: Media[];
-  manga: Media[];
-}
-
-export async function getGenreLanding(genre: string): Promise<GenreLanding> {
-  "use cache: remote";
-  cacheTag(ANIME_CACHE.all, ANIME_CACHE.genre(genre));
-  cacheLife("static");
-
-  const data = await anilistFetch<unknown>(GENRE_LANDING_QUERY, { genre });
-  const parsed = parseAniList(genreLandingResponseSchema, data);
-
-  return {
-    genre,
-    anime: trimCardList(parsed.anime.media),
-    manga: trimCardList(parsed.manga.media),
-  };
-}
-
-const LANDING_MEDIA_FIELDS = MEDIA_CARD_FIELDS;
-
-export interface FacetLanding {
-  anime: Media[];
-  manga: Media[];
-}
-
-const COUNTRY_LANDING_QUERY = `
-  query CountryLanding($country: CountryCode) {
-    anime: Page(page: 1, perPage: 12) {
-      media(type: ANIME, countryOfOrigin: $country, sort: [SCORE_DESC], isAdult: false) {
-        ${LANDING_MEDIA_FIELDS}
-      }
-    }
-    manga: Page(page: 1, perPage: 12) {
-      media(type: MANGA, countryOfOrigin: $country, sort: [SCORE_DESC], isAdult: false) {
-        ${LANDING_MEDIA_FIELDS}
-      }
-    }
-  }
-`;
-
-export async function getCountryLanding(country: MediaCountry): Promise<FacetLanding> {
-  "use cache: remote";
-  cacheTag(ANIME_CACHE.all, ANIME_CACHE.country(country));
-  cacheLife("static");
-
-  const data = await anilistFetch<unknown>(COUNTRY_LANDING_QUERY, { country });
-  const parsed = parseAniList(countryLandingResponseSchema, data);
-  return { anime: trimCardList(parsed.anime.media), manga: trimCardList(parsed.manga.media) };
-}
-
-const FORMAT_LANDING_QUERY = `
-  query FormatLanding($format: MediaFormat) {
-    anime: Page(page: 1, perPage: 12) {
-      media(type: ANIME, format_in: [$format], sort: [SCORE_DESC], isAdult: false) {
-        ${LANDING_MEDIA_FIELDS}
-      }
-    }
-    manga: Page(page: 1, perPage: 12) {
-      media(type: MANGA, format_in: [$format], sort: [SCORE_DESC], isAdult: false) {
-        ${LANDING_MEDIA_FIELDS}
-      }
-    }
-  }
-`;
-
-export async function getFormatLanding(format: MediaFormat): Promise<FacetLanding> {
-  "use cache: remote";
-  cacheTag(ANIME_CACHE.all, ANIME_CACHE.formatLanding(format));
-  cacheLife("static");
-
-  const data = await anilistFetch<unknown>(FORMAT_LANDING_QUERY, { format });
-  const parsed = parseAniList(formatLandingResponseSchema, data);
-  return { anime: trimCardList(parsed.anime.media), manga: trimCardList(parsed.manga.media) };
-}
-
-const SOURCE_LANDING_QUERY = `
-  query SourceLanding($source: MediaSource) {
-    anime: Page(page: 1, perPage: 12) {
-      media(type: ANIME, source_in: [$source], sort: [SCORE_DESC], isAdult: false) {
-        ${LANDING_MEDIA_FIELDS}
-      }
-    }
-    manga: Page(page: 1, perPage: 12) {
-      media(type: MANGA, source_in: [$source], sort: [SCORE_DESC], isAdult: false) {
-        ${LANDING_MEDIA_FIELDS}
-      }
-    }
-  }
-`;
-
-export async function getSourceLanding(source: MediaSource): Promise<FacetLanding> {
-  "use cache: remote";
-  cacheTag(ANIME_CACHE.all, ANIME_CACHE.sourceLanding(source));
-  cacheLife("static");
-
-  const data = await anilistFetch<unknown>(SOURCE_LANDING_QUERY, { source });
-  const parsed = parseAniList(sourceLandingResponseSchema, data);
-  return { anime: trimCardList(parsed.anime.media), manga: trimCardList(parsed.manga.media) };
-}
-
-const DATE_WINDOW_LANDING_QUERY = `
-  query DateWindowLanding($greater: FuzzyDateInt, $lesser: FuzzyDateInt) {
-    anime: Page(page: 1, perPage: 12) {
-      media(type: ANIME, startDate_greater: $greater, startDate_lesser: $lesser, sort: [SCORE_DESC], isAdult: false) {
-        ${LANDING_MEDIA_FIELDS}
-      }
-    }
-    manga: Page(page: 1, perPage: 12) {
-      media(type: MANGA, startDate_greater: $greater, startDate_lesser: $lesser, sort: [SCORE_DESC], isAdult: false) {
-        ${LANDING_MEDIA_FIELDS}
-      }
-    }
-  }
-`;
-
-async function getDateWindowLanding(greater: number, lesser: number): Promise<FacetLanding> {
-  const data = await anilistFetch<unknown>(DATE_WINDOW_LANDING_QUERY, { greater, lesser });
-  const parsed = parseAniList(formatLandingResponseSchema, data);
-  return { anime: trimCardList(parsed.anime.media), manga: trimCardList(parsed.manga.media) };
-}
-
-/** Top titles that started in one calendar year. */
-export async function getYearLanding(year: number): Promise<FacetLanding> {
-  "use cache: remote";
-  cacheTag(ANIME_CACHE.all, ANIME_CACHE.yearLanding(year));
-  cacheLife("static");
-  return getDateWindowLanding((year - 1) * 10_000 + 1231, (year + 1) * 10_000 + 101);
-}
-
-/** Top titles that started in one decade (bounds mirror the browse filter). */
-export async function getDecadeLanding(decade: number): Promise<FacetLanding> {
-  "use cache: remote";
-  cacheTag(ANIME_CACHE.all, ANIME_CACHE.decadeLanding(decade));
-  cacheLife("static");
-  return getDateWindowLanding((decade - 1) * 10_000 + 1231, (decade + 10) * 10_000 + 101);
-}
-
-const RECOMMENDATIONS_QUERY = `
-  query Recommendations($page: Int, $mediaId: Int) {
-    Page(page: $page, perPage: 24) {
-      pageInfo { total hasNextPage }
-      recommendations(mediaId: $mediaId, sort: [RATING_DESC]) {
-        id
-        rating
-        user { id name avatar { medium } }
-        # Recommendation rows only render id/type/title/cover/format. Asking
-        # for the full list-media fields doubled this heavy query's payload.
-        media {
-          id type title { romaji english userPreferred } coverImage { medium color } format
-        }
-        mediaRecommendation {
-          id type title { romaji english userPreferred } coverImage { medium color } format
-        }
-      }
-    }
-  }
-`;
-
-/**
- * Community recommendation pairs by rating. With `mediaId`, only pairs
- * sourced from that title ("fans of X also like…"); without, the global top.
- */
-export async function getRecommendations(
-  mediaId: number | null,
-  page = 1,
-): Promise<{ items: RecommendationPair[]; pageInfo: { total: number; hasNextPage: boolean } }> {
-  "use cache: remote";
-  const currentPage = Number.isSafeInteger(page) && page > 0 ? page : 1;
-  cacheTag(
-    ANIME_CACHE.all,
-    ANIME_CACHE.recommendations(mediaId, currentPage),
-    ...(mediaId !== null ? [ANIME_CACHE.detail(mediaId)] : []),
-  );
-  // Community recommendation pairs change slowly and the global query is one
-  // of AniList's heaviest; refreshing hourly burned origin time for no gain.
-  cacheLife("static");
-
-  const variables: Record<string, unknown> = { page: currentPage };
-  if (mediaId !== null) variables["mediaId"] = mediaId;
-  const data = await anilistFetch<unknown>(RECOMMENDATIONS_QUERY, variables);
-  const parsed = parseAniList(recommendationsResponseSchema, data);
-
-  return { items: parsed.Page.recommendations, pageInfo: parsed.Page.pageInfo };
-}
-
-const SEASON_RANKINGS_QUERY = `
-  query SeasonRankings(
-    $season: MediaSeason, $year: Int, $nextSeason: MediaSeason, $nextYear: Int
-  ) {
-    rated: Page(page: 1, perPage: 10) {
-      media(type: ANIME, season: $season, seasonYear: $year, sort: [SCORE_DESC], isAdult: false) {
-        ${MEDIA_SUMMARY_FIELDS}
-      }
-    }
-    popular: Page(page: 1, perPage: 10) {
-      media(
-        type: ANIME, season: $season, seasonYear: $year, sort: [POPULARITY_DESC], isAdult: false
-      ) {
-        ${MEDIA_SUMMARY_FIELDS}
-      }
-    }
-    upcoming: Page(page: 1, perPage: 10) {
-      media(
-        type: ANIME, season: $nextSeason, seasonYear: $nextYear, sort: [POPULARITY_DESC], isAdult: false
-      ) {
-        ${MEDIA_SUMMARY_FIELDS}
-      }
-    }
-  }
-`;
-
-const MANGA_SEASON_RANKINGS_QUERY = `
-  query MangaSeasonRankings(
-    $ratedGreater: FuzzyDateInt, $ratedLesser: FuzzyDateInt,
-    $nextGreater: FuzzyDateInt, $nextLesser: FuzzyDateInt
-  ) {
-    rated: Page(page: 1, perPage: 10) {
-      media(type: MANGA, startDate_greater: $ratedGreater, startDate_lesser: $ratedLesser, sort: [SCORE_DESC], isAdult: false) {
-        ${MEDIA_SUMMARY_FIELDS}
-      }
-    }
-    popular: Page(page: 1, perPage: 10) {
-      media(type: MANGA, startDate_greater: $ratedGreater, startDate_lesser: $ratedLesser, sort: [POPULARITY_DESC], isAdult: false) {
-        ${MEDIA_SUMMARY_FIELDS}
-      }
-    }
-    upcoming: Page(page: 1, perPage: 10) {
-      media(type: MANGA, startDate_greater: $nextGreater, startDate_lesser: $nextLesser, sort: [POPULARITY_DESC], isAdult: false) {
-        ${MEDIA_SUMMARY_FIELDS}
-      }
-    }
-  }
-`;
-
-export interface SeasonRankings {
-  rated: Media[];
-  popular: Media[];
-  upcoming: Media[];
-  season: MediaSeason;
-  seasonYear: number;
-  nextSeason: MediaSeason;
-  nextSeasonYear: number;
-}
-
-export async function getSeasonRankings(
-  season: MediaSeason,
-  year: number,
-  mediaType: MediaType = "ANIME",
-): Promise<SeasonRankings> {
-  "use cache: remote";
-  cacheTag(ANIME_CACHE.all, ANIME_CACHE.rankings(season, year, mediaType));
-  cacheLife("home");
-
-  const next = shiftSeason(season, year, 1);
-  // Manga carries no seasonYear, so its "season" is a start-date window
-  // (calendar quarters, matching getCurrentSeason) instead of enum args.
-  const data =
-    mediaType === "MANGA"
-      ? await anilistFetch<unknown>(MANGA_SEASON_RANKINGS_QUERY, {
-          ratedGreater: seasonDateBounds(season, year).greater,
-          ratedLesser: seasonDateBounds(season, year).lesser,
-          nextGreater: seasonDateBounds(next.season, next.seasonYear).greater,
-          nextLesser: seasonDateBounds(next.season, next.seasonYear).lesser,
-        })
-      : await anilistFetch<unknown>(SEASON_RANKINGS_QUERY, {
-          season,
-          year,
-          nextSeason: next.season,
-          nextYear: next.seasonYear,
-        });
-  const parsed = parseAniList(seasonRankingsResponseSchema, data);
-
-  return {
-    rated: trimCardList(parsed.rated.media),
-    popular: trimCardList(parsed.popular.media),
-    upcoming: trimCardList(parsed.upcoming.media),
-    season,
-    seasonYear: year,
-    nextSeason: next.season,
-    nextSeasonYear: next.seasonYear,
-  };
-}
-
-const BIRTHDAYS_QUERY = `
-  query Birthdays {
-    characters: Page(page: 1, perPage: 8) {
-      characters(isBirthday: true) {
-        id
-        name { full }
-        image { large medium }
-      }
-    }
-    staff: Page(page: 1, perPage: 8) {
-      staff(isBirthday: true) {
-        id
-        name { full }
-        image { large medium }
-      }
-    }
-  }
-`;
-
-export async function getBirthdays(): Promise<{
-  characters: SearchPerson[];
-  staff: SearchPerson[];
-}> {
-  "use cache: remote";
-  cacheTag(ANIME_CACHE.all, ANIME_CACHE.birthdays);
-  cacheLife("home");
-
-  const data = await anilistFetch<unknown>(BIRTHDAYS_QUERY, {});
-  const parsed = parseAniList(birthdaysResponseSchema, data);
-
-  return {
-    characters: compact(parsed.characters.characters),
-    staff: compact(parsed.staff.staff),
   };
 }

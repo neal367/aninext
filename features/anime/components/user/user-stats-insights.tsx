@@ -21,7 +21,7 @@ export function StatsInsights({ stats }: { stats: UserStatsInsights }) {
       {grid.length > 0 && (
         <div className="rounded-[2px] border border-border-soft bg-surface-1/40 p-5">
           <div className="flex items-baseline justify-between gap-3">
-            <p className="font-serif text-xl leading-none">Activity</p>
+            <p className="font-serif text-xl leading-tight">Activity</p>
             <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-muted-foreground">
               Last 26 weeks
             </p>
@@ -48,7 +48,7 @@ export function StatsInsights({ stats }: { stats: UserStatsInsights }) {
               ))}
             </div>
           </div>
-          <div className="mt-2 flex items-center justify-end gap-1.5 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-muted-foreground">
+          <div className="mt-2 flex items-center justify-end gap-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-muted-foreground">
             <span>Less</span>
             {LEVEL_CLASSES.filter((_, i) => i % 3 === 0 || i === 9).map((cls, i) => (
               <span key={i} className={cn("size-2.5 rounded-[2px]", cls)} />
@@ -209,7 +209,7 @@ export function PeopleAmounts({
                       className="object-cover"
                     />
                   ) : (
-                    <span className="flex size-full items-center justify-center font-mono text-[0.625rem] text-muted-foreground">
+                    <span className="flex size-full items-center justify-center font-mono text-[0.6875rem] text-muted-foreground">
                       {entry.value.name.full.charAt(0)}
                     </span>
                   )}

@@ -51,16 +51,19 @@ export async function MediaReviewsSection({
 
       <nav
         aria-label="Review sort"
-        className="mt-8 flex flex-wrap gap-x-6 gap-y-2 border-t border-border-soft pt-5"
+        className="mt-8 inline-flex flex-wrap gap-1 rounded-[2px] border border-border-soft/70 bg-surface-1/20 p-1"
       >
         {SORT_OPTIONS.map((option) => (
           <Link
             key={option.value}
             href={mediaReviewsHref(media, { sort: option.value })}
+            scroll={false}
             aria-current={sort === option.value ? "page" : undefined}
             className={cn(
-              linkClass,
-              sort === option.value ? "text-signal" : "text-muted-foreground",
+              "inline-flex min-h-9 items-center rounded-[2px] px-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors focus-ring",
+              sort === option.value
+                ? "bg-signal text-signal-foreground"
+                : "text-muted-foreground hover:bg-surface-1 hover:text-foreground",
             )}
           >
             {option.label}
@@ -78,7 +81,7 @@ export async function MediaReviewsSection({
             />
           </div>
         ) : (
-          <div className="mt-6 space-y-1">
+          <div className="mt-6 space-y-3">
             {items.map((review) => (
               <ReviewCard key={review.id} review={review} />
             ))}

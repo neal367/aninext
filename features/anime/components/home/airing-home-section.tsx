@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useMemo } from "react";
 
-import { BrowserOnly } from "@/components/ui/browser-only";
 import { LocalTime } from "@/components/ui/local-time";
 import { MediaImage } from "@/components/ui/media-image";
 import { ViewAllLink } from "@/components/ui/view-all-link";
@@ -18,9 +17,11 @@ import type { AiringScheduleNode } from "@/features/anime/types/anime";
 export function AiringHomeSection({
   schedules,
   initialNow,
+  offsetMinutes,
 }: {
   schedules: AiringScheduleNode[];
   initialNow: number;
+  offsetMinutes?: number | undefined;
 }) {
   "use memo";
   // `initialNow` comes from the Server Component request clock so hydration
@@ -61,7 +62,7 @@ export function AiringHomeSection({
                 className="group flex items-center gap-4 rounded-[2px] px-1.5 py-3.5 transition-colors hover:bg-surface-1/40 focus-ring"
               >
                 <span className="w-14 shrink-0 font-mono text-sm tabular-nums text-foreground">
-                  <LocalTime timestamp={item.airingAt} />
+                  <LocalTime timestamp={item.airingAt} offsetMinutes={offsetMinutes} />
                 </span>
                 <span className="relative aspect-[2/3] w-8 shrink-0 overflow-hidden rounded-[2px] bg-surface-2">
                   {item.media.coverImage.medium && (
@@ -84,17 +85,9 @@ export function AiringHomeSection({
                   </span>
                 </span>
                 <span className="shrink-0 font-mono text-[0.8125rem] tabular-nums">
-                  <BrowserOnly
-                    fallback={
-                      <span className="text-muted-foreground" aria-hidden>
-                        —
-                      </span>
-                    }
-                  >
-                    <span className={isSoon ? "text-signal" : "text-muted-foreground"}>
-                      {isSoon ? `in ${countdown}` : countdown}
-                    </span>
-                  </BrowserOnly>
+                  <span className={isSoon ? "text-signal" : "text-muted-foreground"}>
+                    {isSoon ? `in ${countdown}` : countdown}
+                  </span>
                 </span>
               </Link>
             </li>

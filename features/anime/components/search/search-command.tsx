@@ -9,6 +9,23 @@ const SearchDialog = dynamic(() => import("./search-dialog").then((mod) => mod.S
   ssr: false,
 });
 
+let paletteWarmed = false;
+
+/**
+ * Start fetching the palette chunk once, on visitor intent or after the page
+ * is idle. Never on a fixed timer from page load: most visits never open the
+ * palette and should not download ~42 KB gzip for it.
+ */
+function warmPalette(): void {
+  if (paletteWarmed) return;
+  paletteWarmed = true;
+  void import("./search-dialog").catch(() => {
+    // A failed chunk fetch must not become an unhandled rejection; allow the
+    // next intent/shortcut to try loading the palette again.
+    paletteWarmed = false;
+  });
+}
+
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   return (
@@ -20,6 +37,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 export function SearchCommand() {
+  "use memo";
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -37,6 +55,7 @@ export function SearchCommand() {
         !isTypingTarget(event.target);
       if (!isPaletteShortcut && !isSlashShortcut) return;
       event.preventDefault();
+      warmPalette();
       if (isSlashShortcut) {
         // Mount after this key event finishes dispatching so the "/" cannot be
         // typed into the input that autofocuses when the dialog opens.
@@ -52,17 +71,42 @@ export function SearchCommand() {
     };
 
     const customOpen = () => {
+      warmPalette();
       setMounted(true);
       setOpen(true);
     };
 
+    const warmOnIntent = (event: Event) => {
+      if (event.target instanceof Element && event.target.closest("[data-search-trigger]")) {
+        warmPalette();
+      }
+    };
+
     document.addEventListener("keydown", down);
     document.addEventListener("open-search", customOpen);
+    document.addEventListener("pointerover", warmOnIntent, { passive: true });
+    document.addEventListener("pointerdown", warmOnIntent, { passive: true });
+    document.addEventListener("focusin", warmOnIntent);
     return () => {
       document.removeEventListener("keydown", down);
       document.removeEventListener("open-search", customOpen);
+      document.removeEventListener("pointerover", warmOnIntent);
+      document.removeEventListener("pointerdown", warmOnIntent);
+      document.removeEventListener("focusin", warmOnIntent);
       if (slashTimer !== null) clearTimeout(slashTimer);
     };
+  }, []);
+
+  // Idle fallback so the first keyboard open is still warm when a visitor has
+  // been reading the page without hovering the search trigger. requestIdleCallback
+  // keeps it out of the critical path (with a 4s ceiling for slow/idle browsers).
+  useEffect(() => {
+    if (typeof window.requestIdleCallback === "function") {
+      const idleId = window.requestIdleCallback(() => warmPalette(), { timeout: 4000 });
+      return () => window.cancelIdleCallback(idleId);
+    }
+    const timer = window.setTimeout(warmPalette, 4000);
+    return () => window.clearTimeout(timer);
   }, []);
 
   if (!mounted) return null;

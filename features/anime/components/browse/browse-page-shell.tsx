@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 
-import { PageTransition, RevealSuspense } from "@/components/ui/crossfade";
 import { ErrorBoundary, InlineErrorBoundary } from "@/components/ui/error-boundary";
 import { getBrowseVocabulary, type BrowseVocabulary } from "@/features/anime/anime-queries";
 import { ActiveFilters } from "@/features/anime/components/browse/active-filters";
@@ -39,7 +38,7 @@ export function BrowsePageShell({
 
       <Suspense
         fallback={
-          <div className="sticky top-14 z-40 -mx-4 bg-background/85 backdrop-blur-2xl sm:-mx-7 lg:-mx-10">
+          <div className="header-offset sticky top-14 z-40 -mx-4 bg-background/85 backdrop-blur-2xl sm:-mx-7 lg:-mx-10">
             <div className="mx-auto flex w-full max-w-[1760px] flex-col gap-2 px-4 py-2.5 sm:h-16 sm:flex-row sm:items-center sm:gap-3 sm:px-7 sm:py-0 lg:px-10">
               <div className="min-w-0 flex-1">
                 <SearchBarFallback />
@@ -64,9 +63,7 @@ export function BrowsePageShell({
         />
       </Suspense>
 
-      <div className="mt-8 min-w-0">
-        <PageTransition>{children}</PageTransition>
-      </div>
+      <div className="mt-8 min-w-0">{children}</div>
     </div>
   );
 }
@@ -121,9 +118,9 @@ export async function BrowsePageResults({
     <>
       <ActiveFilters filters={filters} providerLabel={providerLabel} />
       <ErrorBoundary title="Results failed to load">
-        <RevealSuspense fallback={<MediaGridSkeleton count={20} />}>
+        <Suspense fallback={<MediaGridSkeleton count={25} />}>
           <AnimeResults collection={collection} filters={filters} mediaType={mediaType} />
-        </RevealSuspense>
+        </Suspense>
       </ErrorBoundary>
     </>
   );

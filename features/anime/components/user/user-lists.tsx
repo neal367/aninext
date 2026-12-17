@@ -79,6 +79,7 @@ function UserLists({
             <Link
               key={type}
               href={userListHref(name, { type, status: "current", page: 1, sort: params.sort })}
+              scroll={false}
               {...(params.type === type ? { "aria-current": "page" as const } : {})}
               className={cn(
                 "inline-flex min-h-8 items-center rounded-[2px] px-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors focus-ring",
@@ -116,13 +117,14 @@ function UserLists({
         aria-label="List sort"
         className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1"
       >
-        <span className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-muted-foreground">
+        <span className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-muted-foreground">
           Sort
         </span>
         {USER_LIST_SORT_TABS.map((tab) => (
           <Link
             key={tab.value}
             href={userListHref(name, { ...params, sort: tab.value, page: 1 })}
+            scroll={false}
             {...(params.sort === tab.value ? { "aria-current": "page" as const } : {})}
             className={cn(
               "font-mono text-[0.6875rem] uppercase tracking-[0.1em] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring",
@@ -207,6 +209,7 @@ function StatusTab({
   return (
     <Link
       href={userListHref(name, { type, sort, status: value, page: 1 })}
+      scroll={false}
       {...(active ? { "aria-current": "page" as const } : {})}
       className={cn(
         "relative shrink-0 border-b px-0.5 pb-2 font-mono text-[0.75rem] uppercase tracking-[0.12em] transition-colors",

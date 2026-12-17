@@ -18,7 +18,10 @@
  *   connect  — this origin plus Vercel's vitals endpoint. AniList is called
  *              only from the server, so the browser never needs its origin.
  */
-export function contentSecurityPolicy(development: boolean): string {
+export function contentSecurityPolicy(
+  development: boolean,
+  upgradeInsecureRequests: boolean = !development,
+): string {
   const scriptSrc = development
     ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://va.vercel-scripts.com"
     : "script-src 'self' 'unsafe-inline'";
@@ -49,8 +52,9 @@ export function contentSecurityPolicy(development: boolean): string {
     "base-uri 'self'",
     "form-action 'self'",
     "frame-ancestors 'none'",
-    // A local dev server speaks HTTP; forcing an HTTPS upgrade there only
-    // creates avoidable console noise. Production keeps the upgrade.
-    ...(development ? [] : ["upgrade-insecure-requests"]),
+    // A local server (dev or local production smoke) speaks HTTP; forcing an
+    // HTTPS upgrade there makes browser prefetches fail with
+    // ERR_SSL_PROTOCOL_ERROR. Vercel production keeps the upgrade.
+    ...(upgradeInsecureRequests ? ["upgrade-insecure-requests"] : []),
   ].join("; ");
 }

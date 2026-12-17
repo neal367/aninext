@@ -17,7 +17,7 @@ export function AnimeAiringScheduleList({ nodes }: { nodes: AiringScheduleNode[]
     >
       {nodes.map((node) => (
         <div
-          key={node.episode}
+          key={`${node.episode}-${node.airingAt}`}
           role="listitem"
           className="flex items-center justify-between gap-4 rounded-[2px] px-1 py-2.5 transition-colors hover:bg-surface-1/40"
         >

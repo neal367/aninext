@@ -47,7 +47,7 @@ export function SeasonRankingsContent({
         <h1 className="display text-[clamp(2.4rem,6vw,4rem)]">
           {formatSeasonLabel(rankings.season)} {rankings.seasonYear}
         </h1>
-        <p className="mt-4 max-w-xl text-[0.95rem] leading-7 text-muted-foreground">
+        <p className="mt-4 max-w-xl text-[0.95rem] leading-7 text-pretty text-muted-foreground">
           The highest-rated and most popular {noun} of the season.
         </p>
         <div
@@ -59,6 +59,7 @@ export function SeasonRankingsContent({
             <Link
               key={type}
               href={rankingsHref(rankings.season, rankings.seasonYear, type)}
+              scroll={false}
               {...(mediaType === type ? { "aria-current": "page" as const } : {})}
               className={
                 mediaType === type
@@ -73,6 +74,7 @@ export function SeasonRankingsContent({
         <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground">
           <Link
             href={rankingsHref(previous.season, previous.seasonYear, mediaType)}
+            scroll={false}
             transitionTypes={["nav-back"]}
             className="underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
           >
@@ -80,6 +82,7 @@ export function SeasonRankingsContent({
           </Link>
           <Link
             href={rankingsHref(next.season, next.seasonYear, mediaType)}
+            scroll={false}
             transitionTypes={["nav-forward"]}
             className="underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
           >
@@ -96,7 +99,7 @@ export function SeasonRankingsContent({
           <section aria-label="Top rated">
             <SectionHeader title="Top rated" description="Highest average scores" />
             {rankings.rated.length > 0 ? (
-              <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
                 {rankings.rated.map((media, index) => (
                   <MediaCard key={media.id} media={media} rank={index + 1} viewTransition />
                 ))}
@@ -109,7 +112,7 @@ export function SeasonRankingsContent({
           <section aria-label="Most popular">
             <SectionHeader title="Most popular" description="Most followed this season" />
             {rankings.popular.length > 0 ? (
-              <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
                 {rankings.popular.map((media, index) => (
                   <MediaCard key={media.id} media={media} rank={index + 1} />
                 ))}
@@ -125,7 +128,7 @@ export function SeasonRankingsContent({
               description="Most anticipated next season"
             />
             {rankings.upcoming.length > 0 ? (
-              <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
                 {rankings.upcoming.map((media) => (
                   <MediaCard key={media.id} media={media} />
                 ))}

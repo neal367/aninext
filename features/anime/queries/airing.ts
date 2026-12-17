@@ -1,7 +1,6 @@
 import "server-only";
 import { cacheTag, cacheLife } from "next/cache";
 
-import { anilistFetch } from "@/lib/anilist";
 import {
   addDays,
   calendarDayFromEpoch,
@@ -15,14 +14,13 @@ import { ANIME_CACHE } from "../anime-cache";
 import { getAiringDayBounds, isAdultAiringGenres } from "../lib/airing";
 import { compact } from "../lib/anime-nodes";
 import {
-  parseAniList,
   airingCalendarBatchResponseSchema,
   airingCalendarPageResponseSchema,
   airingDayResponseSchema,
   airingWeekCountsBatchResponseSchema,
   airingWeekCountsPageResponseSchema,
 } from "../lib/anime-schemas";
-import { AIRING_MEDIA_FIELDS } from "./shared";
+import { AIRING_MEDIA_FIELDS, readAniList } from "./shared";
 
 import type { AiringCalendarItem, AiringScheduleNode } from "../types/anime";
 
@@ -123,8 +121,7 @@ async function fetchAiringPage(
   end: number,
   page: number,
 ): Promise<AiringPageData<AiringScheduleNode>> {
-  const data = await anilistFetch<unknown>(AIRING_DAY_QUERY, { start, end, page });
-  const parsed = parseAniList(airingDayResponseSchema, data);
+  const parsed = await readAniList(airingDayResponseSchema, AIRING_DAY_QUERY, { start, end, page });
   return {
     items: compact(parsed.Page.airingSchedules),
     hasNextPage: parsed.Page.pageInfo.hasNextPage,
@@ -136,14 +133,13 @@ async function fetchWeekCountsBatch(
   end: number,
   startPage: number,
 ): Promise<AiringPageData<number>> {
-  const data = await anilistFetch<unknown>(AIRING_WEEK_COUNTS_QUERY, {
+  const parsed = await readAniList(airingWeekCountsBatchResponseSchema, AIRING_WEEK_COUNTS_QUERY, {
     start,
     end,
     p0: startPage,
     p1: startPage + 1,
     p2: startPage + 2,
   });
-  const parsed = parseAniList(airingWeekCountsBatchResponseSchema, data);
   const items: number[] = [];
   for (const page of [parsed.p0, parsed.p1, parsed.p2]) {
     for (const schedule of compact(page.airingSchedules)) {
@@ -159,8 +155,11 @@ async function fetchWeekCountsPage(
   end: number,
   page: number,
 ): Promise<AiringPageData<number>> {
-  const data = await anilistFetch<unknown>(AIRING_WEEK_COUNTS_PAGE_QUERY, { start, end, page });
-  const parsed = parseAniList(airingWeekCountsPageResponseSchema, data);
+  const parsed = await readAniList(
+    airingWeekCountsPageResponseSchema,
+    AIRING_WEEK_COUNTS_PAGE_QUERY,
+    { start, end, page },
+  );
   return {
     items: compact(parsed.Page.airingSchedules)
       .filter((schedule) => !isAdultAiringGenres(schedule.media?.genres))
@@ -174,14 +173,13 @@ async function fetchCalendarBatch(
   end: number,
   startPage: number,
 ): Promise<AiringPageData<AiringCalendarItem>> {
-  const data = await anilistFetch<unknown>(AIRING_CALENDAR_QUERY, {
+  const parsed = await readAniList(airingCalendarBatchResponseSchema, AIRING_CALENDAR_QUERY, {
     start,
     end,
     p0: startPage,
     p1: startPage + 1,
     p2: startPage + 2,
   });
-  const parsed = parseAniList(airingCalendarBatchResponseSchema, data);
   const items: AiringCalendarItem[] = [];
   for (const page of [parsed.p0, parsed.p1, parsed.p2]) {
     items.push(...compact(page.airingSchedules));
@@ -195,8 +193,11 @@ async function fetchCalendarPage(
   end: number,
   page: number,
 ): Promise<AiringPageData<AiringCalendarItem>> {
-  const data = await anilistFetch<unknown>(AIRING_CALENDAR_PAGE_QUERY, { start, end, page });
-  const parsed = parseAniList(airingCalendarPageResponseSchema, data);
+  const parsed = await readAniList(airingCalendarPageResponseSchema, AIRING_CALENDAR_PAGE_QUERY, {
+    start,
+    end,
+    page,
+  });
   return {
     items: compact(parsed.Page.airingSchedules),
     hasNextPage: parsed.Page.pageInfo.hasNextPage,

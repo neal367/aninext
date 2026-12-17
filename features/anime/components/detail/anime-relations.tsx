@@ -82,6 +82,7 @@ export function AnimeRelations({ edges }: { edges: RelationEdge[] }) {
             {isInternal ? (
               <Link
                 href={mediaHref(node)}
+                transitionTypes={["nav-forward"]}
                 className="group flex items-center gap-3 rounded-[2px] px-1 py-2.5 transition-colors hover:bg-surface-1/40"
               >
                 {row}

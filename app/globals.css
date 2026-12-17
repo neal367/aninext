@@ -148,6 +148,11 @@
   html {
     scroll-padding-top: 5rem;
     -webkit-tap-highlight-color: transparent;
+    /* Geist Serif ships a single 400 weight and no italic cut. Refuse
+       browser-synthesised bold/italic — it smears the high-contrast hairlines
+       — and build emphasis with scale, tracking, case, and colour instead. */
+    font-synthesis: none;
+    font-kerning: normal;
   }
 
   body {
@@ -166,17 +171,16 @@
     scrollbar-gutter: stable;
     scrollbar-color: color-mix(in srgb, var(--foreground) 25%, transparent) transparent;
     scrollbar-width: thin;
-    text-rendering: optimizeLegibility;
+    /* Geist Serif is drawn for display sizes; a hair of positive tracking
+       keeps small body text open. Display/tracked classes override it. */
+    letter-spacing: 0.006em;
   }
 
-  h1,
-  h2,
-  h3,
-  .font-serif {
-    font-kerning: normal;
-    font-feature-settings:
-      "kern" 1,
-      "liga" 1;
+  /* Labels, times, scores, and stats are set in `font-mono`; Geist Serif's
+     lining tabular figures keep numeric runs aligned without repeating
+     `tabular-nums` at every call site. */
+  .font-mono {
+    font-variant-numeric: lining-nums tabular-nums;
   }
 
   ::-webkit-scrollbar {
@@ -222,11 +226,19 @@
 
 @layer utilities {
   .display {
-    @apply font-serif font-normal leading-[0.95] tracking-[-0.035em] text-balance;
+    @apply font-serif font-normal leading-[1.03] tracking-[-0.024em] text-balance;
   }
 
   .display-tight {
-    @apply font-serif font-normal leading-[0.9] tracking-[-0.045em] text-balance;
+    @apply font-serif font-normal leading-[1] tracking-[-0.03em] text-balance;
+  }
+
+  /* Geist Serif's ink reaches 0.212em below the baseline. Equal-height line
+     boxes clip that away on a `line-clamp` heading, so clamped display titles
+     take enough leading to keep their descenders inside the clipped box. */
+  .display.display-clamp,
+  .display-tight.display-clamp {
+    line-height: 1.15;
   }
 
   /* --- focus rings ---------------------------------------------------
@@ -318,7 +330,7 @@
   }
 
   .card-title {
-    @apply line-clamp-2 font-serif text-[1.125rem] leading-[1.25] tracking-[-0.01em] text-foreground transition-colors duration-300;
+    @apply line-clamp-2 min-h-[2.5em] font-serif text-[1.125rem] leading-[1.25] tracking-[-0.01em] text-foreground transition-colors duration-300;
   }
 
   .group:hover .card-title {
@@ -625,4 +637,57 @@ dialog::backdrop {
   dialog::backdrop {
     animation: none !important;
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Unlayered chrome overrides                                         */
+/* ------------------------------------------------------------------ */
+
+/* Scroll-direction header: slides away while reading downward and returns on
+   upward scroll; header-anchored sticky bars follow it so there is no gap. Kept
+   unlayered so these transforms/tops win over Tailwind utilities. */
+.site-header {
+  transition:
+    transform 280ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 180ms ease;
+  will-change: transform;
+}
+
+html[data-header-hidden] .site-header {
+  transform: translateY(-100%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.header-offset {
+  transition: top 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html[data-header-hidden] .header-offset,
+html[data-header-hidden] .header-offset-smooth {
+  top: 0;
+}
+
+html[data-header-hidden] .header-offset-active {
+  top: 4rem;
+}
+
+.header-offset-active {
+  transition:
+    top 280ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 150ms ease;
+}
+
+/* Platform-specific shortcut labels; data-platform is set in <head> before
+   first paint, so the keycap never swaps after hydration. */
+.shortcut-mac {
+  display: none;
+}
+
+html[data-platform="mac"] .shortcut-mac {
+  display: inline;
+}
+
+html[data-platform="mac"] .shortcut-other {
+  display: none;
 }

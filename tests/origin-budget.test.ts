@@ -221,6 +221,13 @@ describe("cold-render origin budgets", () => {
     });
   }
 
+  test("homepage bucket aligns with the hourly home profile", () => {
+    const hourStart = Date.UTC(2026, 0, 1, 0, 0, 0);
+    expect(home.getHomeBucket(hourStart)).toBe(hourStart / 1000);
+    expect(home.getHomeBucket(hourStart + 3_599_999)).toBe(hourStart / 1000);
+    expect(home.getHomeBucket(hourStart + 3_600_000)).toBe(hourStart / 1000 + 3600);
+  });
+
   test("typed search reads use the low-priority queue", async () => {
     priorities = [];
     await search.getGlobalSearch("luffy");

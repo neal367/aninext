@@ -1,31 +1,30 @@
-import { chromium, type Browser, type Page } from "playwright";
-
-import { startFakeAniList } from "./fake-anilist";
-import { startLocalServer } from "./local-server";
+import { expect, test, type Page } from "@playwright/test";
 
 type SmokeWindow = Window & { __smokeMarker?: string };
 
-const failures: string[] = [];
-const skippedChecks: string[] = [];
 let currentRoute = "startup";
 
 function skipCheck(reason: string) {
-  skippedChecks.push(`[${currentRoute}] ${reason}`);
-  console.log(`[${currentRoute}] skipped: ${reason}`);
+  const message = `[${currentRoute}] ${reason}`;
+  console.log(`${message} skipped`);
+  test.info().annotations.push({ type: "skipped-check", description: message });
+  if (process.env["E2E_REQUIRE_LIVE_DATA"] === "1") {
+    expect.soft(false, `${message} (E2E_REQUIRE_LIVE_DATA=1 makes skips fail)`).toBe(true);
+  }
 }
 
 const CDN_HEADER_CASES = [
   {
     path: "/",
-    expected: "public, max-age=0, s-maxage=21600, stale-while-revalidate=2592000",
+    expected: "public, max-age=0, s-maxage=3600, stale-while-revalidate=2592000",
   },
   {
     path: "/anime/21/one-piece",
-    expected: "public, max-age=0, s-maxage=86400, stale-while-revalidate=7776000",
+    expected: "public, max-age=0, s-maxage=21600, stale-while-revalidate=7776000",
   },
   {
     path: "/anime/21/cast",
-    expected: "public, max-age=0, s-maxage=86400, stale-while-revalidate=7776000",
+    expected: "public, max-age=0, s-maxage=21600, stale-while-revalidate=7776000",
   },
   {
     path: "/anime/21/calendar.ics",
@@ -33,19 +32,19 @@ const CDN_HEADER_CASES = [
   },
   {
     path: "/character/40/monkey-d-luffy",
-    expected: "public, max-age=0, s-maxage=86400, stale-while-revalidate=7776000",
+    expected: "public, max-age=0, s-maxage=21600, stale-while-revalidate=7776000",
   },
   {
     path: "/search",
-    expected: "public, max-age=0, s-maxage=604800, stale-while-revalidate=7776000",
+    expected: "public, max-age=0, s-maxage=86400, stale-while-revalidate=7776000",
   },
   {
     path: "/genre/Action",
-    expected: "public, max-age=0, s-maxage=604800, stale-while-revalidate=7776000",
+    expected: "public, max-age=0, s-maxage=86400, stale-while-revalidate=7776000",
   },
 ] as const;
 
-async function checkCdnHeaders(baseUrl: string) {
+export async function checkCdnHeaders(baseUrl: string) {
   currentRoute = "cdn headers";
   for (const { path, expected } of CDN_HEADER_CASES) {
     const response = await fetch(`${baseUrl}${path}`);
@@ -57,7 +56,7 @@ async function checkCdnHeaders(baseUrl: string) {
 }
 
 function check(condition: boolean, message: string) {
-  if (!condition) failures.push(`[${currentRoute}] ${message}`);
+  expect.soft(condition, `[${currentRoute}] ${message}`).toBeTruthy();
 }
 
 function collectPageErrors(page: Page): string[] {
@@ -72,7 +71,7 @@ function collectPageErrors(page: Page): string[] {
     // Local `next start` has no Vercel analytics routes, and failed external
     // artwork requests are environment noise rather than app errors.
     if (/_vercel\/(?:insights|speed-insights)/i.test(source)) return;
-    if (/Failed to load resource.*(anilist|youtube|google)/i.test(source)) return;
+    if (/Failed to load resource.*(anilist|youtube|google|gstatic)/i.test(source)) return;
     errors.push(`[${currentRoute}] console.error: ${text}`);
   });
   return errors;
@@ -85,10 +84,8 @@ function collectPageErrors(page: Page): string[] {
  * rejection handler, so without the early guard this leaks unhandled
  * rejections; with it, navigation still completes silently.
  */
-async function checkViewTransitionGuard(browser: Browser, baseUrl: string) {
+export async function checkViewTransitionGuard(page: Page, baseUrl: string) {
   currentRoute = "view transition guard";
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  const page = await context.newPage();
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
   await page.addInitScript(() => {
@@ -157,7 +154,6 @@ async function checkViewTransitionGuard(browser: Browser, baseUrl: string) {
       `view-transition page errors: ${transitionErrors.join(" | ")}`,
     );
   } finally {
-    await context.close();
   }
 }
 
@@ -165,10 +161,8 @@ async function checkViewTransitionGuard(browser: Browser, baseUrl: string) {
  * Back/forward must return to the offset the reader left, not the top of the
  * page. A filtered collection also has to refill the pages it had loaded.
  */
-async function checkScrollRestoration(browser: Browser, baseUrl: string) {
+export async function checkScrollRestoration(page: Page, baseUrl: string) {
   currentRoute = "scroll restoration";
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  const page = await context.newPage();
   try {
     await page.goto(`${baseUrl}/character/top`, {
       waitUntil: "domcontentloaded",
@@ -355,7 +349,6 @@ async function checkScrollRestoration(browser: Browser, baseUrl: string) {
       );
     }
   } finally {
-    await context.close();
   }
 }
 
@@ -363,10 +356,210 @@ async function checkScrollRestoration(browser: Browser, baseUrl: string) {
  * Hovering a card must warm the destination hero artwork, and cast/staff lists
  * must request the high-resolution portrait tier instead of `medium`.
  */
-async function checkImages(browser: Browser, baseUrl: string) {
+/**
+ * Browse updates (infinite-scroll appends and filter applies) must not start a
+ * View Transition: the named sticky header is snapshotted per transition,
+ * dropping its backdrop blur for a beat, and the transition overlay can sit
+ * above the open filter dialog / sticky chrome. Also verifies the applied
+ * filter controls stay below the header toolbar stack.
+ */
+export async function checkBrowseUpdatesStable(page: Page, baseUrl: string) {
+  currentRoute = "browse updates";
+  try {
+    await page.goto(`${baseUrl}/anime/trending`, {
+      waitUntil: "domcontentloaded",
+      timeout: 45_000,
+    });
+    await page.waitForSelector("main#main-content", { timeout: 20_000 });
+    const hydrated = await page
+      .waitForFunction(() => history.scrollRestoration === "manual", undefined, {
+        timeout: 20_000,
+      })
+      .then(() => true)
+      .catch(() => false);
+    check(hydrated, "root client bootstrap did not hydrate (browse updates check)");
+
+    // Count view transitions started by the page after this point.
+    await page.evaluate(() => {
+      const w = window as unknown as { __vtStarted?: number };
+      const original = Document.prototype.startViewTransition;
+      w.__vtStarted = 0;
+      Document.prototype.startViewTransition = function (this: Document, ...args: unknown[]) {
+        w.__vtStarted = (w.__vtStarted ?? 0) + 1;
+        return (original as (...a: unknown[]) => unknown).apply(this, args);
+      } as typeof Document.prototype.startViewTransition;
+    });
+
+    const cards = page.locator('main [role="listitem"]');
+    const initialCount = await cards.count();
+    if (initialCount < 25) {
+      skipCheck(`browse fixtures returned ${initialCount} cards; need 25 for infinite scroll`);
+    } else {
+      await page.evaluate(() => {
+        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
+      });
+      const grew = await page
+        .waitForFunction(
+          (before) => document.querySelectorAll('main [role="listitem"]').length > before,
+          initialCount,
+          { timeout: 15_000 },
+        )
+        .then(() => true)
+        .catch(() => false);
+      check(grew, "infinite scroll did not append page 2");
+      const transitions = await page.evaluate(
+        () => (window as unknown as { __vtStarted?: number }).__vtStarted ?? 0,
+      );
+      check(transitions === 0, `infinite scroll started ${transitions} view transition(s)`);
+    }
+
+    // Reset counter, open the filter sheet, apply a genre, and check stacking.
+    await page.evaluate(() => {
+      (window as unknown as { __vtStarted?: number }).__vtStarted = 0;
+      window.scrollTo({ top: 0, behavior: "instant" });
+      document.documentElement.style.minHeight = "3000px";
+    });
+    await page
+      .waitForFunction(() => !document.documentElement.dataset["headerHidden"], undefined, {
+        timeout: 5_000,
+      })
+      .catch(() => {});
+    const filterTrigger = page.getByRole("button", { name: /^Filters/ });
+    await filterTrigger.click();
+    const sheet = page.locator('dialog[data-slot="sheet-content"][open]');
+    await sheet.waitFor({ state: "visible", timeout: 10_000 });
+    const searchInput = sheet.getByRole("searchbox", { name: "Find a filter or tag" });
+    await searchInput.waitFor({ state: "visible", timeout: 10_000 });
+    await searchInput.fill("Action");
+    const actionOption = sheet.getByRole("button", { name: "Action", exact: true }).first();
+    await actionOption.click();
+    await page.waitForURL(/genre=action/, { timeout: 10_000 }).catch(() => {});
+    check(/genre=action/.test(page.url()), "selecting a filter did not update the URL");
+    await sheet.getByRole("button", { name: "Show results" }).click();
+    await sheet.waitFor({ state: "hidden", timeout: 10_000 });
+    const filtersTransitions = await page.evaluate(
+      () => (window as unknown as { __vtStarted?: number }).__vtStarted ?? 0,
+    );
+    check(
+      filtersTransitions === 0,
+      `applying a filter started ${filtersTransitions} view transition(s)`,
+    );
+
+    const activeFilters = page.getByRole("region", { name: "Active filters" });
+    await activeFilters.waitFor({ state: "visible", timeout: 10_000 });
+    const stacking = await page.evaluate(() => {
+      const header = document.querySelector("header");
+      const toolbar = document.querySelector("main .sticky.top-14");
+      const active = document.querySelector('[role="region"][aria-label="Active filters"]');
+      if (!header || !toolbar || !active) return null;
+      const headerRect = header.getBoundingClientRect();
+      const toolbarRect = toolbar.getBoundingClientRect();
+      const activeRect = active.getBoundingClientRect();
+      return {
+        headerBottom: headerRect.bottom,
+        toolbarTop: toolbarRect.top,
+        toolbarBottom: toolbarRect.bottom,
+        activeTop: activeRect.top,
+        activeZ: Number(getComputedStyle(active).zIndex || 0),
+        toolbarZ: Number(getComputedStyle(toolbar).zIndex || 0),
+        headerZ: Number(getComputedStyle(header).zIndex || 0),
+        headerBackdrop: getComputedStyle(header).backdropFilter,
+      };
+    });
+    check(stacking !== null, "missing header/toolbar/active-filters elements after apply");
+    if (stacking) {
+      check(
+        stacking.toolbarTop >= stacking.headerBottom - 1,
+        `toolbar overlaps header after filter apply (${stacking.toolbarTop} < ${stacking.headerBottom})`,
+      );
+      check(
+        stacking.activeTop >= stacking.toolbarBottom - 1,
+        `active filters overlap toolbar after apply (${stacking.activeTop} < ${stacking.toolbarBottom})`,
+      );
+      check(
+        stacking.headerZ > stacking.toolbarZ && stacking.toolbarZ > stacking.activeZ,
+        `z-index order broke (header ${stacking.headerZ}, toolbar ${stacking.toolbarZ}, active ${stacking.activeZ})`,
+      );
+      check(
+        stacking.headerBackdrop !== "none",
+        `header blur lost after applying filters: ${stacking.headerBackdrop}`,
+      );
+    }
+  } finally {
+  }
+}
+
+/**
+ * The sticky site header slides away on downward scroll and returns on upward
+ * scroll (or near the top), while header-anchored toolbars follow it.
+ */
+export async function checkHeaderVisibility(page: Page, baseUrl: string) {
+  currentRoute = "header visibility";
+  try {
+    await page.goto(`${baseUrl}/character/top`, {
+      waitUntil: "domcontentloaded",
+      timeout: 45_000,
+    });
+    await page.waitForSelector("main#main-content", { timeout: 20_000 });
+    const hydrated = await page
+      .waitForFunction(() => history.scrollRestoration === "manual", undefined, {
+        timeout: 20_000,
+      })
+      .then(() => true)
+      .catch(() => false);
+    check(hydrated, "root client bootstrap did not hydrate (header visibility check)");
+    await page.evaluate(() => {
+      document.documentElement.style.minHeight = "4000px";
+      document.body.style.minHeight = "4000px";
+      window.scrollTo({ top: 800, behavior: "instant" });
+    });
+    const hidden = await page
+      .waitForFunction(
+        () => document.documentElement.dataset["headerHidden"] === "true",
+        undefined,
+        {
+          timeout: 5_000,
+        },
+      )
+      .then(() => true)
+      .catch(() => false);
+    check(hidden, "header did not hide after scrolling down");
+    await page.waitForTimeout(360);
+    const hiddenStyle = await page.evaluate(() => {
+      const header = document.querySelector("header.site-header");
+      if (!header) return null;
+      const style = getComputedStyle(header);
+      return { opacity: style.opacity, transform: style.transform };
+    });
+    check(
+      hiddenStyle !== null && Number(hiddenStyle.opacity) < 0.05,
+      `header did not slide out while hidden: ${JSON.stringify(hiddenStyle)}`,
+    );
+    await page.evaluate(() => window.scrollTo({ top: 500, behavior: "instant" }));
+    const revealed = await page
+      .waitForFunction(() => !document.documentElement.dataset["headerHidden"], undefined, {
+        timeout: 5_000,
+      })
+      .then(() => true)
+      .catch(() => false);
+    check(revealed, "header did not return after scrolling up");
+    await page.waitForTimeout(360);
+    const shownStyle = await page.evaluate(() => {
+      const header = document.querySelector("header.site-header");
+      if (!header) return null;
+      const style = getComputedStyle(header);
+      return { opacity: style.opacity, transform: style.transform };
+    });
+    check(
+      shownStyle !== null && Number(shownStyle.opacity) > 0.95,
+      `header did not show again on upward scroll: ${JSON.stringify(shownStyle)}`,
+    );
+  } finally {
+  }
+}
+
+export async function checkImages(page: Page, baseUrl: string) {
   currentRoute = "image intent preload";
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  const page = await context.newPage();
   try {
     currentRoute = "image intent preload (synthetic)";
     await page.goto(`${baseUrl}/`, { waitUntil: "domcontentloaded", timeout: 45_000 });
@@ -520,268 +713,199 @@ async function checkImages(browser: Browser, baseUrl: string) {
       );
     }
   } finally {
-    await context.close();
   }
 }
 
-async function main() {
-  // Only a remote SMOKE_BASE_URL talks to real AniList. Local smoke runs use
-  // deterministic fixtures so data-dependent checks never skip on upstream
-  // slowness and no origin quota is spent.
-  const fakeAniList = process.env["SMOKE_BASE_URL"]?.trim() ? null : await startFakeAniList();
-  if (fakeAniList) process.env["ANILIST_ENDPOINT"] = fakeAniList.endpoint;
-  let server: Awaited<ReturnType<typeof startLocalServer>>;
-  try {
-    server = await startLocalServer();
-  } catch (error) {
-    await fakeAniList?.stop();
-    throw error;
-  }
-  fakeAniList?.setAssetBaseUrl(server.baseUrl);
-  const browser = await chromium.launch();
-  const errors: string[] = [];
-
-  try {
-    await checkViewTransitionGuard(browser, server.baseUrl);
-    await checkScrollRestoration(browser, server.baseUrl);
-    await checkImages(browser, server.baseUrl);
-
-    const desktop = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-    // Keep the main flow exceptions reported alongside collected page errors.
-    const page = await desktop.newPage();
-    errors.push(...collectPageErrors(page));
-
-    const today = new Date().toISOString().slice(0, 10);
-    const routes = [
-      "/",
-      "/anime/trending",
-      "/manga/newest",
-      "/manga/trending",
-      "/manga/105778",
-      `/airing/${today}`,
-      "/anime/21",
-      "/anime/21/one-piece",
-      "/search?q=luffy&type=anime",
-      "/reviews",
-      "/genre/Action",
-    ];
-    for (const path of routes) {
-      currentRoute = path;
-      const response = await page.goto(`${server.baseUrl}${path}`, {
-        waitUntil: "domcontentloaded",
-        timeout: 45_000,
-      });
-      check(response?.status() === 200, `expected 200, got ${response?.status()}`);
-      await page.waitForSelector("main#main-content", { timeout: 15_000 });
-      await page.waitForTimeout(500);
-      const skipLink = await page.locator("a", { hasText: "Skip to content" }).count();
-      check(skipLink > 0, "missing skip link");
-    }
-
-    currentRoute = "client navigation";
-    await page.goto(`${server.baseUrl}/anime/trending`, {
+export async function checkDesktopFlow(page: Page, baseUrl: string): Promise<void> {
+  const errors = collectPageErrors(page);
+  const today = new Date().toISOString().slice(0, 10);
+  const routes = [
+    "/",
+    "/anime/trending",
+    "/manga/newest",
+    "/manga/trending",
+    "/manga/105778",
+    `/airing/${today}`,
+    "/anime/21",
+    "/anime/21/one-piece",
+    "/search?q=luffy&type=anime",
+    "/reviews",
+    "/genre/Action",
+  ];
+  for (const path of routes) {
+    currentRoute = path;
+    const response = await page.goto(`${baseUrl}${path}`, {
       waitUntil: "domcontentloaded",
       timeout: 45_000,
     });
-    await page.waitForSelector("h1");
-    await page.evaluate(() => {
-      (window as unknown as SmokeWindow).__smokeMarker = "alive";
-    });
-    await page
-      .getByRole("navigation", { name: "Anime collections" })
-      .getByRole("link", { name: "Top 100", exact: true })
-      .click();
-    await page.waitForURL("**/anime/top100", { timeout: 15_000 });
-    await page.waitForFunction(
-      () => document.querySelector("h1")?.textContent?.includes("Top 100") ?? false,
-      undefined,
-      { timeout: 15_000 },
-    );
-    const marker = await page.evaluate(() => (window as unknown as SmokeWindow).__smokeMarker);
-    check(
-      marker === "alive",
-      "collection switch reloaded the document instead of client navigation",
-    );
-
-    currentRoute = "command palette";
-    await page.goto(`${server.baseUrl}/`, { waitUntil: "domcontentloaded", timeout: 45_000 });
-    await page.waitForFunction(
-      () => {
-        const button = document.querySelector("button[aria-keyshortcuts]");
-        return (
-          button !== null &&
-          Object.keys(button).some(
-            (key) => key.startsWith("__reactFiber$") || key.startsWith("__reactProps$"),
-          )
-        );
-      },
-      undefined,
-      { timeout: 15_000 },
-    );
-    await page.keyboard.press("Control+k");
-    const palette = page.locator('[data-slot="dialog-content"]');
-    await palette.waitFor({ state: "visible", timeout: 15_000 });
-    const focusedSlot = await page.evaluate(
-      () => (document.activeElement as HTMLElement | null)?.getAttribute("data-slot") ?? null,
-    );
-    check(focusedSlot === "command-input", `palette did not focus its input (got ${focusedSlot})`);
-    await page.keyboard.press("Escape");
-    await palette.waitFor({ state: "hidden", timeout: 10_000 });
-
-    currentRoute = "slash shortcut";
-    await page.keyboard.press("/");
-    await palette.waitFor({ state: "visible", timeout: 15_000 });
-    const inputValue = await page.locator('[data-slot="command-input"]').inputValue();
-    check(inputValue === "", `"/" shortcut typed into the palette input (got "${inputValue}")`);
-    await page.keyboard.press("Escape");
-    await palette.waitFor({ state: "hidden", timeout: 10_000 });
-
-    currentRoute = "airing day navigation";
-    await page.goto(`${server.baseUrl}/airing/${today}`, {
-      waitUntil: "domcontentloaded",
-      timeout: 45_000,
-    });
+    check(response?.status() === 200, `expected 200, got ${response?.status()}`);
     await page.waitForSelector("main#main-content", { timeout: 15_000 });
-    const dayNav = page.getByRole("navigation", { name: "Airing days" });
-    const airingUnavailable = page.getByText("Airing schedule failed to load");
-    // AniList's airing query can be slow enough to hit the source timeout; the
-    // route then shows its typed error panel. Skip this interaction for that
-    // upstream condition instead of reporting a navigation failure.
-    const airingOutcome = await Promise.race([
-      dayNav
-        .waitFor({ state: "visible", timeout: 30_000 })
+    await page.waitForTimeout(500);
+    const skipLink = await page.locator("a", { hasText: "Skip to content" }).count();
+    check(skipLink > 0, "missing skip link");
+  }
+
+  currentRoute = "client navigation";
+  await page.goto(`${baseUrl}/anime/trending`, {
+    waitUntil: "domcontentloaded",
+    timeout: 45_000,
+  });
+  await page.waitForSelector("h1");
+  await page.evaluate(() => {
+    (window as unknown as SmokeWindow).__smokeMarker = "alive";
+  });
+  await page
+    .getByRole("navigation", { name: "Anime collections" })
+    .getByRole("link", { name: "Top 100", exact: true })
+    .click();
+  await page.waitForURL("**/anime/top100", { timeout: 15_000 });
+  await page.waitForFunction(
+    () => document.querySelector("h1")?.textContent?.includes("Top 100") ?? false,
+    undefined,
+    { timeout: 15_000 },
+  );
+  const marker = await page.evaluate(() => (window as unknown as SmokeWindow).__smokeMarker);
+  check(marker === "alive", "collection switch reloaded the document instead of client navigation");
+
+  currentRoute = "command palette";
+  await page.goto(`${baseUrl}/`, { waitUntil: "domcontentloaded", timeout: 45_000 });
+  await page.waitForFunction(
+    () => {
+      const button = document.querySelector("button[aria-keyshortcuts]");
+      return (
+        button !== null &&
+        Object.keys(button).some(
+          (key) => key.startsWith("__reactFiber$") || key.startsWith("__reactProps$"),
+        )
+      );
+    },
+    undefined,
+    { timeout: 15_000 },
+  );
+  await page.keyboard.press("Control+k");
+  const palette = page.locator('[data-slot="dialog-content"]');
+  await palette.waitFor({ state: "visible", timeout: 15_000 });
+  const focusedSlot = await page.evaluate(
+    () => (document.activeElement as HTMLElement | null)?.getAttribute("data-slot") ?? null,
+  );
+  check(focusedSlot === "command-input", `palette did not focus its input (got ${focusedSlot})`);
+  await page.keyboard.press("Escape");
+  await palette.waitFor({ state: "hidden", timeout: 10_000 });
+
+  currentRoute = "slash shortcut";
+  await page.keyboard.press("/");
+  await palette.waitFor({ state: "visible", timeout: 15_000 });
+  const inputValue = await page.locator('[data-slot="command-input"]').inputValue();
+  check(inputValue === "", `"/" shortcut typed into the palette input (got "${inputValue}")`);
+  await page.keyboard.press("Escape");
+  await palette.waitFor({ state: "hidden", timeout: 10_000 });
+
+  currentRoute = "airing day navigation";
+  await page.goto(`${baseUrl}/airing/${today}`, {
+    waitUntil: "domcontentloaded",
+    timeout: 45_000,
+  });
+  await page.waitForSelector("main#main-content", { timeout: 15_000 });
+  const dayNav = page.getByRole("navigation", { name: "Airing days" });
+  const airingUnavailable = page.getByText("Airing schedule failed to load");
+  // AniList's airing query can be slow enough to hit the source timeout; the
+  // route then shows its typed error panel. Skip this interaction for that
+  // upstream condition instead of reporting a navigation failure.
+  const airingOutcome = await Promise.race([
+    dayNav
+      .waitFor({ state: "visible", timeout: 30_000 })
+      .then(() => "ready" as const)
+      .catch(() => "timeout" as const),
+    airingUnavailable
+      .waitFor({ state: "visible", timeout: 30_000 })
+      .then(() => "unavailable" as const)
+      .catch(() => "timeout" as const),
+  ]);
+  if (airingOutcome === "unavailable") {
+    skipCheck("airing source unavailable");
+  } else {
+    check(airingOutcome === "ready", "airing day rail did not render");
+  }
+  if (airingOutcome === "ready") {
+    const selectedDay = dayNav.locator('a[aria-current="date"]');
+    await selectedDay.waitFor({ state: "visible", timeout: 30_000 });
+    const selectedHref = await selectedDay.getAttribute("href");
+    const dayHrefs = await dayNav
+      .locator("a")
+      .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+    const selectedIndex = selectedHref === null ? -1 : dayHrefs.indexOf(selectedHref);
+    const nextDayHref = selectedIndex >= 0 ? dayHrefs[selectedIndex + 1] : undefined;
+    check(nextDayHref !== undefined, "could not find the next airing day link");
+    if (nextDayHref) {
+      await dayNav.locator(`a[href="${nextDayHref}"]`).click();
+      await page.waitForURL(`**${nextDayHref}`, { timeout: 15_000 }).catch(() => {});
+      const dayUpdated = page
+        .waitForFunction(
+          (href) => document.querySelector('a[aria-current="date"]')?.getAttribute("href") === href,
+          nextDayHref,
+          { timeout: 20_000 },
+        )
         .then(() => "ready" as const)
-        .catch(() => "timeout" as const),
-      airingUnavailable
-        .waitFor({ state: "visible", timeout: 30_000 })
+        .catch(() => "timeout" as const);
+      const dayFailed = airingUnavailable
+        .waitFor({ state: "visible", timeout: 20_000 })
         .then(() => "unavailable" as const)
-        .catch(() => "timeout" as const),
-    ]);
-    if (airingOutcome === "unavailable") {
-      skipCheck("airing source unavailable");
-    } else {
-      check(airingOutcome === "ready", "airing day rail did not render");
-    }
-    if (airingOutcome === "ready") {
-      const selectedDay = dayNav.locator('a[aria-current="date"]');
-      await selectedDay.waitFor({ state: "visible", timeout: 30_000 });
-      const selectedHref = await selectedDay.getAttribute("href");
-      const dayHrefs = await dayNav
-        .locator("a")
-        .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
-      const selectedIndex = selectedHref === null ? -1 : dayHrefs.indexOf(selectedHref);
-      const nextDayHref = selectedIndex >= 0 ? dayHrefs[selectedIndex + 1] : undefined;
-      check(nextDayHref !== undefined, "could not find the next airing day link");
-      if (nextDayHref) {
-        await dayNav.locator(`a[href="${nextDayHref}"]`).click();
-        await page.waitForURL(`**${nextDayHref}`, { timeout: 15_000 }).catch(() => {});
-        const dayUpdated = page
-          .waitForFunction(
-            (href) =>
-              document.querySelector('a[aria-current="date"]')?.getAttribute("href") === href,
-            nextDayHref,
-            { timeout: 20_000 },
-          )
-          .then(() => "ready" as const)
-          .catch(() => "timeout" as const);
-        const dayFailed = airingUnavailable
-          .waitFor({ state: "visible", timeout: 20_000 })
-          .then(() => "unavailable" as const)
-          .catch(() => "timeout" as const);
-        const dayOutcome = await Promise.race([dayUpdated, dayFailed]);
-        if (dayOutcome === "unavailable") {
-          skipCheck("airing source unavailable after switch");
-        } else {
-          check(dayOutcome === "ready", "airing day selection did not update after switching");
-        }
+        .catch(() => "timeout" as const);
+      const dayOutcome = await Promise.race([dayUpdated, dayFailed]);
+      if (dayOutcome === "unavailable") {
+        skipCheck("airing source unavailable after switch");
+      } else {
+        check(dayOutcome === "ready", "airing day selection did not update after switching");
       }
     }
-    await desktop.close();
-
-    const mobile = await browser.newContext({ viewport: { width: 390, height: 844 } });
-    const mobilePage = await mobile.newPage();
-    errors.push(...collectPageErrors(mobilePage));
-    currentRoute = "mobile filter drawer";
-    await mobilePage.goto(`${server.baseUrl}/anime/trending`, {
-      waitUntil: "domcontentloaded",
-      timeout: 45_000,
-    });
-    const filterTrigger = mobilePage.getByRole("button", { name: /^Filters/ });
-    await filterTrigger.waitFor({ state: "visible", timeout: 15_000 });
-    await filterTrigger.focus();
-    await mobilePage.keyboard.press("Enter");
-    const sheet = mobilePage.locator('dialog[data-slot="sheet-content"][open]');
-    await sheet.waitFor({ state: "visible", timeout: 10_000 });
-    await sheet
-      .getByRole("heading", { name: "Essentials", exact: true })
-      .waitFor({ state: "visible", timeout: 10_000 });
-    const box = await sheet.boundingBox();
-    check(
-      box !== null && Math.abs(box.width - 390) <= 1,
-      `drawer is not full width (${box?.width ?? "null"})`,
-    );
-    check(
-      box !== null && Math.abs(box.height - 844) <= 1,
-      `drawer is not full height (${box?.height ?? "null"})`,
-    );
-    const showResults = mobilePage.getByRole("button", { name: "Show results" });
-    const footerBox = await showResults.boundingBox();
-    check(
-      footerBox !== null && footerBox.y + footerBox.height <= 844,
-      "pinned footer is outside the mobile viewport",
-    );
-    // Keyboard focus must stay inside the modal drawer.
-    for (let index = 0; index < 6; index += 1) {
-      await mobilePage.keyboard.press("Tab");
-    }
-    const focusInside = await mobilePage.evaluate(
-      () => document.activeElement?.closest('dialog[data-slot="sheet-content"]') !== null,
-    );
-    check(focusInside, "keyboard focus escaped the mobile filter drawer");
-    await mobilePage.keyboard.press("Escape");
-    await sheet.waitFor({ state: "hidden", timeout: 10_000 });
-    const focusReturned = await mobilePage.evaluate(
-      () => document.activeElement?.textContent?.includes("Filters") ?? false,
-    );
-    check(focusReturned, "focus did not return to the Filters trigger after closing the drawer");
-    await mobile.close();
-    await checkCdnHeaders(server.baseUrl);
-  } catch (error) {
-    failures.push(
-      `[${currentRoute}] unexpected failure: ${error instanceof Error ? error.message : String(error)}`,
-    );
-  } finally {
-    await browser.close();
-    await server.stop();
-    await fakeAniList?.stop();
   }
-
-  for (const error of errors) failures.push(error);
-
-  if (failures.length > 0) {
-    console.error(`E2E smoke failed (${failures.length}):\n`);
-    for (const failure of failures) console.error(`  ${failure}`);
-    process.exit(1);
-  }
-
-  if (skippedChecks.length > 0) {
-    const summary = [
-      `E2E smoke incomplete: ${skippedChecks.length} live-data check(s) skipped:`,
-      ...skippedChecks.map((item) => `  ${item}`),
-      "Set E2E_REQUIRE_LIVE_DATA=1 to make skipped live-data checks fail.",
-    ].join("\n");
-    if (process.env["E2E_REQUIRE_LIVE_DATA"] === "1") {
-      console.error(summary);
-      process.exit(1);
-    }
-    console.warn(summary);
-    console.log("E2E smoke OK for deterministic checks; live-data coverage incomplete.");
-    return;
-  }
-
-  console.log(
-    "E2E smoke OK: hydration, client navigation, scroll restoration, image preload, command palette, and mobile filter drawer.",
-  );
+  expect.soft(errors, "desktop page errors").toEqual([]);
 }
 
-await main();
+export async function checkMobileFlow(page: Page, baseUrl: string): Promise<void> {
+  const errors = collectPageErrors(page);
+  currentRoute = "mobile filter drawer";
+  await page.goto(`${baseUrl}/anime/trending`, {
+    waitUntil: "domcontentloaded",
+    timeout: 45_000,
+  });
+  const filterTrigger = page.getByRole("button", { name: /^Filters/ });
+  await filterTrigger.waitFor({ state: "visible", timeout: 15_000 });
+  await filterTrigger.focus();
+  await page.keyboard.press("Enter");
+  const sheet = page.locator('dialog[data-slot="sheet-content"][open]');
+  await sheet.waitFor({ state: "visible", timeout: 10_000 });
+  await sheet
+    .getByRole("heading", { name: "Essentials", exact: true })
+    .waitFor({ state: "visible", timeout: 10_000 });
+  const box = await sheet.boundingBox();
+  check(
+    box !== null && Math.abs(box.width - 390) <= 1,
+    `drawer is not full width (${box?.width ?? "null"})`,
+  );
+  check(
+    box !== null && Math.abs(box.height - 844) <= 1,
+    `drawer is not full height (${box?.height ?? "null"})`,
+  );
+  const showResults = page.getByRole("button", { name: "Show results" });
+  const footerBox = await showResults.boundingBox();
+  check(
+    footerBox !== null && footerBox.y + footerBox.height <= 844,
+    "pinned footer is outside the mobile viewport",
+  );
+  // Keyboard focus must stay inside the modal drawer.
+  for (let index = 0; index < 6; index += 1) {
+    await page.keyboard.press("Tab");
+  }
+  const focusInside = await page.evaluate(
+    () => document.activeElement?.closest('dialog[data-slot="sheet-content"]') !== null,
+  );
+  check(focusInside, "keyboard focus escaped the mobile filter drawer");
+  await page.keyboard.press("Escape");
+  await sheet.waitFor({ state: "hidden", timeout: 10_000 });
+  const focusReturned = await page.evaluate(
+    () => document.activeElement?.textContent?.includes("Filters") ?? false,
+  );
+  check(focusReturned, "focus did not return to the Filters trigger after closing the drawer");
+  expect.soft(errors, "mobile page errors").toEqual([]);
+}

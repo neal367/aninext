@@ -1,25 +1,17 @@
-"use client";
-
-import { useEffect, useState } from "react";
-
 import { cn } from "@/lib/utils";
 
 /**
  * Renders the command-palette shortcut in the visitor's platform notation.
- * The server render uses the Windows/Linux label so SSR and the first client
- * pass agree; macOS corrects it on mount.
+ *
+ * Both labels are present and CSS picks one from the `data-platform` attribute
+ * the inline head script sets before first paint — no post-hydration state
+ * update, so the keycap never swaps `Ctrl K` for `⌘K` after the page appears.
  */
 export function ShortcutKey({ className }: { className?: string | undefined }) {
-  const [isMac, setIsMac] = useState(false);
-
-  useEffect(() => {
-    const platform = navigator.platform || navigator.userAgent;
-    setIsMac(/Mac|iPhone|iPad|iPod/i.test(platform));
-  }, []);
-
   return (
     <kbd className={cn("font-mono text-[0.75rem] tracking-[0.12em]", className)}>
-      {isMac ? "⌘K" : "Ctrl K"}
+      <span className="shortcut-mac">⌘K</span>
+      <span className="shortcut-other">Ctrl K</span>
     </kbd>
   );
 }

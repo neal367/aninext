@@ -2,7 +2,7 @@
 
 import { SlidersHorizontalIcon, XIcon } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -43,9 +43,9 @@ const FilterPanelContent = dynamic(
 
 /**
  * The one filter surface for collections, desktop and mobile alike: a
- * right-side panel with flat grouped facets (no accordions), live URL
- * updates behind it, and a sticky footer commit. Replaces the old
- * sidebar + mobile drawer pair.
+ * right-side panel with a filter-wide search, selected-filter chips,
+ * collapsible facet groups, live URL updates behind it, and a sticky footer
+ * commit. Replaces the old sidebar + mobile drawer pair.
  */
 export function FilterPanel({
   genres,
@@ -70,19 +70,26 @@ export function FilterPanel({
 
   // Picking a studio or character switches the whole result set to a catalog;
   // close the panel so the updated results are visible immediately. Clearing
-  // an entity keeps the panel open for a quick re-pick.
+  // an entity keeps the panel open for a quick re-pick. Adjusting during render
+  // (per React's "adjust state when a prop changes" pattern) avoids an extra
+  // stale render and an Effect.
   const entityKey = `${state.state.studio}:${state.state.character}`;
-  const previousEntityKey = useRef(entityKey);
-  useEffect(() => {
-    const changed = entityKey !== previousEntityKey.current;
-    previousEntityKey.current = entityKey;
-    if (changed && open && (state.state.studio || state.state.character)) setOpen(false);
-  }, [entityKey, open, state.state.studio, state.state.character]);
+  const [previousEntityKey, setPreviousEntityKey] = useState(entityKey);
+  if (entityKey !== previousEntityKey) {
+    setPreviousEntityKey(entityKey);
+    if (open && (state.state.studio || state.state.character)) setOpen(false);
+  }
 
   function handleOpenChange(next: boolean) {
     if (next) setPanelRequested(true);
     setOpen(next);
   }
+
+  // Warm the lazy facet chunk on hover/focus so the first open renders real
+  // controls instead of flashing the loading skeleton.
+  const preloadContent = () => {
+    void import("./filter-panel-content");
+  };
 
   return (
     <Sheet open={open} onOpenChange={handleOpenChange}>
@@ -90,6 +97,8 @@ export function FilterPanel({
         render={
           <Button
             variant="outline"
+            onPointerEnter={preloadContent}
+            onFocus={preloadContent}
             className="min-h-11 shrink-0 rounded-[2px] border-border-soft font-mono text-[0.75rem] uppercase tracking-[0.14em]"
           />
         }
@@ -104,9 +113,9 @@ export function FilterPanel({
         side="right"
         showCloseButton={false}
         aria-labelledby="filter-sheet-title"
-        className="open:flex h-dvh w-full! max-w-none! flex-col overflow-hidden overscroll-contain bg-background sm:w-[min(26rem,100vw)]! md:w-[min(26rem,100vw)]!"
+        className="open:flex h-dvh w-full! max-w-none! flex-col overflow-hidden overscroll-contain bg-background sm:w-[min(30rem,100vw)]! md:w-[min(32rem,100vw)]!"
       >
-        <SheetHeader className="shrink-0 flex-row items-center justify-between gap-2 text-left">
+        <SheetHeader className="shrink-0 flex-row items-center justify-between gap-2 border-b border-border-soft/60 text-left">
           <SheetTitle id="filter-sheet-title" className="font-serif text-xl font-normal">
             Filters
           </SheetTitle>
@@ -130,7 +139,7 @@ export function FilterPanel({
             </button>
           </div>
         </SheetHeader>
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-signal/60">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-signal/60">
           {panelRequested ? (
             <FilterPanelContent
               genres={genres}
@@ -143,7 +152,7 @@ export function FilterPanel({
             />
           ) : null}
         </div>
-        <SheetFooter className="flex shrink-0 flex-row items-center gap-3 bg-surface-1/50 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-xl">
+        <SheetFooter className="flex shrink-0 flex-row items-center gap-3 border-t border-border-soft/60 bg-surface-1/50 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-xl">
           <span
             className="font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
             aria-live="polite"

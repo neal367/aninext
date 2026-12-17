@@ -64,14 +64,18 @@ app/
       character/top/  staff/top/  studio/top/   # most-favourited rankings
       character/[id]/[slug]/  staff/[id]/[slug]/  studio/[id]/[slug]/ # entity profiles (bare [id] also resolves)
     anime/
-      collections/[collection]/page.tsx  # canonical /anime/{collection} via next.config rewrite
+      trending/ popular/ top100/ upcoming/ alltimepopular/ seasonal/ page.tsx
+                                       # canonical /anime/{collection} static route shells
+      collections/[collection]/page.tsx  # legacy nested redirect target only
       [id]/
         page.tsx                    # /anime/[id] — detail page
         [slug]/page.tsx             # canonical /anime/[id]/[title-slug] + reserved subpages
         calendar.ics/route.ts       # /anime/[id]/calendar.ics — episode feed
         not-found.tsx
     manga/
-      collections/[collection]/page.tsx
+      newest/ trending/ popular/ top100/ upcoming/ page.tsx
+                                       # canonical /manga/{collection} static route shells
+      collections/[collection]/page.tsx  # legacy nested redirect target only
       [id]/
         page.tsx  [slug]/page.tsx
         not-found.tsx
@@ -85,9 +89,12 @@ features/
     anime-queries.ts                # Barrel: re-exports ./queries/* behind 'server-only'
     anime-metadata.ts               # Detail metadata from the cached batch
     queries/                        # Data layer, one module per domain read-group
-      shared.ts                     #   GraphQL fragments + card trimming
-      browse.ts                     #   Collections, entity catalogs, facet landings, rankings
-      detail.ts                     #   Detail batches, franchise graph, cast, episodes
+      shared.ts                     #   GraphQL fragments, readAniList helper, card trimming
+      browse.ts                     #   Collections, entity catalogs, sitemap
+      browse-landings.ts            #   Genre/country/format/source/year/decade landings
+      browse-community.ts           #   Recommendations, season rankings, birthdays
+      detail.ts                     #   Detail batches, cast, calendar, episodes
+      detail-franchise.ts           #   Franchise graph + relation walk
       search.ts                     #   Global + advanced search
       community.ts                  #   Reviews, activity feed, forum threads
       home.ts  people.ts  user.ts  airing.ts
@@ -99,6 +106,7 @@ features/
       filter-core.ts                # The ONE parser/hasher over the vocabulary
       filter-options.ts             # Sidebar option lists derived from the vocabulary
       filter-constants.ts           # Filter UI view-model over filter-core
+      filter-sections.ts            # Pure sidebar section builder + query narrowing
       parse-filters.ts              # Server-side adapter over filter-core
       browse-session.ts             # Persisted browse depth + scroll offset
       airing.ts                     # Day windows; delegates date math to lib/date
@@ -116,7 +124,8 @@ features/
     types/                          # Domain types, DAG: media → people → user →
       media.ts  people.ts  user.ts #   community → browse; anime.ts is the barrel
       community.ts  browse.ts
-    hooks/                          # use-filter-state/-actions, use-browse-restore, …
+    hooks/                          # use-filter-state/-actions, use-search-input, use-async-search,
+                                    # use-pending-search, use-browse-restore, use-infinite-scroll, …
     components/                     # UI slice, grouped by domain subfolder
       browse/  detail/  search/  community/  home/  airing/  people/  user/  shared/
 
@@ -128,14 +137,27 @@ components/
                                     # browser-only.tsx, local-time.tsx, error-panel.tsx, source-error.tsx
 
 lib/
-  anilist.ts                        # GraphQL scheduler: admission, pacing, retries, circuit, stale fallback
+  anilist.ts                        # GraphQL scheduler facade: dedup, retries, budget, background mirror
+  anilist-runtime.ts                # Lazy process state, origin metrics helpers, circuit error, timing
+  anilist-quota.ts                  # Rate-limit headers, adaptive limit, quota window, token bucket gate
+  anilist-queue.ts                  # Priority queues, concurrency permits, pump timers
+  anilist-circuit.ts                # Circuit breaker + retry/rate-limit failure handlers
+  anilist-stale.ts                  # Process-local + Runtime Cache last-good fallback
+  anilist-tracing.ts                # Optional OpenTelemetry spans for queue/attempt/stale phases
   anilist-admission.ts              # Pure admission policy: quota gates, token bucket, priority reserve
   anilist-metrics.ts                # Pure origin-metrics counters/window aggregation
   anilist-errors.ts                 # AniListError + kind union
+  background.ts                     # waitUntil-backed best-effort background work
   metrics.ts                        # Structured one-line [metric] JSON emitter
   env.ts                            # ArkType-validated runtime env
   source-error.ts                   # Failure → renderable value (no React; leaf layer)
   date.ts                           # The ONLY calendar-day / UTC-offset arithmetic
+  intl-formatters.ts                # Cached Intl.DateTimeFormat instances
+  scroll-restore.ts                 # Scroll position storage + restore loop / intent binding
+  scroll-events.ts                  # Shared rAF-throttled window scroll subscription
+  layer-check.ts                    # Pure layer import rules (used by scripts/check-layers.ts)
+  graphql-documents.ts              # Query document + template interpolation extractor
+  header-visibility.ts  timezone-cookie.ts  platform-script.ts  view-transition-guard.ts
   slug.ts                           # Readable detail-URL slugs + reserved media segments
   collection-routes.ts              # Public collection ids shared by rewrites/headers/client chrome
   routes.ts                         # Typed link builders (animeHref, airingDayHref, ...)
@@ -145,7 +167,10 @@ lib/
 
 scripts/
   check-layers.ts  check-build-log.ts  check-build-shell.ts
-  e2e-smoke.ts  a11y-audit.ts  local-server.ts
+  local-server.ts  fake-anilist.ts  check-graphql-schema.ts  check-size.ts
+e2e/
+  fixtures.ts  smoke.spec.ts  smoke-checks.ts  a11y.spec.ts
+playwright.config.ts
 ```
 
 ### 1.2 Global Configuration
@@ -172,16 +197,16 @@ Both flags are **opt-in even in stable 16.5** — Next.js has said they'll becom
 ```ts
 // next.config.ts (cacheLife block)
 cacheLife: {
-  trending: { stale: 300,  revalidate: 3600,  expire: 7200 },     // minutes-fresh
-  home:     { stale: 300,  revalidate: 3600,  expire: 86400 },    // hours-fresh
-  airing:   { stale: 300,  revalidate: 3600,  expire: 7200 },     // same as trending
-  static:   { stale: 3600, revalidate: 43200, expire: 604800 },  // hours-to-days fresh
-  detail:   { stale: 1800, revalidate: 21600, expire: 604800 },  // long tail
-  max:      { stale: 86400, revalidate: 604800, expire: 1209600 },
+  trending: { stale: 300,  revalidate: 1800,  expire: 2592000 }, // 30m refresh, 30d fallback
+  home:     { stale: 300,  revalidate: 3600,  expire: 2592000 }, // 1h refresh, 30d fallback
+  static:   { stale: 3600, revalidate: 86400, expire: 7776000 }, // 1d refresh, 90d fallback
+  airing:   { stale: 300,  revalidate: 1800,  expire: 2592000 }, // 30m refresh, 30d fallback
+  max:      { stale: 86400, revalidate: 604800, expire: 7776000 },
+  detail:   { stale: 900,  revalidate: 21600, expire: 7776000 }, // 6h refresh, 90d fallback
 },
 ```
 
-The `stale` window is doubled relative to the original plan on purpose: the upstream is degraded to 30 req/min, so serving stale instantly while refreshing in the background keeps misses from blocking. The CDN `Vercel-CDN-Cache-Control` windows in the same file are pinned to these revalidate values, so a page cannot be fresher than its data.
+Freshness and longevity are separate knobs: `revalidate` keeps volatile reads turning over quickly (the server serves stale instantly and refreshes in the background), while `expire` stays weeks-to-months so an outage keeps serving the last good payload instead of error panels. `stale` is the client router cache window and stays at a few minutes (never below Next's 30 s prerender floor). The CDN `Vercel-CDN-Cache-Control` windows in the same file mirror the refresh windows (home 1h, detail 6h, static 1d, calendar 30m) with long `stale-while-revalidate` tails.
 
 ### 1.3 Cross-Cutting Concerns
 
@@ -1128,7 +1153,7 @@ This is a deliberate degradation-mode tradeoff:
 
 ### 4.7 Cache Architecture
 
-One `getAnimePageBatch(id)` entry carries the union of these tags. Its lifetime is volatility-aware after fetch: `FINISHED` and `CANCELLED` titles use the `static` profile (weekly refresh) while airing/upcoming/hiatus titles use `detail` (24h refresh). The manga batch and `getMediaHeader` follow the same rule.
+One `getAnimePageBatch(id)` entry carries the union of these tags. Its lifetime is volatility-aware after fetch: `FINISHED` and `CANCELLED` titles use the `static` profile (daily refresh) while airing/upcoming/hiatus titles use `detail` (6h refresh). The manga batch and `getMediaHeader` follow the same rule.
 
 | Section         | Logical cacheTag           |
 | --------------- | -------------------------- |

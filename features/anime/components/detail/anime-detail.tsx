@@ -64,6 +64,8 @@ function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAnimePageB
   const hasLinks = (media.externalLinks ?? []).some((link) => isSafeExternalUrl(link.url));
   const hasGenres = visibleGenres(media.genres).length > 0;
   const hasAiring = airingSchedule.length > 0;
+  const sectionPanel =
+    "scroll-mt-36 rounded-[3px] border border-border-soft/60 bg-surface-1/15 p-5 sm:p-6";
 
   const hasWatch = Boolean(
     (media.trailer?.id && media.trailer.site === "youtube") ||
@@ -94,12 +96,15 @@ function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAnimePageB
         items={anchorItems}
       />
       {hasWatch && (
-        <section aria-labelledby="watch" className="scroll-mt-36 py-10 sm:py-12">
+        <section
+          aria-labelledby="watch"
+          className="mt-2 scroll-mt-36 rounded-[3px] border border-border-soft/60 bg-surface-1/15 p-5 sm:p-7"
+        >
           <SectionHeader id="watch" title="Watch" />
           <div
             className={
               media.trailer?.id && media.trailer.site === "youtube"
-                ? "grid gap-8 lg:grid-cols-[1.15fr_0.85fr]"
+                ? "grid gap-6 lg:grid-cols-[1.15fr_0.85fr]"
                 : "max-w-4xl"
             }
           >
@@ -111,9 +116,9 @@ function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAnimePageB
         </section>
       )}
 
-      <div className="grid grid-cols-1 gap-14 pb-16 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-16">
-        <div className="min-w-0 space-y-12">
-          <section aria-labelledby="characters" className="scroll-mt-36">
+      <div className="mt-8 grid grid-cols-1 gap-6 pb-16 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0 space-y-6">
+          <section aria-labelledby="characters" className={sectionPanel}>
             <SectionHeader id="characters" title="Characters and voices" />
             <ErrorBoundary title="Characters failed to load">
               <Suspense fallback={<AnimeCharactersSkeleton />}>
@@ -122,7 +127,7 @@ function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAnimePageB
             </ErrorBoundary>
           </section>
 
-          <section aria-labelledby="reviews" className="scroll-mt-36">
+          <section aria-labelledby="reviews" className={sectionPanel}>
             <SectionHeader
               id="reviews"
               title="Reviews"
@@ -143,7 +148,7 @@ function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAnimePageB
             </ErrorBoundary>
           </section>
 
-          <section aria-labelledby="more-like-this" className="scroll-mt-36">
+          <section aria-labelledby="more-like-this" className={sectionPanel}>
             <SectionHeader
               id="more-like-this"
               title="More like this"
@@ -165,9 +170,12 @@ function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAnimePageB
           </section>
         </div>
 
-        <aside className="min-w-0 space-y-12 lg:border-l lg:border-border-soft lg:pl-8">
+        <aside className="min-w-0 space-y-6">
           {hasAiring && (
-            <section aria-label="Airing schedule">
+            <section
+              aria-label="Airing schedule"
+              className="rounded-[3px] border border-border-soft/60 bg-surface-1/15 p-5 sm:p-6"
+            >
               <ErrorBoundary title="Schedule failed to load">
                 <Suspense fallback={<AnimeAiringScheduleSkeleton />}>
                   <AnimeAiringSchedule nodes={airingSchedule} mediaId={media.id} />
@@ -177,13 +185,13 @@ function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAnimePageB
           )}
 
           {hasStats && (
-            <section aria-labelledby="stats" className="scroll-mt-36">
+            <section aria-labelledby="stats" className={sectionPanel}>
               <SectionHeader id="stats" title="Stats" />
               <AnimeStats media={media} />
             </section>
           )}
 
-          <section aria-labelledby="related" className="scroll-mt-36">
+          <section aria-labelledby="related" className={sectionPanel}>
             <SectionHeader
               id="related"
               title="Related"
@@ -204,7 +212,7 @@ function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAnimePageB
             </ErrorBoundary>
           </section>
 
-          <section aria-labelledby="staff" className="scroll-mt-36">
+          <section aria-labelledby="staff" className={sectionPanel}>
             <SectionHeader id="staff" title="Staff" />
             <ErrorBoundary title="Staff failed to load">
               <Suspense fallback={<AnimeStaffSkeleton />}>
@@ -214,21 +222,21 @@ function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAnimePageB
           </section>
 
           {hasTags && (
-            <section aria-labelledby="tags" className="scroll-mt-36">
+            <section aria-labelledby="tags" className={sectionPanel}>
               <SectionHeader id="tags" title="Tags" />
               <AnimeTags tags={media.tags ?? []} />
             </section>
           )}
 
           {hasGenres && (
-            <section aria-labelledby="genres" className="scroll-mt-36">
+            <section aria-labelledby="genres" className={sectionPanel}>
               <SectionHeader id="genres" title="Genres" />
               <GenreList genres={media.genres} />
             </section>
           )}
 
           {hasLinks && (
-            <section aria-labelledby="links" className="scroll-mt-36">
+            <section aria-labelledby="links" className={sectionPanel}>
               <SectionHeader id="links" title="Links" />
               <MediaLinks links={media.externalLinks} />
             </section>

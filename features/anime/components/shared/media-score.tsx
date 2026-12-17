@@ -14,7 +14,7 @@ export function MediaScore({
   if (score === undefined || score <= 0) return null;
 
   return (
-    <span className={cn("font-mono font-semibold tabular-nums", scoreColor(score), className)}>
+    <span className={cn("font-mono tabular-nums", scoreColor(score), className)}>
       {star && "★ "}
       {(score / 10).toFixed(1)}
     </span>

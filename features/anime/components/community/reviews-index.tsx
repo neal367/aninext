@@ -28,11 +28,9 @@ export async function ReviewsIndex({ page }: { page: number }) {
   return (
     <>
       <Crossfade key={page} name="reviews-list">
-        <div className="mt-8 grid grid-cols-1 gap-x-10 gap-y-2 lg:grid-cols-2">
+        <div className="mt-8 grid grid-cols-1 gap-4 lg:grid-cols-2">
           {items.map((review) => (
-            <div key={review.id} className="rounded-[2px] transition-colors hover:bg-surface-1/40">
-              <ReviewCard review={review} showMedia />
-            </div>
+            <ReviewCard key={review.id} review={review} showMedia />
           ))}
         </div>
       </Crossfade>
@@ -40,7 +38,7 @@ export async function ReviewsIndex({ page }: { page: number }) {
       {!(page <= 1 && !pageInfo.hasNextPage) && (
         <nav
           aria-label="Review pages"
-          className="mt-8 flex items-center justify-between pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
+          className="mt-8 flex items-center justify-between rounded-[2px] border border-border-soft/60 bg-surface-1/20 px-4 py-3 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
         >
           {page > 1 ? (
             <Link
@@ -75,9 +73,12 @@ export async function ReviewsIndex({ page }: { page: number }) {
 
 export function ReviewsIndexSkeleton() {
   return (
-    <div className="mt-8 grid grid-cols-1 gap-x-10 lg:grid-cols-2">
-      {Array.from({ length: 4 }).map((_, index) => (
-        <div key={index} className="flex gap-4 py-5">
+    <div className="mt-8 grid grid-cols-1 gap-4 lg:grid-cols-2">
+      {Array.from({ length: 12 }).map((_, index) => (
+        <div
+          key={index}
+          className="flex gap-4 rounded-[3px] border border-border-soft/60 bg-surface-1/20 p-5"
+        >
           <div className="shimmer h-24 w-16 shrink-0 rounded-[2px]" />
           <div className="flex-1 space-y-3">
             <div className="shimmer h-4 w-1/3 rounded-[2px]" />

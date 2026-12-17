@@ -1,12 +1,10 @@
 import "server-only";
 import { cacheTag, cacheLife } from "next/cache";
 
-import { anilistFetch } from "@/lib/anilist";
-
 import { ANIME_CACHE } from "../anime-cache";
 import { compact } from "../lib/anime-nodes";
-import { homeFeedResponseSchema, parseAniList } from "../lib/anime-schemas";
-import { MEDIA_CARD_FIELDS, MEDIA_SUMMARY_FIELDS, trimCardList } from "./shared";
+import { homeFeedResponseSchema } from "../lib/anime-schemas";
+import { MEDIA_CARD_FIELDS, MEDIA_SUMMARY_FIELDS, trimCardList, readAniList } from "./shared";
 
 import type { AiringScheduleNode, Media, MediaSeason, Review } from "../types/anime";
 
@@ -87,17 +85,18 @@ export interface HomeFeed {
   airingSchedules: AiringScheduleNode[];
 }
 
-const HOME_BUCKET_MS = 6 * 3_600_000;
+const HOME_BUCKET_MS = 3_600_000;
 
 /**
- * Six-hour bucket shared by every homepage section so they land on one cache
+ * Hourly bucket shared by every homepage section so they land on one cache
  * entry: the whole feed is a single upstream request instead of six, aligned
- * with the `home` profile's refresh window.
+ * with the `home` profile's hourly refresh window.
  */
 export function getHomeBucket(now = Date.now()): number {
   // "use cache" keys on arguments, so the bucket *is* part of the cache key;
   // rounding to the refresh window avoids creating a fresh entry (and origin
-  // call) every hour. The value is epoch seconds, matching AniList's airingAt.
+  // call) every few minutes. The value is epoch seconds, matching AniList's
+  // airingAt.
   return Math.floor(now / HOME_BUCKET_MS) * (HOME_BUCKET_MS / 1000);
 }
 
@@ -112,15 +111,14 @@ export async function getHomeFeed(
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.homeFeed);
   cacheLife("home");
 
-  const data = await anilistFetch<unknown>(HOME_FEED_QUERY, {
+  const parsed = await readAniList(homeFeedResponseSchema, HOME_FEED_QUERY, {
     season: currentSeason.season,
     seasonYear: currentSeason.seasonYear,
     airingStart: bucket,
     // Cover the bucket offset plus a full day so the client can still show the
-    // next five upcoming airings near the end of a six-hour window.
+    // next five upcoming airings near the end of an hourly window.
     airingEnd: bucket + 86_400,
   });
-  const parsed = parseAniList(homeFeedResponseSchema, data);
 
   return {
     trending: trimCardList(parsed.trending.media),

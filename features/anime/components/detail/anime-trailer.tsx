@@ -12,6 +12,7 @@ import type { Trailer } from "@/features/anime/types/anime";
 // whole Media record serialised a synopsis, twelve episodes and every external
 // link into the RSC payload for no reason.
 export function AnimeTrailer({ trailer, title }: { trailer: Trailer; title: string }) {
+  "use memo";
   const [isPlaying, setIsPlaying] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const pathname = usePathname();

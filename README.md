@@ -12,7 +12,7 @@ An anime and manga discovery platform on [Next.js 16.5](https://nextjs.org/blog/
 
 ## Features
 
-- **[Cache Components](https://preview.nextjs.org/docs/app/api-reference/config/next-config-js/cacheComponents)** — every server read is marked `"use cache: remote"` with a named `cacheTag` and a `cacheLife` profile (`trending` / `home` / `static` / `airing` / `detail` / `max`), so repeated visits come from cache until a profile expires. The site is read-only, so expiry is the only invalidation path. Next 16.5 also carries those remote-cache entries across deployments when the cached function and its dependencies are unchanged, so a deploy doesn't re-hit AniList's 30 req/min ceiling. Finished and cancelled titles use the weekly `static` profile after fetch, so long-tail detail pages refresh far less often than airing ones.
+- **[Cache Components](https://preview.nextjs.org/docs/app/api-reference/config/next-config-js/cacheComponents)** — every server read is marked `"use cache: remote"` with a named `cacheTag` and a `cacheLife` profile (`trending` / `home` / `static` / `airing` / `detail` / `max`), so repeated visits come from cache until a profile expires. Profiles balance freshness against longevity: short refresh windows keep volatile reads current (trending/airing every 30 min, home hourly, detail every 6 h) while long expiry and CDN `stale-while-revalidate` tails keep serving the last good payload through an AniList outage. The site is read-only, so expiry is the only invalidation path. Next 16.5 also carries those remote-cache entries across deployments when the cached function and its dependencies are unchanged, so a deploy doesn't re-hit AniList's 30 req/min ceiling. Finished and cancelled titles use the daily `static` profile after fetch, so long-tail detail pages refresh far less often than airing ones.
 - **[Partial Prefetching](https://nextjs.org/docs/app/guides/adopting-partial-prefetching)** — Next.js prefetches one shared shell per route template, so a grid of 40 anime cards costs a single shell prefetch and every navigation commits instantly.
 - **[Hover-triggered prefetch](https://nextjs.org/docs/app/guides/prefetching#hover-triggered-prefetch)** — `HoverPrefetchLink` defers a link's deep prefetch until pointer, focus, or touch intent, so the six collection tabs and "See all" links stay cheap instead of prefetching every destination on render.
 - **[Server Functions that return rendered RSC](https://nextjs.org/docs/app/getting-started/mutating-data)** — infinite scroll never ships raw JSON: a `'use server'` action renders the next page of cards on the server and hands the client ready-to-append React nodes, keeping `MediaCard`/`MediaGrid` 100% server components.
@@ -62,11 +62,14 @@ Open [http://localhost:3000](http://localhost:3000). The homepage, six browse co
 ```bash
 bun run analyze     # next build --analyze: production bundle report
 bun run check:ark   # verify ArkType definitions are precompilable
+bun run check:graphql  # opt-in: validate queries against live AniList schema (network)
 bun run verify      # types, lint, ArkType, layers, unit tests, format
+bun run test:coverage  # Bun test coverage report
 bun run build && bun run verify:build  # production build + shell log checks
+bun run check:size  # local client-bundle gzip budget against the latest build
 bun run dev         # Request Insights is enabled for dev requests
-bun run e2e:smoke   # Playwright smoke with local fake AniList fixtures (needs a build)
-bun run audit:a11y  # axe WCAG audit across desktop + mobile routes (needs a build)
+bun run e2e:smoke   # Playwright smoke suite with local fake AniList fixtures (needs a build)
+bun run audit:a11y  # Playwright + axe WCAG audit across desktop + mobile projects (needs a build)
 ```
 
 `experimental.requestInsights` records per-request server timelines in the Next.js DevTools overlay; `bun run analyze` writes the bundle report from the same compilation as the production build.
@@ -74,6 +77,7 @@ bun run audit:a11y  # axe WCAG audit across desktop + mobile routes (needs a bui
 ## Observability
 
 - Vercel Analytics and Speed Insights are deferred to the browser, so they never enter the static shell or compete with first paint.
+- OpenTelemetry is registered through `@vercel/otel` in `instrumentation.ts` for Vercel Tracing; the AniList scheduler emits custom `anilist.queue`, `anilist.attempt`, and `anilist.stale_fallback` spans (server-only, no client bundle).
 - Server errors and AniList origin signals are structured `[metric]` JSON lines (one event per line), so they show up in Vercel runtime logs without an SDK or client bundle:
   - `request.error` — captured server/route errors via `instrumentation.ts` (includes route path and error digest). Set `ERROR_REPORT_URL` (and optionally `ERROR_REPORT_TOKEN`) to also POST the payload to an external collector.
   - `anilist.origin.summary` — bounded to at most one line per 30 s or 50 origin requests per instance, with requests, dedup hits, stale fallback hits, retries, 429 retries, quota blocks/defers, priority blocks, failures, timeouts, circuit opens, latency, local/server limits, and per-operation counts/latency.

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, type ReactNode, type RefObject } from "react";
 
+import { subscribeWindowScroll } from "@/lib/scroll-events";
 import { cn } from "@/lib/utils";
 
 import { writeBrowseState } from "../../lib/browse-session";
@@ -29,6 +30,7 @@ export function ResultsGrid({
   storageKey: string;
   label?: string | undefined;
 }) {
+  "use memo";
   // Whether this grid is still the page the reader is looking at.
   //
   // Guards against saving a position that belongs to the *next* page. Neither a
@@ -110,10 +112,10 @@ export function ResultsGrid({
         timer = setTimeout(save, SCROLL_SAVE_INTERVAL_MS);
       };
 
-      window.addEventListener("scroll", onScroll, { passive: true });
+      const unsubscribe = subscribeWindowScroll(onScroll);
 
       return () => {
-        window.removeEventListener("scroll", onScroll);
+        unsubscribe();
         if (timer) clearTimeout(timer);
         // No write at teardown on purpose: by the time this runs the route has
         // already changed, so any position readable here belongs to the next

@@ -1,21 +1,18 @@
 import "server-only";
 import { cacheTag, cacheLife } from "next/cache";
 
-import { anilistFetch } from "@/lib/anilist";
-
 import { ANIME_CACHE } from "../anime-cache";
 import { SEARCH_SORT_TO_API, type SearchParamsState } from "../lib/advanced-search";
 import { compact } from "../lib/anime-nodes";
 import {
   globalSearchResponseSchema,
-  parseAniList,
   advancedMediaSearchResponseSchema,
   advancedPeopleSearchResponseSchema,
   advancedStudioSearchResponseSchema,
   advancedUserSearchResponseSchema,
 } from "../lib/anime-schemas";
 import { MAX_SEARCH_CHARS } from "../lib/filter-limits";
-import { MEDIA_SUMMARY_FIELDS, MEDIA_CARD_FIELDS, trimCardList } from "./shared";
+import { MEDIA_SUMMARY_FIELDS, MEDIA_CARD_FIELDS, trimCardList, readAniList } from "./shared";
 
 import type { AdvancedSearchResult, GlobalSearchResults } from "../types/anime";
 
@@ -131,8 +128,12 @@ export async function getGlobalSearch(query: string): Promise<GlobalSearchResult
 
   // Typed search is long-tail: the low-priority queue keeps a flood of unique
   // queries from spending the reserve held for page reads.
-  const data = await anilistFetch<unknown>(GLOBAL_SEARCH_QUERY, { search }, 2, "low");
-  const parsed = parseAniList(globalSearchResponseSchema, data);
+  const parsed = await readAniList(
+    globalSearchResponseSchema,
+    GLOBAL_SEARCH_QUERY,
+    { search },
+    { retries: 2, priority: "low" },
+  );
 
   return {
     anime: trimCardList(parsed.anime.media),
@@ -157,8 +158,12 @@ export async function getPaletteSearch(query: string): Promise<GlobalSearchResul
 
   // Palette lookups are speculative: one retry and low queue priority keep a
   // typing burst from delaying the page read the reader actually opened.
-  const data = await anilistFetch<unknown>(PALETTE_SEARCH_QUERY, { search }, 1, "low");
-  const parsed = parseAniList(globalSearchResponseSchema, data);
+  const parsed = await readAniList(
+    globalSearchResponseSchema,
+    PALETTE_SEARCH_QUERY,
+    { search },
+    { retries: 1, priority: "low" },
+  );
 
   return {
     anime: trimCardList(parsed.anime.media),
@@ -274,7 +279,8 @@ export async function getAdvancedSearch(params: SearchParamsState): Promise<Adva
   if (params.type === "anime" || params.type === "manga") {
     const isManga = params.type === "manga";
     // Typed search is user input, so every term is a fresh cache key.
-    const data = await anilistFetch<unknown>(
+    const parsed = await readAniList(
+      advancedMediaSearchResponseSchema,
       ADVANCED_MEDIA_SEARCH_QUERY,
       {
         type: isManga ? "MANGA" : "ANIME",
@@ -296,10 +302,8 @@ export async function getAdvancedSearch(params: SearchParamsState): Promise<Adva
         startDateLesser:
           isManga && params.year !== undefined ? (params.year + 1) * 10_000 + 101 : undefined,
       },
-      2,
-      "low",
+      { retries: 2, priority: "low" },
     );
-    const parsed = parseAniList(advancedMediaSearchResponseSchema, data);
     return {
       type: params.type,
       media: trimCardList(parsed.Page.media),
@@ -310,17 +314,16 @@ export async function getAdvancedSearch(params: SearchParamsState): Promise<Adva
   if (params.type === "characters" || params.type === "staff") {
     const query =
       params.type === "characters" ? ADVANCED_CHARACTER_SEARCH_QUERY : ADVANCED_STAFF_SEARCH_QUERY;
-    const data = await anilistFetch<unknown>(
+    const parsed = await readAniList(
+      advancedPeopleSearchResponseSchema,
       query,
       {
         search: params.query,
         page: params.page,
         perPage: 24,
       },
-      2,
-      "low",
+      { retries: 2, priority: "low" },
     );
-    const parsed = parseAniList(advancedPeopleSearchResponseSchema, data);
     return {
       type: params.type,
       people:
@@ -330,31 +333,29 @@ export async function getAdvancedSearch(params: SearchParamsState): Promise<Adva
   }
 
   if (params.type === "users") {
-    const data = await anilistFetch<unknown>(
+    const parsed = await readAniList(
+      advancedUserSearchResponseSchema,
       ADVANCED_USER_SEARCH_QUERY,
       {
         search: params.query,
         page: params.page,
         perPage: 24,
       },
-      2,
-      "low",
+      { retries: 2, priority: "low" },
     );
-    const parsed = parseAniList(advancedUserSearchResponseSchema, data);
     return { type: "users", users: parsed.Page.users, pageInfo: parsed.Page.pageInfo };
   }
 
-  const data = await anilistFetch<unknown>(
+  const parsed = await readAniList(
+    advancedStudioSearchResponseSchema,
     ADVANCED_STUDIO_SEARCH_QUERY,
     {
       search: params.query,
       page: params.page,
       perPage: 24,
     },
-    2,
-    "low",
+    { retries: 2, priority: "low" },
   );
-  const parsed = parseAniList(advancedStudioSearchResponseSchema, data);
   return {
     type: "studios",
     studios: parsed.Page.studios,

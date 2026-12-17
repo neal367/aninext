@@ -49,18 +49,18 @@ const SHELLS = [
   shell("app/user/[name].html"),
   shell("app/user/[name]/[tab].html"),
 
-  // Concrete public collection shells (the rewrite destinations).
-  shell("app/anime/collections/trending.html", [">Trending</h1>"]),
-  shell("app/anime/collections/popular.html"),
-  shell("app/anime/collections/top100.html", [">Top 100</h1>"]),
-  shell("app/anime/collections/upcoming.html"),
-  shell("app/anime/collections/alltimepopular.html"),
-  shell("app/anime/collections/seasonal.html"),
-  shell("app/manga/collections/newest.html"),
-  shell("app/manga/collections/trending.html"),
-  shell("app/manga/collections/popular.html"),
-  shell("app/manga/collections/top100.html"),
-  shell("app/manga/collections/upcoming.html"),
+  // Concrete public collection shells (static routes).
+  shell("app/anime/trending.html", [">Trending</h1>"]),
+  shell("app/anime/popular.html"),
+  shell("app/anime/top100.html", [">Top 100</h1>"]),
+  shell("app/anime/upcoming.html"),
+  shell("app/anime/alltimepopular.html"),
+  shell("app/anime/seasonal.html"),
+  shell("app/manga/newest.html"),
+  shell("app/manga/trending.html"),
+  shell("app/manga/popular.html"),
+  shell("app/manga/top100.html"),
+  shell("app/manga/upcoming.html"),
 
   // Community, search, and people partial shells.
   shell("app/activity.html"),

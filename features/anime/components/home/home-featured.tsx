@@ -34,7 +34,7 @@ export function HomeFeaturedShell({
 }
 
 // Every section reads the same cached feed, so the homepage costs one upstream
-// request per six-hour bucket (see getHomeBucket) instead of six. Each section
+// request per hourly bucket (see getHomeBucket) instead of six. Each section
 // converts a degraded read into a typed panel rather than a thrown error.
 async function readHomeFeed(
   title: string,
@@ -81,8 +81,15 @@ export async function HomeSeason() {
 export async function HomeTonight() {
   const { error, feed } = await readHomeFeed("Tonight");
   if (error || !feed) return error;
+  const cookieOffset = (await cookies()).get("tz_offset")?.value;
   const initialNow = Math.floor(Date.now() / 1000);
-  return <AiringHomeSection schedules={feed.airingSchedules} initialNow={initialNow} />;
+  return (
+    <AiringHomeSection
+      schedules={feed.airingSchedules}
+      initialNow={initialNow}
+      offsetMinutes={parseAiringOffset(cookieOffset)}
+    />
+  );
 }
 
 export async function HomeRanking() {

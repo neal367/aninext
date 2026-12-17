@@ -44,6 +44,7 @@ export function BrowsePageRail({
   pages: readonly unknown[];
   containerRef: RefObject<HTMLDivElement | null>;
 }) {
+  "use memo";
   const active = useActivePage(containerRef, pages);
 
   // One loaded page means there is nothing to jump between; keeping the rail

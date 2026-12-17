@@ -1,13 +1,20 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  advancedMediaSearchResponseSchema,
   airingDayResponseSchema,
   airingWeekCountsBatchResponseSchema,
   animeCalendarResponseSchema,
+  animePageBatchResponseSchema,
+  birthdaysResponseSchema,
   browseResponseSchema,
   browseVocabularyResponseSchema,
+  genreLandingResponseSchema,
+  homeFeedResponseSchema,
+  mangaPageBatchResponseSchema,
   parseAniList,
   popularCharactersResponseSchema,
+  reviewsIndexResponseSchema,
 } from "@/features/anime/lib/anime-schemas";
 
 import { fixtureResponse, operationNameFromQuery } from "../scripts/fake-anilist";
@@ -79,7 +86,50 @@ describe("fake AniList fixtures", () => {
     expect(day.Page.airingSchedules[0]?.media?.id).toBe(900);
   });
 
+  test("home, detail, search, review, landing and birthday fixtures parse", () => {
+    const home = parseAniList(homeFeedResponseSchema, fixtureResponse("HomeFeed", {}, ASSET_BASE));
+    expect(home.trending.media).toHaveLength(14);
+    expect(home.reviews.reviews).toHaveLength(2);
+    expect(home.airing.airingSchedules).toHaveLength(1);
+
+    const anime = parseAniList(
+      animePageBatchResponseSchema,
+      fixtureResponse("AnimePageBatch", { id: 21 }, ASSET_BASE),
+    );
+    expect(anime.Media?.type).toBe("ANIME");
+    const manga = parseAniList(
+      mangaPageBatchResponseSchema,
+      fixtureResponse("MangaPageBatch", { id: 105778 }, ASSET_BASE),
+    );
+    expect(manga.Media?.type).toBe("MANGA");
+
+    const search = parseAniList(
+      advancedMediaSearchResponseSchema,
+      fixtureResponse("AdvancedMediaSearch", { type: "ANIME", page: 1 }, ASSET_BASE),
+    );
+    expect(search.Page.media).toHaveLength(10);
+
+    const reviews = parseAniList(
+      reviewsIndexResponseSchema,
+      fixtureResponse("ReviewsIndex", { page: 1 }, ASSET_BASE),
+    );
+    expect(reviews.Page.reviews).toHaveLength(2);
+
+    const landing = parseAniList(
+      genreLandingResponseSchema,
+      fixtureResponse("GenreLanding", { genre: "Action" }, ASSET_BASE),
+    );
+    expect(landing.anime.media[0]?.id).not.toBe(landing.manga.media[0]?.id);
+
+    const birthdays = parseAniList(
+      birthdaysResponseSchema,
+      fixtureResponse("Birthdays", {}, ASSET_BASE),
+    );
+    expect(birthdays.characters.characters).toHaveLength(4);
+    expect(birthdays.staff.staff).toHaveLength(4);
+  });
+
   test("unsupported operations stay unsupported", () => {
-    expect(fixtureResponse("HomeFeed", {}, ASSET_BASE)).toBeUndefined();
+    expect(fixtureResponse("ThreadDetail", {}, ASSET_BASE)).toBeUndefined();
   });
 });

@@ -28,7 +28,10 @@ export function ReviewCard({
   const mediaCover = media ? getCover(media.coverImage, "medium") : undefined;
 
   return (
-    <article aria-label={`Review by ${review.user.name}`} className="py-5 first:pt-0 last:pb-0">
+    <article
+      aria-label={`Review by ${review.user.name}`}
+      className="rounded-[3px] border border-border-soft/60 bg-surface-1/20 p-4 transition-colors hover:border-border hover:bg-surface-1/30 sm:p-5"
+    >
       {showMedia && media && (
         <Link href={mediaHref(media)} className="group mb-4 flex items-center gap-3 focus-ring">
           <div className="relative h-16 w-11 shrink-0 overflow-hidden rounded-[2px] bg-surface-2">
@@ -41,7 +44,7 @@ export function ReviewCard({
                 className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none"
               />
             ) : (
-              <span className="flex h-full items-center justify-center p-1 text-center font-mono text-[0.625rem] uppercase text-muted-foreground">
+              <span className="flex h-full items-center justify-center p-1 text-center font-mono text-[0.6875rem] uppercase text-muted-foreground">
                 {getTitle(media.title)}
               </span>
             )}
@@ -50,11 +53,16 @@ export function ReviewCard({
             <p className="row-title">{getTitle(media.title)}</p>
             <p className="row-sub">{media.type === "MANGA" ? "Manga" : "Anime"}</p>
           </div>
+          {score !== undefined && (
+            <span className="ml-auto flex shrink-0 items-baseline gap-1 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground">
+              <MediaScore score={score} className="text-[0.8125rem]" />
+            </span>
+          )}
         </Link>
       )}
 
       <div className="flex items-start gap-3.5">
-        <div className="relative size-9 shrink-0 overflow-hidden rounded-full bg-surface-2">
+        <div className="relative size-9 shrink-0 overflow-hidden rounded-full bg-surface-2 ring-1 ring-border-soft">
           {review.user.avatar?.medium ? (
             <MediaImage
               src={review.user.avatar.medium}
@@ -78,7 +86,7 @@ export function ReviewCard({
             >
               {review.user.name}
             </Link>
-            {score !== undefined && (
+            {!showMedia && score !== undefined && (
               <span className="flex items-baseline gap-1 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground">
                 <MediaScore score={score} className="text-[0.8125rem]" />
                 <span>/10</span>
@@ -87,12 +95,12 @@ export function ReviewCard({
           </div>
 
           {summary && (
-            <p className="mt-2 line-clamp-3 text-[0.9375rem] leading-7 text-muted-foreground">
+            <p className="mt-2 line-clamp-3 text-[0.9375rem] leading-7 text-pretty text-muted-foreground">
               {summary}
             </p>
           )}
 
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-muted-foreground">
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border-soft/50 pt-3 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-muted-foreground">
             {helpful !== undefined && <span>{helpful}% helpful</span>}
             {date && <span>{date}</span>}
             <Link
@@ -110,9 +118,12 @@ export function ReviewCard({
 
 export function ReviewsListSkeleton({ count = 3 }: { count?: number }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {Array.from({ length: count }).map((_, index) => (
-        <div key={index} className="flex gap-3 pb-4">
+        <div
+          key={index}
+          className="flex gap-3 rounded-[3px] border border-border-soft/60 bg-surface-1/20 p-5"
+        >
           <div className="shimmer size-9 rounded-full" />
           <div className="flex-1 space-y-2">
             <div className="shimmer h-3 w-1/3 rounded-[2px]" />

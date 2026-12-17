@@ -2,9 +2,9 @@
 
 import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import Link from "next/link";
-import { useState, useTransition } from "react";
-import { ViewTransition } from "react";
+import { useState, useTransition, ViewTransition } from "react";
 
+import { Crossfade } from "@/components/ui/crossfade";
 import { MediaImage } from "@/components/ui/media-image";
 import { formatFormat } from "@/features/anime/lib/labels";
 import { getCover, getTitle } from "@/features/anime/lib/media-helpers";
@@ -48,6 +48,29 @@ export function StaffCredits({
   const activeLabel = effectiveTab === "voice" ? "voice role" : "production role";
   const visibleLimit = expanded ? activeItems.length : INITIAL_CREDITS;
 
+  // Only the first credit row for a media can own its shared cover name;
+  // duplicate media edges otherwise emit duplicate view-transition names.
+  const claimedMedia = new Set<number>();
+  const claimMedia = (id: number) => {
+    if (claimedMedia.has(id)) return false;
+    claimedMedia.add(id);
+    return true;
+  };
+  const visibleVoice =
+    effectiveTab === "voice"
+      ? voice.slice(0, visibleLimit).map((edge) => ({
+          edge,
+          morphCover: claimMedia(edge.node.id),
+        }))
+      : [];
+  const visibleProduction =
+    effectiveTab === "production"
+      ? production.slice(0, visibleLimit).map((edge) => ({
+          edge,
+          morphCover: claimMedia(edge.node.id),
+        }))
+      : [];
+
   function select(next: CreditTab) {
     if (next === effectiveTab) return;
     startTransition(() => {
@@ -56,7 +79,10 @@ export function StaffCredits({
   }
 
   return (
-    <section aria-label="Credits" className="mt-12">
+    <section
+      aria-label="Credits"
+      className="mt-8 rounded-[3px] border border-border-soft/70 bg-surface-1/15 p-5 sm:p-7"
+    >
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
           <h2 className="display text-3xl sm:text-[2.6rem]">Credits</h2>
@@ -69,7 +95,7 @@ export function StaffCredits({
         <div
           role="group"
           aria-label="Credit type"
-          className="inline-flex rounded-[2px] bg-surface-1 p-0.5"
+          className="inline-flex rounded-[2px] border border-border-soft/70 bg-background/50 p-0.5"
         >
           {hasVoice && (
             <button
@@ -116,27 +142,31 @@ export function StaffCredits({
         </div>
       </div>
 
-      <ViewTransition key={effectiveTab} enter="reveal-in" exit="reveal-out" default="none">
-        <div className="mt-3 grid grid-cols-1 gap-x-10 lg:grid-cols-2">
+      <Crossfade key={effectiveTab} name="staff-credits">
+        <div className="mt-5 grid grid-cols-1 gap-3 lg:grid-cols-2">
           {effectiveTab === "voice"
-            ? voice
-                .slice(0, visibleLimit)
-                .map((edge, index) => (
-                  <VoiceCreditRow key={`${edge.node.id}-${index}`} edge={edge} />
-                ))
-            : production
-                .slice(0, visibleLimit)
-                .map((edge, index) => (
-                  <ProductionCreditRow key={`${edge.node.id}-${index}`} edge={edge} />
-                ))}
+            ? visibleVoice.map(({ edge, morphCover }, index) => (
+                <VoiceCreditRow
+                  key={`${edge.node.id}-${index}`}
+                  edge={edge}
+                  morphCover={morphCover}
+                />
+              ))
+            : visibleProduction.map(({ edge, morphCover }, index) => (
+                <ProductionCreditRow
+                  key={`${edge.node.id}-${index}`}
+                  edge={edge}
+                  morphCover={morphCover}
+                />
+              ))}
         </div>
-      </ViewTransition>
+      </Crossfade>
 
       {activeItems.length > INITIAL_CREDITS && (
         <button
           type="button"
           onClick={() => setExpandedTab(expanded ? null : effectiveTab)}
-          className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-[2px] font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:text-foreground focus-ring"
+          className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-[2px] border border-border-soft px-3 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:border-signal/50 hover:text-foreground focus-ring"
         >
           {expanded ? <ChevronUpIcon className="size-3" /> : <ChevronDownIcon className="size-3" />}
           {expanded ? "Show fewer credits" : `Show all ${activeItems.length} credits`}
@@ -146,10 +176,10 @@ export function StaffCredits({
   );
 }
 
-function CreditCover({ media }: { media: EntityMedia }) {
+function CreditCover({ media, morph }: { media: EntityMedia; morph: boolean }) {
   const title = getTitle(media.title);
   const cover = getCover(media.coverImage, "medium");
-  return (
+  const link = (
     <Link
       href={mediaHref(media)}
       transitionTypes={["nav-forward"]}
@@ -165,11 +195,18 @@ function CreditCover({ media }: { media: EntityMedia }) {
           className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none"
         />
       ) : (
-        <span className="flex h-full items-center justify-center p-1 text-center font-mono text-[0.625rem] uppercase text-muted-foreground">
+        <span className="flex h-full items-center justify-center p-1 text-center font-mono text-[0.6875rem] uppercase text-muted-foreground">
           {title}
         </span>
       )}
     </Link>
+  );
+  return morph ? (
+    <ViewTransition name={`media-cover-${media.id}`} share="morph" default="none">
+      {link}
+    </ViewTransition>
+  ) : (
+    link
   );
 }
 
@@ -179,11 +216,11 @@ function creditMeta(media: EntityMedia) {
     .join(" · ");
 }
 
-function VoiceCreditRow({ edge }: { edge: StaffVoiceEdge }) {
+function VoiceCreditRow({ edge, morphCover }: { edge: StaffVoiceEdge; morphCover: boolean }) {
   const title = getTitle(edge.node.title);
   return (
-    <div className="group flex items-center gap-3 rounded-[2px] px-1.5 py-2.5 transition-colors hover:bg-surface-1/40">
-      <CreditCover media={edge.node} />
+    <div className="group flex items-center gap-3 rounded-[3px] border border-border-soft/50 bg-background/30 p-3 transition-colors hover:border-border hover:bg-surface-1/35">
+      <CreditCover media={edge.node} morph={morphCover} />
       <div className="min-w-0 flex-1">
         <Link
           href={mediaHref(edge.node)}
@@ -192,7 +229,7 @@ function VoiceCreditRow({ edge }: { edge: StaffVoiceEdge }) {
         >
           {title}
         </Link>
-        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
           {edge.characters.slice(0, 3).map((character) => {
             const image = character.image?.medium ?? character.image?.large;
             return (
@@ -202,15 +239,21 @@ function VoiceCreditRow({ edge }: { edge: StaffVoiceEdge }) {
                 transitionTypes={["nav-forward"]}
                 className="inline-flex min-h-8 items-center gap-2 rounded-[2px] font-mono text-[0.75rem] text-muted-foreground transition-colors hover:text-signal focus-ring"
               >
-                <span className="relative size-8 shrink-0 overflow-hidden rounded-full bg-surface-2">
-                  {image ? (
-                    <MediaImage src={image} alt="" fill sizes="32px" className="object-cover" />
-                  ) : (
-                    <span className="flex size-full items-center justify-center text-[0.625rem]">
-                      {character.name.full.charAt(0)}
-                    </span>
-                  )}
-                </span>
+                <ViewTransition
+                  name={`character-image-${character.id}`}
+                  share="morph"
+                  default="none"
+                >
+                  <span className="relative size-8 shrink-0 overflow-hidden rounded-full bg-surface-2">
+                    {image ? (
+                      <MediaImage src={image} alt="" fill sizes="32px" className="object-cover" />
+                    ) : (
+                      <span className="flex size-full items-center justify-center text-[0.6875rem]">
+                        {character.name.full.charAt(0)}
+                      </span>
+                    )}
+                  </span>
+                </ViewTransition>
                 <span className="max-w-36 truncate">{character.name.full}</span>
               </Link>
             );
@@ -230,11 +273,11 @@ function VoiceCreditRow({ edge }: { edge: StaffVoiceEdge }) {
   );
 }
 
-function ProductionCreditRow({ edge }: { edge: StaffRoleEdge }) {
+function ProductionCreditRow({ edge, morphCover }: { edge: StaffRoleEdge; morphCover: boolean }) {
   const title = getTitle(edge.node.title);
   return (
-    <div className="group flex items-center gap-3 rounded-[2px] px-1.5 py-2.5 transition-colors hover:bg-surface-1/40">
-      <CreditCover media={edge.node} />
+    <div className="group flex items-center gap-3 rounded-[3px] border border-border-soft/50 bg-background/30 p-3 transition-colors hover:border-border hover:bg-surface-1/35">
+      <CreditCover media={edge.node} morph={morphCover} />
       <div className="min-w-0 flex-1">
         <Link
           href={mediaHref(edge.node)}
@@ -255,7 +298,10 @@ function ProductionCreditRow({ edge }: { edge: StaffRoleEdge }) {
 
 export function StaffCreditsSkeleton() {
   return (
-    <section className="mt-12" aria-label="Credits">
+    <section
+      className="mt-8 rounded-[3px] border border-border-soft/70 bg-surface-1/15 p-5 sm:p-7"
+      aria-label="Credits"
+    >
       <div className="flex items-end justify-between gap-4">
         <div className="space-y-2">
           <div className="shimmer h-10 w-40 rounded-[2px]" />
@@ -263,9 +309,12 @@ export function StaffCreditsSkeleton() {
         </div>
         <div className="shimmer h-10 w-48 rounded-[2px]" />
       </div>
-      <div className="mt-3 grid grid-cols-1 gap-x-10 lg:grid-cols-2">
+      <div className="mt-5 grid grid-cols-1 gap-3 lg:grid-cols-2">
         {Array.from({ length: 10 }).map((_, index) => (
-          <div key={index} className="flex items-center gap-3 px-1.5 py-2.5">
+          <div
+            key={index}
+            className="flex items-center gap-3 rounded-[3px] border border-border-soft/50 bg-background/30 p-3"
+          >
             <div className="shimmer h-16 w-11 shrink-0 rounded-[2px]" />
             <div className="flex-1 space-y-2">
               <div className="shimmer h-3.5 w-3/5 rounded-[2px]" />

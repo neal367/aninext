@@ -122,12 +122,12 @@ export function SeasonMosaic({
         title={title}
         action={<ViewAllLink href={href}>{actionLabel}</ViewAllLink>}
       />
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-5">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-4 sm:gap-x-5 2xl:grid-cols-[3fr_repeat(4,1fr)]">
         <PosterHero
           media={lead}
-          sizes="(min-width: 640px) 42vw, 100vw"
+          sizes="(min-width: 1536px) 42vw, (min-width: 640px) 90vw, 100vw"
           titleClassName="text-2xl leading-[1.05] tracking-[-0.03em] sm:text-3xl"
-          className="col-span-2 row-span-2 aspect-[4/5] sm:aspect-auto sm:min-h-[560px]"
+          className="col-span-2 aspect-[16/9] sm:col-span-4 lg:aspect-[21/9] 2xl:col-span-1 2xl:aspect-auto 2xl:min-h-[420px]"
         />
 
         {rest.slice(0, 4).map((item) => (

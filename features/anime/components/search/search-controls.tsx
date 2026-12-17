@@ -24,7 +24,7 @@ export function SearchControls() {
 
   return (
     <div className="-mx-4 mt-2 sm:-mx-7 lg:-mx-10">
-      <div className="sticky top-14 z-40 bg-background/85 backdrop-blur-2xl">
+      <div className="header-offset sticky top-14 z-40 bg-background/85 backdrop-blur-2xl">
         <div className="mx-auto flex h-16 w-full max-w-[1760px] items-center px-4 sm:px-7 lg:px-10">
           <SearchForm params={params} />
         </div>
@@ -42,7 +42,7 @@ export function SearchControls() {
 export function SearchControlsFallback() {
   return (
     <div className="-mx-4 mt-2 sm:-mx-7 lg:-mx-10" aria-hidden="true">
-      <div className="sticky top-14 z-40 bg-background/85 backdrop-blur-2xl">
+      <div className="header-offset sticky top-14 z-40 bg-background/85 backdrop-blur-2xl">
         <div className="mx-auto flex h-16 w-full max-w-[1760px] items-center px-4 sm:px-7 lg:px-10">
           <div className="shimmer h-11 w-full rounded-[2px]" />
         </div>

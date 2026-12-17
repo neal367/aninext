@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ViewTransition } from "react";
 
 import { MediaImage } from "@/components/ui/media-image";
 import { getCover, getTitle } from "@/features/anime/lib/media-helpers";
@@ -41,26 +42,30 @@ export function MediaSubpageHeader({
         transitionTypes={["nav-back"]}
         className="group mt-4 flex items-center gap-4 rounded-[2px] focus-ring"
       >
-        <div className="relative h-20 w-14 shrink-0 overflow-hidden rounded-[2px] bg-surface-2">
-          {cover ? (
-            <MediaImage
-              src={cover}
-              alt={`${title} cover`}
-              fill
-              sizes="56px"
-              className="object-cover"
-            />
-          ) : (
-            <div className="flex h-full items-center justify-center p-1 text-center font-mono text-[0.625rem] uppercase text-muted-foreground">
-              {title}
-            </div>
-          )}
-        </div>
+        <ViewTransition name={`media-cover-${media.id}`} share="morph" default="none">
+          <div className="relative h-20 w-14 shrink-0 overflow-hidden rounded-[2px] bg-surface-2">
+            {cover ? (
+              <MediaImage
+                src={cover}
+                alt={`${title} cover`}
+                fill
+                sizes="56px"
+                className="object-cover"
+              />
+            ) : (
+              <div className="flex h-full items-center justify-center p-1 text-center font-mono text-[0.6875rem] uppercase text-muted-foreground">
+                {title}
+              </div>
+            )}
+          </div>
+        </ViewTransition>
         <div className="min-w-0">
           <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-signal">
             {label}
           </p>
-          <h1 className="display mt-1 line-clamp-2 text-[clamp(1.8rem,4vw,3rem)]">{title}</h1>
+          <h1 className="display display-clamp mt-1 line-clamp-2 text-[clamp(1.8rem,4vw,3rem)]">
+            {title}
+          </h1>
           {meta && (
             <p className="mt-1 font-mono text-[0.8125rem] uppercase tracking-[0.1em] text-muted-foreground">
               {meta}

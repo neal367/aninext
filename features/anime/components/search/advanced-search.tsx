@@ -123,11 +123,30 @@ function SearchPagination({
   );
 }
 
-export function AdvancedSearchSkeleton() {
+export function AdvancedSearchSkeleton({
+  type = "anime",
+}: {
+  type?: SearchParamsState["type"] | undefined;
+}) {
+  const isMedia = type === "anime" || type === "manga";
   return (
     <div className="mt-8">
       <div className="shimmer mb-6 h-8 w-32 rounded-[2px]" />
-      <MediaGridSkeleton count={10} />
+      {isMedia ? (
+        <MediaGridSkeleton count={25} />
+      ) : (
+        <div className="grid grid-cols-1 gap-x-8 gap-y-2 sm:grid-cols-2">
+          {Array.from({ length: 12 }).map((_, index) => (
+            <div key={index} className="flex items-center gap-4 py-3">
+              <div className="shimmer size-11 shrink-0 rounded-full" />
+              <div className="flex-1 space-y-2">
+                <div className="shimmer h-3.5 w-3/5 rounded-[2px]" />
+                <div className="shimmer h-2.5 w-1/3 rounded-[2px]" />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

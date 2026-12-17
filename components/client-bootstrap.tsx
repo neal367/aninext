@@ -1,12 +1,20 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
-import { ImageIntentPreloader } from "./image-intent-preloader";
-import { ScrollRestoration } from "./scroll-restoration";
+import {
+  readCookieValue,
+  resolveClientOffsetMinutes,
+  shouldRefreshForTimezone,
+  timezoneCookieNeedsSync,
+  TZ_COOKIE,
+  TZ_COOKIE_MAX_AGE_SECONDS,
+} from "@/lib/timezone-cookie";
 
-const TZ_COOKIE = "tz_offset";
-const TZ_COOKIE_MAX_AGE_SECONDS = 31_536_000; // one year
+import { ImageIntentPreloader } from "./image-intent-preloader";
+import { ScrollHeader } from "./scroll-header";
+import { ScrollRestoration } from "./scroll-restoration";
 
 /**
  * Browser-only root bootstrap, mounted once in the root layout.
@@ -18,21 +26,36 @@ const TZ_COOKIE_MAX_AGE_SECONDS = 31_536_000; // one year
  * cookies() in the airing and seasonal routes, which keeps those pages on the
  * visitor's calendar day instead of the server's UTC one.
  *
+ * On offset-sensitive routes a changed/missing cookie refreshes the server
+ * tree once so those labels match the visitor's zone immediately instead of
+ * showing UTC bands until the next navigation. Repeat visits with the same
+ * offset skip the refresh.
+ *
  * The other two browser-only jobs have their own modules so they can be tested
  * and changed independently: ScrollRestoration handles back/forward offsets,
  * and ImageIntentPreloader warms the next route's hero artwork.
  */
 export function ClientBootstrap() {
+  const router = useRouter();
+
   useEffect(() => {
     // getTimezoneOffset() reports minutes *behind* UTC; the app stores minutes
-    // east of it, which is the sign convention every reader expects.
-    const offsetMinutes = -new Date().getTimezoneOffset();
+    // east of it, which the sign convention every reader expects.
+    const offsetMinutes = resolveClientOffsetMinutes();
+    const current = readCookieValue(document.cookie, TZ_COOKIE);
+    if (!timezoneCookieNeedsSync(current, offsetMinutes)) return;
+
     document.cookie = `${TZ_COOKIE}=${offsetMinutes}; path=/; max-age=${TZ_COOKIE_MAX_AGE_SECONDS}; SameSite=Lax`;
-  }, []);
+
+    if (shouldRefreshForTimezone(window.location.pathname)) {
+      router.refresh();
+    }
+  }, [router]);
 
   return (
     <>
       <ScrollRestoration />
+      <ScrollHeader />
       <ImageIntentPreloader />
     </>
   );

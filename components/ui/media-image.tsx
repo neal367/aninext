@@ -2,6 +2,8 @@ import Image from "next/image";
 
 import { cn } from "@/lib/utils";
 
+import type { CSSProperties } from "react";
+
 export function MediaImage({
   src,
   alt,
@@ -13,6 +15,7 @@ export function MediaImage({
   loading,
   fetchPriority,
   unoptimized,
+  style,
 }: {
   src: string;
   alt: string;
@@ -25,6 +28,7 @@ export function MediaImage({
   loading?: "lazy" | "eager" | undefined;
   fetchPriority?: "high" | "low" | "auto" | undefined;
   unoptimized?: boolean | undefined;
+  style?: CSSProperties | undefined;
 }) {
   // Next 16 deprecates Next Image's `priority` in favour of `preload` and
   // explicit fetch priority. Keep the ergonomic boolean on this wrapper while
@@ -44,6 +48,7 @@ export function MediaImage({
           : {})}
       {...(loading !== undefined ? { loading } : {})}
       {...(unoptimized !== undefined ? { unoptimized } : {})}
+      {...(style !== undefined ? { style } : {})}
       className={cn(className)}
     />
   );

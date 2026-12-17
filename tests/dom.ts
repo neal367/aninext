@@ -8,6 +8,15 @@ export function installDom(): void {
   installed = true;
 
   const window = new Window({ url: "http://localhost/" });
+  // happy-dom has no layout engine, so Next's <Image fill> checks always warn
+  // about missing absolute positioning/height. Keep real warnings visible and
+  // drop only those known layout-only noise lines from component tests.
+  const originalWarn = console.warn.bind(console);
+  console.warn = (...args: unknown[]) => {
+    const first = args[0];
+    if (typeof first === "string" && first.startsWith("Image with src ")) return;
+    originalWarn(...args);
+  };
   const globals = globalThis as unknown as Record<string, unknown>;
   const keys = [
     "window",

@@ -10,6 +10,7 @@ import { SiteMobileNav } from "@/components/site-mobile-nav";
 import { ScrollToTopButton } from "@/components/ui/scroll-to-top-button";
 import { SiteAnalytics } from "@/components/ui/site-analytics";
 import { SearchCommand } from "@/features/anime/components/search/search-command";
+import { PLATFORM_LABEL_SCRIPT } from "@/lib/platform-script";
 import { SITE_URL } from "@/lib/site";
 import { VIEW_TRANSITION_GUARD_SCRIPT } from "@/lib/view-transition-guard";
 
@@ -61,6 +62,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* Must run before the streamed HTML's inline reveal scripts call
             document.startViewTransition(); see lib/view-transition-guard.ts. */}
         <script dangerouslySetInnerHTML={{ __html: VIEW_TRANSITION_GUARD_SCRIPT }} />
+        {/* Sets data-platform before the command-palette shortcut label paints. */}
+        <script dangerouslySetInnerHTML={{ __html: PLATFORM_LABEL_SCRIPT }} />
         {/* Every cover, banner and trailer poster comes straight from a remote
             host (images are unoptimized), so warm DNS+TLS before the first <img>
             is parsed. Verified against a live payload: artwork is s4.anilist.co,
@@ -80,7 +83,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <div className="flex min-h-screen flex-col">
           <a
             href="#main-content"
-            className="sr-only z-[100] rounded-sm bg-background px-3 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+            className="sr-only z-[100] rounded-sm bg-background px-3 py-2 text-sm focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
           >
             Skip to content
           </a>

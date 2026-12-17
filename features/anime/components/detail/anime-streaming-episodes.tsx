@@ -69,7 +69,7 @@ function EpisodeList({
                 </span>
               )}
               <div className="min-w-0 flex-1">
-                <p className="row-title font-semibold">{ep.title || `Episode ${i + 1}`}</p>
+                <p className="row-title">{ep.title || `Episode ${i + 1}`}</p>
                 {ep.site && (
                   <p className="mt-0.5 font-mono text-[0.8125rem] uppercase tracking-[0.06em] text-muted-foreground">
                     {ep.site}

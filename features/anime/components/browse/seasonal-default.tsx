@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 
 import { getCurrentSeason } from "@/features/anime/lib/season";
 import { collectionHref } from "@/lib/routes";
+import { resolveClientOffsetMinutes } from "@/lib/timezone-cookie";
 
 /**
  * The season the URL names is the one the *server* resolved. A visitor on the
@@ -38,7 +39,9 @@ export function SeasonalDefault({
     // Only the visitor whose URL *is* the server's season gets a vote: anyone
     // who named another season explicitly asked for it.
     if (season !== serverSeason || year !== String(serverYear)) return;
-    const local = getCurrentSeason(offsetMinutes);
+    // First visit has no cookie yet; compare using the browser's own offset
+    // instead of falling back to the server zone for one navigation.
+    const local = getCurrentSeason(offsetMinutes ?? resolveClientOffsetMinutes());
     if (local.season !== serverSeason || local.seasonYear !== serverYear) {
       done.current = true;
       const params = new URLSearchParams(window.location.search);

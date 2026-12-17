@@ -1,44 +1,10 @@
 "use client";
 
 import { catchError, type ErrorInfo } from "next/error";
-import { useEffect, useEffectEvent, useState } from "react";
 
 import { ErrorPanel, RetryButton } from "@/components/ui/error-panel";
+import { RetryCountdown } from "@/components/ui/retry-countdown";
 import { KIND_COPY, isRetryingKind, sourceErrorInfo } from "@/lib/source-error";
-
-function RateLimitCountdown({ seconds, onTick }: { seconds: number; onTick: () => void }) {
-  const [remaining, setRemaining] = useState(seconds);
-  // The countdown effect should not restart when the parent passes a new retry
-  // callback; useEffectEvent reads the latest callback from inside the effect.
-  const onCountdownEnd = useEffectEvent(() => onTick());
-
-  useEffect(() => {
-    setRemaining(seconds);
-  }, [seconds]);
-
-  useEffect(() => {
-    if (remaining > 0) {
-      const timer = setTimeout(() => setRemaining((value) => Math.max(0, value - 1)), 1000);
-      return () => clearTimeout(timer);
-    }
-    // Keep retrying every countdown window when the fault outlives one attempt.
-
-    // Re-arming locally is deliberate: a failed retry can reuse this same
-    // boundary instance (and error object), so props alone cannot restart it.
-    const timer = setTimeout(() => {
-      onCountdownEnd();
-      setRemaining(seconds);
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [remaining, seconds]);
-
-  if (remaining <= 0) return null;
-  return (
-    <p className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-muted-foreground">
-      Retrying in {remaining}s
-    </p>
-  );
-}
 
 function ErrorFallback(props: { title: string }, { error, retry }: ErrorInfo) {
   const err = error instanceof Error ? error : new Error(String(error));
@@ -61,6 +27,7 @@ function ErrorFallback(props: { title: string }, { error, retry }: ErrorInfo) {
       : err.message || "An unexpected error occurred.");
 
   const isRetrying = info ? isRetryingKind(info.kind) : false;
+  const retrySeconds = isRetrying ? Math.max(1, Math.min(info?.retryAfterSeconds ?? 30, 60)) : 0;
 
   return (
     <div className="mx-auto flex w-full max-w-2xl items-center justify-center px-1 py-10">
@@ -69,9 +36,11 @@ function ErrorFallback(props: { title: string }, { error, retry }: ErrorInfo) {
         message={body}
         action={
           isRetrying ? (
-            <RateLimitCountdown
-              seconds={Math.max(1, Math.min(info?.retryAfterSeconds ?? 30, 60))}
-              onTick={() => retry()}
+            <RetryCountdown
+              key={retrySeconds}
+              seconds={retrySeconds}
+              onRetry={() => retry()}
+              hideAtZero
             />
           ) : (
             <RetryButton onRetry={() => retry()} />

@@ -148,7 +148,7 @@ export function UserProfile({
         </div>
 
         {about && (
-          <p className="mt-4 line-clamp-6 max-w-3xl px-1 text-[0.95rem] leading-7 text-muted-foreground">
+          <p className="mt-4 line-clamp-6 max-w-3xl px-1 text-[0.95rem] leading-7 text-pretty text-muted-foreground">
             {about}
           </p>
         )}
@@ -210,7 +210,7 @@ function StatCard({
 
   return (
     <div className="rounded-[2px] border border-border-soft bg-surface-1/40 p-5">
-      <p className="font-serif text-xl leading-none">{title}</p>
+      <p className="font-serif text-xl leading-tight">{title}</p>
       <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4">
         {items.map((item) => (
           <div key={item.label}>
@@ -277,7 +277,7 @@ function FavouriteMedia({ title, items }: { title: string; items: Media[] }) {
       <h3 className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-muted-foreground">
         {title}
       </h3>
-      <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+      <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
         {items.slice(0, 5).map((media) => (
           <MediaCard key={media.id} media={media} viewTransition />
         ))}

@@ -76,9 +76,11 @@ detail page such as `/anime/21` to notice origin starvation.
   for another. Do not move a cookie read out of its Suspense boundary; that
   would make it part of the shell.
 - `"use cache: remote"` entries use the named `cacheLife` profiles in
-  `next.config.ts` (days to months of expiry) so an AniList outage serves the
-  last good payload. Errors render as `SourceErrorPanel` values and are never
-  cached.
+  `next.config.ts`. Refresh windows stay short for fresh data (30 min for
+  trending/airing, 1 h for home, 6 h for detail, 1 day for static) while
+  `expire` stays weeks to months and the CDN headers keep long
+  `stale-while-revalidate` tails, so an AniList outage serves the last good
+  payload. Errors render as `SourceErrorPanel` values and are never cached.
 - Transient AniList failures (network/timeout, outage, rate limit, busy,
   circuit open) also fall back to the raw last-good payload kept for 24 hours in
   Vercel Runtime Cache (`getCache` from `@vercel/functions`). This gives a cold
@@ -107,10 +109,11 @@ detail page such as `/anime/21` to notice origin starvation.
 
 ```bash
 bun run verify                 # offline: types, lint, ArkType, layers, unit tests, format
+bun run check:graphql          # opt-in live check: every query against AniList's schema
 bun run build                   # requires network once (build-time shells)
 bun run verify:build            # build log + shell checks
-bun run e2e:smoke               # Playwright: hydration, navigation, scroll, images, palette, drawer, CDN headers
-bun run audit:a11y              # axe WCAG audit across desktop + mobile routes
+bun run e2e:smoke               # Playwright suites: hydration, navigation, scroll, images, palette, drawer, CDN headers
+bun run audit:a11y              # Playwright + axe WCAG audit across desktop + mobile projects
 SMOKE_BASE_URL=https://ani-next.vercel.app bun run e2e:smoke   # check a deployment instead of a local build
 ```
 

@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
+import { extractGraphqlDocuments } from "@/lib/graphql-documents";
+
 /**
  * Static guardrails for the query layer. They complement the runtime origin
  * budget tests: any new GraphQL operation must stay named, uniquely keyed,
@@ -13,8 +15,9 @@ const files = readdirSync(QUERY_DIR)
   .filter((file) => file.endsWith(".ts"))
   .sort();
 
-/** Private helpers that fetch on behalf of one or more cached callers. */
+/** Helpers that fetch/parse on behalf of one or more cached callers. */
 const UNCACHED_HELPERS = new Set([
+  "readAniList",
   "fetchAiringPage",
   "fetchWeekCountsBatch",
   "fetchWeekCountsPage",
@@ -30,7 +33,7 @@ interface FunctionStart {
 
 function functionStarts(source: string): FunctionStart[] {
   const starts: FunctionStart[] = [];
-  const re = /\bfunction\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/g;
+  const re = /\bfunction\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:<[^>]*>)?\s*\(/g;
   let match: RegExpExecArray | null;
   while ((match = re.exec(source))) {
     const name = match[1];
@@ -61,12 +64,10 @@ describe("GraphQL query contracts", () => {
     let count = 0;
 
     for (const { file, source } of allQuerySources()) {
-      const re = /const\s+[A-Z0-9_]+_QUERY\s*=\s*`([\s\S]*?)`;/g;
-      let match: RegExpExecArray | null;
-      while ((match = re.exec(source))) {
+      for (const document of extractGraphqlDocuments(source)) {
         // GraphQL comments can contain prose ("…query for large accounts");
         // strip them before looking for operation declarations.
-        const text = (match[1] ?? "").replace(/#[^\n]*/g, "");
+        const text = document.source.replace(/#[^\n]*/g, "");
         expect(text).not.toMatch(/\bquery\s*[({]/);
         const operations = [...text.matchAll(/\bquery\s+([A-Za-z_][A-Za-z0-9_]*)/g)];
         expect(operations).toHaveLength(1);
@@ -101,7 +102,7 @@ describe("GraphQL query contracts", () => {
 
     for (const { file, source } of allQuerySources()) {
       const starts = functionStarts(source);
-      for (const match of source.matchAll(/\banilistFetch\s*</g)) {
+      for (const match of source.matchAll(/\banilistFetch\s*(?:<[^>]*>)?\s*\(/g)) {
         const index = match.index ?? 0;
         const owner = nearestFunctionBefore(starts, index);
         if (!owner) {
@@ -137,6 +138,7 @@ describe("GraphQL query contracts", () => {
           if (/function\s+$/.test(before)) continue;
           const owner = nearestFunctionBefore(starts, index);
           if (!owner) continue;
+          if (helper === "readAniList" && UNCACHED_HELPERS.has(owner.name)) continue;
           const prefix = source.slice(owner.index, index);
           if (!prefix.includes('"use cache: remote"')) {
             violations.push(`${file}: ${owner.name} calls ${helper} without cache`);

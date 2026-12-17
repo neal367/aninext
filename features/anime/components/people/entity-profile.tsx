@@ -44,7 +44,7 @@ export function EntityHero({
   const safeSite = isSafeExternalUrl(siteUrl) ? siteUrl : undefined;
 
   return (
-    <section className="relative grid grid-cols-1 gap-8 overflow-hidden pb-8 sm:grid-cols-[200px_minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-12">
+    <section className="relative overflow-hidden rounded-[3px] border border-border-soft/70 bg-surface-1/20">
       {image && (
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
           <MediaImage
@@ -53,89 +53,98 @@ export function EntityHero({
             fill
             loading="eager"
             sizes="100vw"
-            className="scale-110 object-cover opacity-35 blur-3xl saturate-150"
+            className="scale-110 object-cover opacity-30 blur-3xl saturate-150"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-background via-background/70 to-background/30" />
+          <div className="absolute inset-0 bg-gradient-to-t from-background via-background/80 to-background/35" />
         </div>
       )}
-      <div className="relative mx-auto aspect-[3/4] w-44 overflow-hidden rounded-[3px] bg-surface-2 shadow-[0_30px_60px_-20px_rgba(0,0,0,0.85)] sm:mx-0 sm:w-full">
-        {image ? (
-          transitionName ? (
-            <ViewTransition name={transitionName} share="morph" default="none">
+      <div className="relative grid grid-cols-1 gap-6 p-5 sm:grid-cols-[180px_minmax(0,1fr)] sm:gap-8 sm:p-8 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-12 lg:p-10">
+        <div className="relative mx-auto aspect-[3/4] w-40 overflow-hidden rounded-[3px] bg-surface-2 shadow-[0_30px_60px_-20px_rgba(0,0,0,0.9)] ring-1 ring-white/10 sm:mx-0 sm:w-full">
+          {image ? (
+            transitionName ? (
+              <ViewTransition name={transitionName} share="morph" default="none">
+                <MediaImage
+                  src={image}
+                  alt={name}
+                  fill
+                  priority
+                  sizes="(min-width: 1024px) 260px, 180px"
+                  className="object-cover object-[50%_18%]"
+                />
+              </ViewTransition>
+            ) : (
               <MediaImage
                 src={image}
                 alt={name}
                 fill
                 priority
-                sizes="(min-width: 1024px) 280px, 200px"
+                sizes="(min-width: 1024px) 260px, 180px"
                 className="object-cover object-[50%_18%]"
               />
-            </ViewTransition>
+            )
           ) : (
-            <MediaImage
-              src={image}
-              alt={name}
-              fill
-              priority
-              sizes="(min-width: 1024px) 280px, 200px"
-              className="object-cover object-[50%_18%]"
-            />
-          )
-        ) : (
-          <div
-            aria-hidden="true"
-            className="flex h-full flex-col items-center justify-center gap-2 border border-border-soft bg-[radial-gradient(circle_at_30%_20%,var(--surface-3),var(--surface-1)_68%)]"
-          >
-            <span className="font-serif text-6xl italic leading-none text-foreground/75">
-              {name.charAt(0).toUpperCase()}
-            </span>
-            <span className="font-mono text-[0.625rem] uppercase tracking-[0.18em] text-muted-foreground">
-              {kind}
-            </span>
-          </div>
-        )}
-      </div>
+            <div
+              aria-hidden="true"
+              className="flex h-full flex-col items-center justify-center gap-2 border border-border-soft bg-[radial-gradient(circle_at_30%_20%,var(--surface-3),var(--surface-1)_68%)]"
+            >
+              <span className="font-serif text-6xl leading-none text-foreground/75">
+                {name.charAt(0).toUpperCase()}
+              </span>
+              <span className="font-mono text-[0.6875rem] uppercase tracking-[0.18em] text-muted-foreground">
+                {kind}
+              </span>
+            </div>
+          )}
+        </div>
 
-      <div className="relative min-w-0 self-end">
-        <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-signal">{kind}</p>
-        <h1 className="display-tight mt-2 text-[clamp(2.4rem,6vw,4rem)]">{name}</h1>
-        {nativeName && (
-          <p className="mt-1 font-mono text-[0.875rem] text-muted-foreground">{nativeName}</p>
-        )}
-        {alternativeNames && alternativeNames.length > 0 && (
-          <p className="mt-2 text-[0.875rem] leading-6 text-muted-foreground/80">
-            Also known as {alternativeNames.slice(0, 4).join(" · ")}
-          </p>
-        )}
-        {description && (
-          <p className="mt-4 line-clamp-4 max-w-3xl text-[0.95rem] leading-7 text-muted-foreground">
-            {description}
-          </p>
-        )}
+        <div className="relative flex min-w-0 flex-col justify-end">
+          <p className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-signal">{kind}</p>
+          <h1 className="display-tight mt-2 text-[clamp(2.4rem,6vw,4rem)]">{name}</h1>
+          {nativeName && (
+            <p className="mt-1.5 font-mono text-[0.875rem] text-muted-foreground">{nativeName}</p>
+          )}
+          {alternativeNames && alternativeNames.length > 0 && (
+            <p className="mt-2 text-[0.875rem] leading-6 text-muted-foreground/80">
+              Also known as {alternativeNames.slice(0, 4).join(" · ")}
+            </p>
+          )}
+          {description && (
+            <p className="mt-4 line-clamp-4 max-w-3xl text-[0.95rem] leading-7 text-pretty text-muted-foreground">
+              {description}
+            </p>
+          )}
 
-        {facts.length > 0 && (
-          <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
-            {facts.map((fact) => (
-              <div key={fact.label}>
-                <dt className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-muted-foreground">
-                  {fact.label}
-                </dt>
-                <dd className="mt-1 text-[0.875rem] leading-6 text-foreground/85">{fact.value}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
+          {facts.length > 0 && (
+            <dl className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {facts.map((fact) => (
+                <div
+                  key={fact.label}
+                  className="rounded-[2px] border border-border-soft/60 bg-background/40 px-3 py-2.5"
+                >
+                  <dt className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-muted-foreground">
+                    {fact.label}
+                  </dt>
+                  <dd className="mt-1 text-[0.875rem] leading-5 text-foreground/90">
+                    {fact.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
 
-        {safeSite && (
-          <a
-            href={safeSite}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-5 inline-flex min-h-9 items-center gap-2 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:text-signal focus-ring"
-          >
-            <ExternalLinkIcon className="size-3" /> AniList profile
-          </a>
-        )}
+          {safeSite && (
+            <div className="mt-5">
+              <a
+                href={safeSite}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-10 items-center gap-2 rounded-[2px] border border-border-soft px-3 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:border-signal/60 hover:text-foreground focus-ring"
+              >
+                <ExternalLinkIcon className="size-3" /> AniList profile
+              </a>
+            </div>
+          )}
+        </div>
       </div>
     </section>
   );
@@ -164,7 +173,7 @@ export function EntityWorkRow({ media, meta }: { media: EntityMedia; meta?: stri
             className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none"
           />
         ) : (
-          <div className="flex h-full items-center justify-center p-1 text-center font-mono text-[0.625rem] uppercase text-muted-foreground">
+          <div className="flex h-full items-center justify-center p-1 text-center font-mono text-[0.6875rem] uppercase text-muted-foreground">
             {title}
           </div>
         )}
@@ -221,7 +230,7 @@ export function EntityWorks<T extends { node: EntityMedia }>({
 export function EntityProfileSkeleton({ credits }: { credits?: React.ReactNode }) {
   return (
     <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
-      <div className="grid grid-cols-1 gap-8 pb-8 sm:grid-cols-[200px_minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 rounded-[3px] border border-border-soft/70 bg-surface-1/20 p-5 sm:grid-cols-[180px_minmax(0,1fr)] sm:gap-8 sm:p-8 lg:grid-cols-[260px_minmax(0,1fr)] lg:p-10">
         <div className="shimmer mx-auto aspect-[3/4] w-40 rounded-[3px] sm:mx-0 sm:w-full" />
         <div className="self-end space-y-4">
           <div className="shimmer h-4 w-20 rounded-[2px]" />
@@ -231,23 +240,25 @@ export function EntityProfileSkeleton({ credits }: { credits?: React.ReactNode }
         </div>
       </div>
       {credits ?? (
-        <div className="mt-12 grid grid-cols-1 gap-12 lg:grid-cols-2">
-          {Array.from({ length: 2 }).map((_, index) => (
-            <div key={index} className="space-y-4">
-              <div className="shimmer h-8 w-40 rounded-[2px]" />
-              <div className="space-y-3">
-                {Array.from({ length: 6 }).map((__, row) => (
-                  <div key={row} className="flex items-center gap-3">
-                    <Skeleton className="h-14 w-10" />
-                    <div className="flex-1 space-y-2">
-                      <Skeleton className="h-3 w-3/4" />
-                      <Skeleton className="h-2.5 w-1/2" />
+        <div className="mt-8 rounded-[3px] border border-border-soft/70 bg-surface-1/15 p-5 sm:p-7">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            {Array.from({ length: 2 }).map((_, index) => (
+              <div key={index} className="space-y-4">
+                <div className="shimmer h-8 w-40 rounded-[2px]" />
+                <div className="space-y-3">
+                  {Array.from({ length: 6 }).map((__, row) => (
+                    <div key={row} className="flex items-center gap-3">
+                      <Skeleton className="h-14 w-10" />
+                      <div className="flex-1 space-y-2">
+                        <Skeleton className="h-3 w-3/4" />
+                        <Skeleton className="h-2.5 w-1/2" />
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       )}
     </div>

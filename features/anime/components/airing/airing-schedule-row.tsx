@@ -1,7 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
 
-import { BrowserOnly } from "@/components/ui/browser-only";
 import { LocalTime } from "@/components/ui/local-time";
 import { MediaImage } from "@/components/ui/media-image";
 import {
@@ -43,7 +42,7 @@ export function ScheduleRow({
     return (
       <Link
         href={animeHref(media.id, title)}
-        className="group flex items-center gap-3 rounded-[2px] px-1 py-1.5 opacity-65 transition-colors hover:bg-surface-1/40 hover:opacity-100"
+        className="group flex items-center gap-3 border-b border-border-soft/30 px-4 py-2 opacity-65 transition-colors last:border-b-0 hover:bg-surface-1/40 hover:opacity-100"
       >
         <span className="w-12 shrink-0 font-mono text-[0.8125rem] tabular-nums text-muted-foreground">
           <LocalTime timestamp={item.airingAt} offsetMinutes={offsetMinutes} />
@@ -64,10 +63,7 @@ export function ScheduleRow({
           {title}
         </span>
         <span className="shrink-0 font-mono text-[0.75rem] text-muted-foreground">
-          Ep {item.episode} ·{" "}
-          <BrowserOnly fallback={<span aria-hidden>—</span>}>
-            {formatAgo(item.airingAt, now)} ago
-          </BrowserOnly>
+          Ep {item.episode} · {formatAgo(item.airingAt, now)} ago
         </span>
       </Link>
     );
@@ -76,18 +72,18 @@ export function ScheduleRow({
   return (
     <div
       className={cn(
-        "rounded-[2px] transition-colors hover:bg-surface-1/40",
-        isLive && "bg-signal/[0.045]",
+        "border-b border-border-soft/30 transition-colors last:border-b-0 hover:bg-surface-1/40",
+        isLive && "bg-signal/[0.055] shadow-[inset_2px_0_0_var(--signal)]",
       )}
     >
-      <Link href={animeHref(media.id, title)} className="group flex items-center gap-4 py-3">
+      <Link href={animeHref(media.id, title)} className="group flex items-center gap-4 px-4 py-3">
         <div className="flex w-14 shrink-0 flex-col items-center gap-0.5">
           <LocalTime
             timestamp={item.airingAt}
             offsetMinutes={offsetMinutes}
             className={cn(
               "font-mono text-sm tabular-nums",
-              isLive ? "font-semibold text-signal" : "font-medium text-foreground",
+              isLive ? "text-signal" : "text-foreground",
             )}
           />
           <span
@@ -123,17 +119,9 @@ export function ScheduleRow({
               {title}
             </p>
             {isUpcoming && countdown && (
-              <BrowserOnly
-                fallback={
-                  <span className="shrink-0 font-mono text-[0.8125rem] tabular-nums text-muted-foreground">
-                    —
-                  </span>
-                }
-              >
-                <span className="shrink-0 font-mono text-[0.8125rem] tabular-nums text-muted-foreground">
-                  in {countdown}
-                </span>
-              </BrowserOnly>
+              <span className="shrink-0 rounded-[2px] border border-border-soft/60 bg-background/50 px-2 py-0.5 font-mono text-[0.75rem] tabular-nums text-muted-foreground">
+                in {countdown}
+              </span>
             )}
           </div>
           <p className="mt-0.5 font-mono text-[0.75rem] uppercase tracking-[0.1em] text-muted-foreground">
@@ -154,7 +142,7 @@ export function ScheduleRow({
       </Link>
 
       {streamingLinks.length > 0 && (
-        <div className="flex items-center gap-3 pb-2 pl-[4.5rem]">
+        <div className="flex items-center gap-3 px-4 pb-2.5 pl-[5.75rem]">
           {streamingLinks.slice(0, 3).map((link) => (
             <a
               key={link.url}

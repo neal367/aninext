@@ -147,3 +147,141 @@ export function scrollToInstant(top: number): void {
   // mutating the root style (whose immediate rollback can race style recalc).
   window.scrollTo({ top: Math.max(0, top), left: 0, behavior: "instant" });
 }
+
+/** Generous ceiling for streamed pages to grow tall enough for a saved offset. */
+export const MAX_SCROLL_RESTORE_FRAMES = 900;
+
+const SCROLL_INTENT_KEYS: ReadonlySet<string> = new Set([
+  "ArrowDown",
+  "ArrowUp",
+  "PageDown",
+  "PageUp",
+  "Home",
+  "End",
+  " ",
+]);
+
+/**
+ * Calls `onIntent` when the reader takes over the viewport (wheel, touch,
+ * pointer or paging key). All restore paths use capture-phase passive
+ * listeners so they observe the gesture before page scroll handlers can.
+ */
+export function bindScrollIntent(onIntent: () => void): () => void {
+  const options: AddEventListenerOptions = { passive: true, capture: true };
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (SCROLL_INTENT_KEYS.has(event.key)) onIntent();
+  };
+  for (const type of ["wheel", "touchstart", "touchmove", "pointerdown"]) {
+    window.addEventListener(type, onIntent, options);
+  }
+  window.addEventListener("keydown", onKeyDown, true);
+  return () => {
+    for (const type of ["wheel", "touchstart", "touchmove", "pointerdown"]) {
+      window.removeEventListener(type, onIntent, options);
+    }
+    window.removeEventListener("keydown", onKeyDown, true);
+  };
+}
+
+export interface RestoreScrollOptions {
+  /** Landing tolerance in pixels. */
+  tolerance?: number;
+  /** Give up after this many frames if the document never grows enough. */
+  maxFrames?: number;
+  /** Keep re-asserting the position for this long after landing (browse restore). */
+  holdMs?: number;
+  holdTickMs?: number;
+  /** Bind scroll-intent cancellation (disable when the caller owns it). */
+  listenForIntent?: boolean;
+  /** Called exactly once when the restore stops for any reason. */
+  onStop?: () => void;
+}
+
+export interface ScrollRestoreHandle {
+  cancel: () => void;
+}
+
+/**
+ * Restores a saved scroll offset once the (possibly streamed) document is tall
+ * enough to hold it, retrying across animation frames and optionally holding
+ * the position against the browser's own history restoration.
+ *
+ * One implementation for both the global back/forward restorer and the browse
+ * collection replay — they previously duplicated the frame loop, hold timer
+ * and intent-listener rules.
+ */
+export function restoreScrollPosition(
+  target: number,
+  {
+    tolerance = 1,
+    maxFrames = MAX_SCROLL_RESTORE_FRAMES,
+    holdMs = 0,
+    holdTickMs = 100,
+    listenForIntent = true,
+    onStop,
+  }: RestoreScrollOptions = {},
+): ScrollRestoreHandle {
+  let raf = 0;
+  let holdTimer: ReturnType<typeof setTimeout> | null = null;
+  let unbindIntent: (() => void) | null = null;
+  let frames = 0;
+  let stopped = false;
+
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    if (raf) cancelAnimationFrame(raf);
+    raf = 0;
+    if (holdTimer !== null) clearTimeout(holdTimer);
+    holdTimer = null;
+    unbindIntent?.();
+    unbindIntent = null;
+    onStop?.();
+  };
+
+  const startHold = () => {
+    if (holdMs <= 0) {
+      stop();
+      return;
+    }
+    const deadline = Date.now() + holdMs;
+    const holdTick = () => {
+      if (stopped) return;
+      if (Math.abs(window.scrollY - target) > tolerance) scrollToInstant(target);
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) {
+        stop();
+        return;
+      }
+      holdTimer = setTimeout(holdTick, Math.min(holdTickMs, remaining));
+    };
+    holdTimer = setTimeout(holdTick, Math.min(holdTickMs, holdMs));
+  };
+
+  const tick = () => {
+    if (stopped) return;
+    if (target <= 0) {
+      scrollToInstant(0);
+      startHold();
+      return;
+    }
+    const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+    if (maxScroll >= target - tolerance) {
+      scrollToInstant(target);
+      if (Math.abs(window.scrollY - target) <= tolerance) {
+        startHold();
+        return;
+      }
+    }
+    if (frames >= maxFrames) {
+      stop();
+      return;
+    }
+    frames += 1;
+    raf = requestAnimationFrame(tick);
+  };
+
+  if (listenForIntent) unbindIntent = bindScrollIntent(stop);
+  tick();
+  return { cancel: stop };
+}

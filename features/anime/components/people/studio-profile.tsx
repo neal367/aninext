@@ -62,7 +62,7 @@ export function StudioProfile({
           }`}
         />
 
-        <div className="sticky top-14 z-30 -mx-4 flex flex-wrap items-center justify-between gap-3 bg-background/85 px-4 py-2.5 backdrop-blur-2xl sm:-mx-7 sm:px-7 lg:-mx-10 lg:px-10">
+        <div className="header-offset sticky top-14 z-30 -mx-4 flex flex-wrap items-center justify-between gap-3 bg-background/85 px-4 py-2.5 backdrop-blur-2xl sm:-mx-7 sm:px-7 lg:-mx-10 lg:px-10">
           <div
             role="group"
             aria-label="Sort productions"
@@ -76,6 +76,7 @@ export function StudioProfile({
                   { ...params, sort: tab.value, page: 1 },
                   studio.name,
                 )}
+                scroll={false}
                 {...(params.sort === tab.value ? { "aria-current": "page" as const } : {})}
                 className={cn(
                   "inline-flex min-h-8 items-center rounded-[2px] px-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors focus-ring",
@@ -105,6 +106,7 @@ export function StudioProfile({
                   { ...params, all: mode.value, page: 1 },
                   studio.name,
                 )}
+                scroll={false}
                 {...(params.all === mode.value ? { "aria-current": "page" as const } : {})}
                 className={cn(
                   "inline-flex min-h-8 items-center rounded-[2px] px-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors focus-ring",

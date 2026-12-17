@@ -44,7 +44,7 @@ export async function MediaEpisodesSection({ id }: { id: number | null }) {
           <div className="grid grid-cols-1 gap-x-10 sm:grid-cols-2 xl:grid-cols-3">
             {upcoming.map((schedule) => (
               <div
-                key={schedule.episode}
+                key={`${schedule.episode}-${schedule.airingAt}`}
                 className="flex items-baseline justify-between gap-4 rounded-[2px] px-1 py-3"
               >
                 <p className="font-serif text-[1.05rem] text-foreground">
@@ -101,9 +101,7 @@ export async function MediaEpisodesSection({ id }: { id: number | null }) {
                   </span>
                 )}
                 <div className="min-w-0 flex-1">
-                  <p className="row-title font-semibold">
-                    {episode.title || `Episode ${index + 1}`}
-                  </p>
+                  <p className="row-title">{episode.title || `Episode ${index + 1}`}</p>
                   {episode.site && (
                     <p className="mt-0.5 font-mono text-[0.8125rem] uppercase tracking-[0.06em] text-muted-foreground">
                       {episode.site}

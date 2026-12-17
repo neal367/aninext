@@ -4,6 +4,7 @@ import { Suspense, use } from "react";
 import { browser } from "react-dom";
 
 import { normalizeOffset, shiftEpochSecondsToOffset } from "@/lib/date";
+import { getDateTimeFormat } from "@/lib/intl-formatters";
 import { cn } from "@/lib/utils";
 
 type Format = "time" | "date-time";
@@ -24,61 +25,61 @@ const DATE_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
   hourCycle: "h23",
 };
 
-// Formatter construction costs ~50x a format() call (measured), and this file
-// renders once per timestamp in the airing guide. The key space is the four
-// combinations below, so the cache is bounded.
-const formatterCache = new Map<string, Intl.DateTimeFormat>();
-
-function getFormatter(
-  key: string,
-  options: Intl.DateTimeFormatOptions,
-  timeZone?: string,
-): Intl.DateTimeFormat {
-  let formatter = formatterCache.get(key);
-  if (!formatter) {
-    formatter = new Intl.DateTimeFormat(
-      "en-US",
-      timeZone === undefined ? options : { ...options, timeZone },
-    );
-    formatterCache.set(key, formatter);
-  }
-  return formatter;
-}
-
 function formatLabel(timestamp: number, format: Format, offsetMinutes?: number): string {
   const options = format === "time" ? TIME_OPTIONS : DATE_TIME_OPTIONS;
   const offset = normalizeOffset(offsetMinutes);
   if (offset !== undefined) {
     // Wall-clock in the offset's timezone: shift the instant so the offset
     // becomes UTC, then format as UTC.
-    return getFormatter(`${format}:utc`, options, "UTC").format(
+    return getDateTimeFormat(`${format}:utc`, "en-US", options, "UTC").format(
       shiftEpochSecondsToOffset(timestamp, offset),
     );
   }
-  return getFormatter(`${format}:local`, options).format(new Date(timestamp * 1000));
+  return getDateTimeFormat(`${format}:local`, "en-US", options).format(new Date(timestamp * 1000));
 }
 
-function BrowserTime({
+function TimeElement({
   timestamp,
   format,
   offsetMinutes,
   className,
+  children,
 }: {
   timestamp: number;
   format: Format;
   offsetMinutes?: number | undefined;
   className?: string | undefined;
+  children?: React.ReactNode;
 }) {
-  // The value depends on the visitor's timezone and on a live clock, neither of
-  // which exists on the server. Suspending during server rendering keeps the
-  // shell deterministic and lets the browser paint the real time on its first
-  // render — no Effect, no post-hydration state update.
+  return (
+    <time dateTime={new Date(timestamp * 1000).toISOString()} className={cn(className)}>
+      {children ?? formatLabel(timestamp, format, offsetMinutes)}
+    </time>
+  );
+}
+
+function BrowserTime({
+  timestamp,
+  format,
+  className,
+}: {
+  timestamp: number;
+  format: Format;
+  className?: string | undefined;
+}) {
+  // The local timezone and live clock do not exist on the server. Suspending
+  // during server rendering keeps the shell deterministic and lets the browser
+  // paint the real time on its first render — no Effect, no post-hydration
+  // state update.
   use(browser("Timestamps are formatted in the visitor's timezone."));
 
   return (
-    <time dateTime={new Date(timestamp * 1000).toISOString()} className={cn(className)}>
-      {formatLabel(timestamp, format, offsetMinutes)}
-    </time>
+    <TimeElement
+      timestamp={timestamp}
+      format={format}
+      offsetMinutes={undefined}
+      className={className}
+    />
   );
 }
 
@@ -94,14 +95,32 @@ export function LocalTime({
   className?: string | undefined;
 }) {
   "use memo";
-  return (
-    <Suspense fallback={<time className={cn(className)}>--:--</time>}>
-      <BrowserTime
+  const offset = normalizeOffset(offsetMinutes);
+  if (offset !== undefined) {
+    // A known offset (the tz_offset cookie) makes the wall-clock deterministic
+    // on both server and client, so render it inline. The previous browser-only
+    // path suspended to a "--:--" placeholder and swapped it after hydration,
+    // flashing and shifting the airing rows on every repeat visit.
+    return (
+      <TimeElement
         timestamp={timestamp}
         format={format}
-        offsetMinutes={offsetMinutes}
+        offsetMinutes={offset}
         className={className}
       />
+    );
+  }
+  return (
+    <Suspense
+      fallback={
+        <TimeElement timestamp={timestamp} format={format} className={className}>
+          {/* Match the real label's width per format so the hydration swap does
+              not shift neighbouring metadata. */}
+          {format === "date-time" ? "-- ---, --:--" : "--:--"}
+        </TimeElement>
+      }
+    >
+      <BrowserTime timestamp={timestamp} format={format} className={className} />
     </Suspense>
   );
 }

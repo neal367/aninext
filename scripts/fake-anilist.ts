@@ -1,12 +1,13 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 
 /**
- * Minimal AniList GraphQL fixture for local browser smoke tests.
+ * Minimal AniList GraphQL fixture for local browser smoke/a11y tests.
  *
- * It covers only the operations the smoke script needs real data for (browse
- * collections, popular characters, airing week/day, browse vocabulary and the
- * per-title calendar). Anything else gets a GraphQL error so route shells fall
- * back to their normal error panels, exactly as an upstream outage would.
+ * Covers the operations visited by the Playwright routes (browse collections,
+ * home feed, detail batches, search, reviews, genre landing, popular people,
+ * airing week/day, browse vocabulary, birthdays and per-title calendar).
+ * Anything else gets a GraphQL error so route shells fall back to their normal
+ * error panels, exactly as an upstream outage would.
  */
 export interface FakeAniListServer {
   endpoint: string;
@@ -90,7 +91,110 @@ function airingMedia(): Record<string, unknown> {
     episodes: 12,
     duration: 24,
     genres: ["Action"],
-    externalLinks: [{ url: "https://example.com/stream", site: "Example", type: "STREAMING" }],
+    externalLinks: [{ url: "https://www.google.com/stream", site: "Example", type: "STREAMING" }],
+  };
+}
+
+function fixtureReview(id: number, mediaId: number, mediaType: "ANIME" | "MANGA", base: string) {
+  const media = browseMedia(mediaId, 0, mediaType, base);
+  return {
+    id,
+    summary: `Fixture review ${id}`,
+    body: `## Fixture review ${id}\n\nA deterministic review body for browser checks.`,
+    rating: 80,
+    ratingAmount: 12,
+    score: 8,
+    createdAt: Math.floor(Date.now() / 1000) - 3600,
+    updatedAt: Math.floor(Date.now() / 1000) - 1800,
+    siteUrl: `https://anilist.co/review/${id}`,
+    user: {
+      id: 700 + id,
+      name: `Fixture Reviewer ${id}`,
+      avatar: { medium: fixtureImage(`/avatar/${id}`) },
+    },
+    media: {
+      id: mediaId,
+      type: mediaType,
+      title: fixtureTitle(mediaId, mediaType),
+      coverImage: media["coverImage"],
+    },
+  };
+}
+
+function detailMedia(id: number, mediaType: "ANIME" | "MANGA", base: string) {
+  const media = browseMedia(id, 0, mediaType, base);
+  const now = Math.floor(Date.now() / 1000);
+  return {
+    ...media,
+    idMal: id + 100_000,
+    endDate: mediaType === "ANIME" ? null : { year: 2026, month: 12, day: 31 },
+    countryOfOrigin: "JP",
+    source: "MANGA",
+    duration: 24,
+    meanScore: 80,
+    weightedScore: 80,
+    isLicensed: true,
+    favourites: 1234,
+    synonyms: [],
+    nextAiringEpisode:
+      mediaType === "ANIME"
+        ? { episode: 2, airingAt: now + 86_400, timeUntilAiring: 86_400 }
+        : null,
+    streamingEpisodes:
+      mediaType === "ANIME"
+        ? [
+            {
+              id: 1,
+              title: "Episode 1",
+              thumbnail: fixtureImage("/media/episode/1"),
+              url: "https://example.com/episode/1",
+              site: "Example",
+            },
+          ]
+        : [],
+    trailer: { id: "fixture-trailer", site: "youtube", thumbnail: fixtureImage("/media/trailer") },
+    externalLinks: [{ url: "https://www.google.com/stream", site: "Example", type: "STREAMING" }],
+    tags: [
+      {
+        id: 1,
+        name: "Action",
+        description: "Fixture tag",
+        category: "Genre",
+        rank: 80,
+        isGeneralSpoiler: false,
+        isMediaSpoiler: false,
+        isAdult: false,
+      },
+    ],
+    stats: {
+      scoreDistribution: [{ score: 80, amount: 10 }],
+      statusDistribution: [{ status: "CURRENT", amount: 10 }],
+      airingProgression: [],
+    },
+    rankings: [],
+    trends: {
+      nodes: [{ date: now, trending: 100, averageScore: 80, popularity: 1000 }],
+    },
+    characters: { edges: [] },
+    staff: { edges: [] },
+    relations: { edges: [] },
+    recommendations: { nodes: [] },
+    reviews: { nodes: [] },
+    airingSchedule: {
+      nodes: mediaType === "ANIME" ? [{ episode: 2, airingAt: now + 86_400 }] : [],
+    },
+  };
+}
+
+function fixturePerson(id: number, kind: "character" | "staff") {
+  return {
+    id,
+    name: { full: `Fixture ${kind === "character" ? "Character" : "Staff"} ${id}`, native: null },
+    image: {
+      large: fixtureImage(`/${kind}/large/${id}`),
+      medium: fixtureImage(`/${kind}/medium/${id}`),
+    },
+    favourites: 100 - (id % 50),
   };
 }
 
@@ -203,6 +307,89 @@ export function fixtureResponse(
         },
       };
     }
+
+    case "HomeFeed": {
+      const now = Math.floor(Date.now() / 1000);
+      const mediaList = (count: number, type: "ANIME" | "MANGA", offset = 0) =>
+        Array.from({ length: count }, (_, index) =>
+          browseMedia(index + 1 + offset, index, type, base),
+        );
+      return {
+        trending: { media: mediaList(14, "ANIME") },
+        popular: { media: mediaList(5, "ANIME", 100) },
+        upcoming: { media: mediaList(7, "ANIME", 200) },
+        top100: { media: mediaList(10, "ANIME", 300) },
+        mangaTrending: { media: mediaList(5, "MANGA", 400) },
+        reviews: {
+          reviews: [fixtureReview(1, 21, "ANIME", base), fixtureReview(2, 22, "MANGA", base)],
+        },
+        airing: {
+          airingSchedules: [{ episode: 2, airingAt: now + 3_600, media: airingMedia() }],
+        },
+      };
+    }
+
+    case "Birthdays":
+      return {
+        characters: {
+          characters: Array.from({ length: 4 }, (_, index) =>
+            fixturePerson(8_000 + index, "character"),
+          ),
+        },
+        staff: {
+          staff: Array.from({ length: 4 }, (_, index) => fixturePerson(9_000 + index, "staff")),
+        },
+      };
+
+    case "AnimePageBatch": {
+      const id = intVariable(variables["id"], 21);
+      return { Media: detailMedia(id, "ANIME", base) };
+    }
+
+    case "MangaPageBatch": {
+      const id = intVariable(variables["id"], 105778);
+      return { Media: detailMedia(id, "MANGA", base) };
+    }
+
+    case "MediaHeader": {
+      const id = intVariable(variables["id"], 21);
+      const mediaType = variables["type"] === "MANGA" ? "MANGA" : "ANIME";
+      return { Media: detailMedia(id, mediaType, base) };
+    }
+
+    case "AdvancedMediaSearch": {
+      const isManga = variables["type"] === "MANGA";
+      return {
+        Page: {
+          pageInfo: { total: 10, hasNextPage: false },
+          media: Array.from({ length: 10 }, (_, index) =>
+            browseMedia(index + 1, index, isManga ? "MANGA" : "ANIME", base),
+          ),
+        },
+      };
+    }
+
+    case "ReviewsIndex":
+      return {
+        Page: {
+          pageInfo: { total: 2, hasNextPage: false },
+          reviews: [fixtureReview(1, 21, "ANIME", base), fixtureReview(2, 22, "MANGA", base)],
+        },
+      };
+
+    case "GenreLanding":
+      return {
+        anime: {
+          media: Array.from({ length: 12 }, (_, index) =>
+            browseMedia(index + 1, index, "ANIME", base),
+          ),
+        },
+        manga: {
+          media: Array.from({ length: 12 }, (_, index) =>
+            browseMedia(1000 + index + 1, index, "MANGA", base),
+          ),
+        },
+      };
 
     default:
       return undefined;

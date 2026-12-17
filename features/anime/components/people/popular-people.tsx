@@ -70,7 +70,7 @@ function PopularPeoplePage({
     <div className="mx-auto w-full max-w-[1400px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <header className="pb-4">
         <h1 className="display text-[clamp(2.4rem,6vw,4rem)]">{meta.title}</h1>
-        <p className="mt-4 max-w-xl text-[0.95rem] leading-7 text-muted-foreground">
+        <p className="mt-4 max-w-xl text-[0.95rem] leading-7 text-pretty text-muted-foreground">
           {meta.description}
         </p>
       </header>
@@ -91,7 +91,7 @@ function PopularPeoplePage({
                   transitionTypes={["nav-forward"]}
                   className="group flex items-center gap-4 rounded-[2px] px-1.5 py-3 transition-colors hover:bg-surface-1/40 focus-ring"
                 >
-                  <span className="w-7 shrink-0 text-right font-serif text-lg italic tabular-nums text-muted-foreground">
+                  <span className="w-7 shrink-0 text-right font-serif text-lg tabular-nums text-muted-foreground">
                     {offset + index + 1}
                   </span>
                   <ViewTransition
@@ -177,7 +177,7 @@ export function PopularPeopleSkeleton() {
         <div className="shimmer mt-4 h-4 w-full max-w-xl rounded-[2px]" />
       </div>
       <div className="mt-8 grid grid-cols-1 gap-x-10 sm:grid-cols-2">
-        {Array.from({ length: 10 }).map((_, index) => (
+        {Array.from({ length: 50 }).map((_, index) => (
           <div key={index} className="flex items-center gap-4 border-b border-border-soft py-3">
             <Skeleton className="h-5 w-7" />
             <Skeleton className="size-16 rounded-full" />

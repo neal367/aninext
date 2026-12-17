@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { MediaImage } from "@/components/ui/media-image";
+import { useIsomorphicLayoutEffect } from "@/components/ui/use-isomorphic-layout-effect";
+import { subscribeWindowScroll } from "@/lib/scroll-events";
 import { cn } from "@/lib/utils";
 
 import { MediaScore } from "../shared/media-score";
@@ -31,17 +33,18 @@ export function DetailStickyBar({
   score?: number | undefined;
   items: readonly { id: string; label: string }[];
 }) {
+  "use memo";
   const sentinelRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
 
-  useEffect(() => {
+  // Layout timing keeps a restored deep scroll from painting the bar hidden
+  // and fading it in a frame later.
+  useIsomorphicLayoutEffect(() => {
     const el = sentinelRef.current;
     if (!el) return;
 
-    let frame = 0;
     const check = () => {
-      frame = 0;
       setVisible(el.getBoundingClientRect().top < 56);
 
       // The section whose top has crossed just below the two sticky bars
@@ -64,16 +67,12 @@ export function DetailStickyBar({
       }
       setActiveId(current);
     };
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(check);
-    };
+    const unsubscribeScroll = subscribeWindowScroll(check);
+    window.addEventListener("resize", check);
     check();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
     return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      if (frame) cancelAnimationFrame(frame);
+      unsubscribeScroll();
+      window.removeEventListener("resize", check);
     };
   }, [items]);
 
@@ -83,7 +82,7 @@ export function DetailStickyBar({
       <div
         aria-hidden={!visible}
         className={cn(
-          "fixed inset-x-0 top-14 z-40 border-b border-border-soft bg-background/85 backdrop-blur-2xl transition-all duration-300 motion-reduce:transition-none",
+          "header-offset-smooth fixed inset-x-0 top-14 z-40 border-b border-border-soft bg-background/85 backdrop-blur-2xl transition-all duration-300 motion-reduce:transition-none",
           visible ? "visible translate-y-0 opacity-100" : "invisible -translate-y-2 opacity-0",
         )}
       >

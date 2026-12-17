@@ -8,6 +8,7 @@ import { browser } from "react-dom";
 
 import { Button } from "@/components/ui/button";
 import { isBrowseCollectionPath } from "@/lib/collection-routes";
+import { subscribeWindowScroll } from "@/lib/scroll-events";
 import { cn } from "@/lib/utils";
 
 const SHOW_AFTER_PX = 600;
@@ -27,23 +28,15 @@ function ScrollToTopButtonContent() {
   const [visible, setVisible] = useState(false);
 
   // Visibility subscription via ref callback (React 19 cleanup) — no effect.
-  // The button is permanently mounted, so this attaches exactly once.
+  // The button is permanently mounted, so this attaches exactly once. Update
+  // synchronously in the ref callback: waiting for an animation frame painted
+  // a stale visible button for one frame after remounting on a new route.
   const trackRef = useCallback((_node: HTMLButtonElement | null) => {
     if (!_node) return;
-    let raf = 0;
-    const update = () => {
-      raf = 0;
-      setVisible(window.scrollY > SHOW_AFTER_PX);
-    };
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(update);
-    };
-    raf = requestAnimationFrame(update);
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      if (raf) cancelAnimationFrame(raf);
-    };
+    const update = () => setVisible(window.scrollY > SHOW_AFTER_PX);
+    const unsubscribe = subscribeWindowScroll(update);
+    update();
+    return unsubscribe;
   }, []);
 
   // Browse collections have their own page-rail navigation — the floating

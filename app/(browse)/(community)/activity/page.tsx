@@ -4,7 +4,7 @@ import {
   ActivityFeedSection,
   ActivityFeedSkeleton,
 } from "@/features/anime/components/community/activity-feed";
-import { CommunityNav } from "@/features/anime/components/community/community-nav";
+import { CommunityHeader } from "@/features/anime/components/community/community-nav";
 import { parsePageParam } from "@/lib/page-params";
 import { activityHref } from "@/lib/routes";
 
@@ -25,21 +25,27 @@ function parseType(value: string | string[] | undefined): ActivityTypeParam {
 
 export default function ActivityPage({ searchParams }: PageProps<"/activity">) {
   return (
-    <ErrorBoundary title="Activity failed to load">
+    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <PageTransition>
-        <RevealSuspense fallback={<ActivityFeedSkeleton />}>
-          {searchParams.then((sp) => (
-            <ActivityFeedSection
-              type={parseType(sp["type"])}
-              page={parsePageParam(sp["page"], 100)}
-              title="Community"
-              description="Posts and list updates from across AniList, newest first."
-              nav={<CommunityNav active="activity" />}
-              hrefFor={(options) => activityHref(options)}
-            />
-          ))}
-        </RevealSuspense>
+        <CommunityHeader
+          active="activity"
+          title="Community"
+          description="Posts and list updates from across AniList, newest first."
+        />
+
+        <ErrorBoundary title="Activity failed to load">
+          <RevealSuspense fallback={<ActivityFeedSkeleton embedded />}>
+            {searchParams.then((sp) => (
+              <ActivityFeedSection
+                embedded
+                type={parseType(sp["type"])}
+                page={parsePageParam(sp["page"], 100)}
+                hrefFor={(options) => activityHref(options)}
+              />
+            ))}
+          </RevealSuspense>
+        </ErrorBoundary>
       </PageTransition>
-    </ErrorBoundary>
+    </div>
   );
 }

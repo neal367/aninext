@@ -39,9 +39,13 @@ export function MangaAbout({ media, authors }: { media: Media; authors: StaffEdg
     <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_280px]">
       <div>
         {description ? (
-          <p className="max-w-3xl text-[0.95rem] leading-7 text-muted-foreground">{description}</p>
+          <p className="max-w-3xl text-[0.95rem] leading-7 text-pretty text-muted-foreground">
+            {description}
+          </p>
         ) : (
-          <p className="text-[0.95rem] leading-7 text-muted-foreground">No synopsis available.</p>
+          <p className="text-[0.95rem] leading-7 text-pretty text-muted-foreground">
+            No synopsis available.
+          </p>
         )}
 
         {authors.length > 0 && (

@@ -74,7 +74,7 @@ export function FranchisePage({
           Franchise
         </p>
         <h1 className="display mt-2 text-[clamp(2.4rem,6vw,4rem)]">{title}</h1>
-        <p className="mt-4 max-w-xl text-[0.95rem] leading-7 text-muted-foreground">
+        <p className="mt-4 max-w-xl text-[0.95rem] leading-7 text-pretty text-muted-foreground">
           Chronological release order across the whole {includeAll ? "anime and manga" : kind}{" "}
           franchise graph. Each label shows how a title connects to its neighbour in the chain.
         </p>
@@ -116,6 +116,7 @@ function FranchiseModeLink({
   return (
     <Link
       href={href}
+      scroll={false}
       {...(active ? { "aria-current": "page" as const } : {})}
       className={
         active
@@ -188,7 +189,7 @@ function FranchiseTimeline({
                       />
                     </ViewTransition>
                   ) : (
-                    <span className="flex h-full items-center justify-center p-1 text-center font-mono text-[0.625rem] uppercase text-muted-foreground">
+                    <span className="flex h-full items-center justify-center p-1 text-center font-mono text-[0.6875rem] uppercase text-muted-foreground">
                       {title}
                     </span>
                   )}

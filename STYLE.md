@@ -5,7 +5,7 @@ A quiet, editorial anime index. Near-black surfaces, warm ivory type, one vermil
 ## Direction
 
 - **Base:** `#060606` with graphite surfaces and hairline borders.
-- **Type:** **Geist Serif is the only typeface** — body, headings, navigation, buttons, metadata, times, and scores. Numeric runs use tabular figures where alignment matters.
+- **Type:** **Geist Serif is the only typeface** — body, headings, navigation, buttons, metadata, times, and scores. The family ships a single 400 weight and no italic cut, so bold/italic are never synthesised: hierarchy comes from scale, case, tracking, and colour. Numeric runs use lining tabular figures (`font-mono` labels get them by default; add `tabular-nums` for serif numerals).
 - **Accent:** vermilion (`#ff5433`) for live state, active marks, scores, and small signals. Never as a large fill.
 - **Shape:** 2–3px radii. No pills, no heavy shadows, no rounded cards.
 - **Space:** generous vertical rhythm; section headers are rules, not boxes.
@@ -13,8 +13,8 @@ A quiet, editorial anime index. Near-black surfaces, warm ivory type, one vermil
 
 ## Type scale
 
-Legibility floor for body copy and labels. Nothing goes below 11px, and 11px is
-reserved for text inside 32px cover placeholders and the airing hour strip.
+Legibility floor: nothing goes below 11px. 11px is the micro tier for compact
+badges, chart captions, tiny cover placeholders, and the airing hour strip.
 
 - **12px** — tracked uppercase labels: eyebrows, nav, section actions, chip text
 - **13px** — metadata runs: format, year, episode counts, counts, captions
@@ -22,7 +22,9 @@ reserved for text inside 32px cover placeholders and the airing hour strip.
 - **15px** — body copy and synopses (`leading-7`)
 - **18px** — card titles, ledger titles
 - **Display** — section headings and hero titles stay fluid (`clamp`); they carry
-  the page, everything else stays quiet.
+  the page, everything else stays quiet. Tighten display tracking, but keep
+  leading at 1.03+ (and 1.15 for line-clamped titles) so Geist Serif's deep
+  descenders are never clipped by `overflow: hidden`.
 
 Contrast: body text is `--foreground`; metadata is the solid
 `--muted-foreground` token — do not fade it with an opacity suffix. Text over

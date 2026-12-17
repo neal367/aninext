@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
+
+import { useIsomorphicLayoutEffect } from "./use-isomorphic-layout-effect";
 
 /**
  * Horizontal tab strip that keeps its active item in view.
@@ -20,8 +22,10 @@ export function ScrollActiveNav({
 
   // No dependency array: the server-rendered children update on navigation
   // while this wrapper persists, and the check is a cheap no-op when the
-  // active item is already visible or the row does not overflow.
-  useEffect(() => {
+  // active item is already visible or the row does not overflow. A layout
+  // effect puts a far-right tab in view before the first paint instead of
+  // scrolling the strip visibly after the page appears.
+  useIsomorphicLayoutEffect(() => {
     const nav = ref.current;
     if (!nav || nav.scrollWidth <= nav.clientWidth + 1) return;
     const active = nav.querySelector<HTMLElement>("[aria-current]");

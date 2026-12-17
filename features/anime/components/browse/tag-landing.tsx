@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
-import { RevealSuspense } from "@/components/ui/crossfade";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { AnimeResults } from "@/features/anime/components/detail/anime-results";
 import { MediaGridSkeleton } from "@/features/anime/components/shared/media-grid";
@@ -22,7 +22,7 @@ function TagView({ name }: { name: string }) {
     <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <header className="pb-4">
         <h1 className="display text-[clamp(2.4rem,6vw,4rem)]">Tagged: {name}</h1>
-        <p className="mt-4 max-w-xl text-[0.95rem] leading-7 text-muted-foreground">
+        <p className="mt-4 max-w-xl text-[0.95rem] leading-7 text-pretty text-muted-foreground">
           Anime carrying the “{name}” tag, ranked by what is trending now.
         </p>
         <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 font-mono text-[0.75rem] uppercase tracking-[0.12em]">
@@ -43,14 +43,14 @@ function TagView({ name }: { name: string }) {
 
       <div className="mt-8">
         <ErrorBoundary title="Tag results failed to load">
-          <RevealSuspense fallback={<MediaGridSkeleton count={20} />}>
+          <Suspense fallback={<MediaGridSkeleton count={25} />}>
             <AnimeResults
               collection="trending"
               filters={{ tag: [name] }}
               jsonLdName={`Tagged: ${name}`}
               jsonLdUrl={`${SITE_URL}/tag/${encodeURIComponent(name)}`}
             />
-          </RevealSuspense>
+          </Suspense>
         </ErrorBoundary>
       </div>
     </div>

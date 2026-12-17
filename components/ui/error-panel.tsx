@@ -25,7 +25,7 @@ export function ErrorPanel({
       <p className="font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-signal">
         Unavailable
       </p>
-      <h2 className="font-serif text-2xl leading-none tracking-[-0.03em]">{title}</h2>
+      <h2 className="font-serif text-2xl leading-tight tracking-[-0.03em]">{title}</h2>
       <p className="max-w-sm text-sm leading-6 text-muted-foreground">{message}</p>
       {action}
     </div>

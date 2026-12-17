@@ -36,7 +36,7 @@ export async function SearchResults({ query }: { query: string }) {
       {anime.length > 0 && (
         <section aria-label="Anime results">
           <SectionHeader title="Anime" description={matchLabel(anime.length)} />
-          <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
             {anime.map((media, index) => (
               <MediaCard
                 key={media.id}
@@ -52,7 +52,7 @@ export async function SearchResults({ query }: { query: string }) {
       {manga.length > 0 && (
         <section aria-label="Manga results">
           <SectionHeader title="Manga" description={matchLabel(manga.length)} />
-          <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
             {manga.map((media, index) => (
               <MediaCard
                 key={media.id}
@@ -264,10 +264,12 @@ export function SearchEmpty({ query }: { query?: string | undefined }) {
 export function SearchResultsSkeleton() {
   return (
     <div className="mt-8 space-y-12">
-      <div>
-        <div className="shimmer mb-6 h-8 w-32 rounded-[2px]" />
-        <MediaGridSkeleton count={10} />
-      </div>
+      {Array.from({ length: 2 }).map((_, section) => (
+        <div key={section}>
+          <div className="shimmer mb-6 h-8 w-32 rounded-[2px]" />
+          <MediaGridSkeleton count={10} />
+        </div>
+      ))}
     </div>
   );
 }

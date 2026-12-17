@@ -1,9 +1,11 @@
 import { afterEach, beforeAll, describe, expect, jest, test } from "bun:test";
 import { renderToString } from "react-dom/server";
 
+import { useAsyncSearch } from "@/features/anime/hooks/use-async-search";
 import { useDebouncedCallback } from "@/features/anime/hooks/use-debounced-callback";
 import { useInfiniteScroll } from "@/features/anime/hooks/use-infinite-scroll";
 import { useNow } from "@/features/anime/hooks/use-now";
+import { useSearchInput } from "@/features/anime/hooks/use-search-input";
 
 import { installDom } from "./dom";
 
@@ -200,6 +202,204 @@ describe("useInfiniteScroll", () => {
 
     expect(result.current.hasMore).toBe(false);
     expect(result.current.error).toBeNull();
+    unmount();
+  });
+});
+
+describe("useSearchInput", () => {
+  test("debounces trimmed commits and syncs back to the committed URL", () => {
+    jest.useFakeTimers();
+    const commit = jest.fn();
+    const { result, rerender, unmount } = rtl.renderHook(
+      ({ committed }: { committed: string }) => useSearchInput({ committed, commit, delay: 300 }),
+      { initialProps: { committed: "" } },
+    );
+
+    rtl.act(() => {
+      result.current.onChange("  luff");
+    });
+    rtl.act(() => {
+      jest.advanceTimersByTime(299);
+    });
+    expect(commit).not.toHaveBeenCalled();
+    rtl.act(() => {
+      jest.advanceTimersByTime(1);
+    });
+    expect(commit).toHaveBeenCalledWith("luff");
+
+    rerender({ committed: "luff" });
+    expect(result.current.value).toBe("luff");
+    unmount();
+  });
+
+  test("keeps typed text while focused when an older commit lands", () => {
+    jest.useFakeTimers();
+    const commit = jest.fn();
+    const { result, rerender, unmount } = rtl.renderHook(
+      ({ committed }: { committed: string }) => useSearchInput({ committed, commit, delay: 300 }),
+      { initialProps: { committed: "" } },
+    );
+
+    rtl.act(() => {
+      result.current.onFocus();
+      result.current.onChange("luffy");
+    });
+    rtl.act(() => {
+      jest.advanceTimersByTime(300);
+    });
+    expect(commit).toHaveBeenLastCalledWith("luffy");
+
+    rtl.act(() => {
+      result.current.onChange("luffy gear");
+    });
+    rtl.act(() => {
+      jest.advanceTimersByTime(300);
+    });
+    expect(commit).toHaveBeenLastCalledWith("luffy gear");
+
+    rerender({ committed: "luffy" });
+    expect(result.current.value).toBe("luffy gear");
+    rerender({ committed: "luffy gear" });
+    expect(result.current.value).toBe("luffy gear");
+    unmount();
+  });
+
+  test("submits immediately, clears immediately, and flushes on blur", () => {
+    jest.useFakeTimers();
+    const commit = jest.fn();
+    const { result, rerender, unmount } = rtl.renderHook(
+      ({ committed }: { committed: string }) => useSearchInput({ committed, commit, delay: 400 }),
+      { initialProps: { committed: "" } },
+    );
+
+    rtl.act(() => {
+      result.current.onChange("  onepiece ");
+    });
+    rtl.act(() => {
+      result.current.onSubmit();
+    });
+    expect(commit).toHaveBeenLastCalledWith("onepiece");
+    rtl.act(() => {
+      jest.advanceTimersByTime(1_000);
+    });
+    expect(commit).toHaveBeenCalledTimes(1);
+    rerender({ committed: "onepiece" });
+
+    rtl.act(() => {
+      result.current.onChange("bleach");
+      result.current.onBlur();
+    });
+    expect(commit).toHaveBeenLastCalledWith("bleach");
+    rerender({ committed: "bleach" });
+
+    rtl.act(() => {
+      result.current.onClear();
+    });
+    expect(result.current.value).toBe("");
+    expect(commit).toHaveBeenLastCalledWith("");
+    unmount();
+    rtl.act(() => {
+      jest.advanceTimersByTime(1_000);
+    });
+    expect(commit).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("useAsyncSearch", () => {
+  test("debounces, drops stale responses, and serves cached queries", async () => {
+    jest.useFakeTimers();
+    let resolveFirst = (_value: string) => {};
+    let resolveSecond = (_value: string) => {};
+    const search = jest.fn(
+      (query: string) =>
+        new Promise<string>((resolve) => {
+          if (query === "lu") resolveFirst = resolve;
+          else resolveSecond = resolve;
+        }),
+    );
+    const { result, unmount } = rtl.renderHook(() =>
+      useAsyncSearch({ search, delay: 300, minLength: 2, cacheSize: 2 }),
+    );
+
+    rtl.act(() => {
+      result.current.setQuery("lu");
+    });
+    rtl.act(() => {
+      jest.advanceTimersByTime(300);
+    });
+    expect(search).toHaveBeenCalledWith("lu");
+    expect(result.current.status).toBe("loading");
+
+    rtl.act(() => {
+      result.current.setQuery("luffy");
+    });
+    rtl.act(() => {
+      jest.advanceTimersByTime(300);
+    });
+    expect(search).toHaveBeenCalledWith("luffy");
+
+    await rtl.act(async () => {
+      resolveFirst("old");
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(result.current.status).toBe("loading");
+
+    await rtl.act(async () => {
+      resolveSecond("LUFFY");
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(result.current.status).toBe("ready");
+    expect(result.current.result).toBe("LUFFY");
+
+    rtl.act(() => {
+      result.current.setQuery(" LUFFY ");
+    });
+    expect(result.current.status).toBe("ready");
+    expect(result.current.result).toBe("LUFFY");
+    expect(search).toHaveBeenCalledTimes(2);
+    unmount();
+  });
+
+  test("backs off after a failure and reset cancels pending work", async () => {
+    jest.useFakeTimers();
+    const search = jest.fn(async (query: string) => {
+      if (query === "bad") throw new Error("upstream");
+      return query;
+    });
+    const { result, unmount } = rtl.renderHook(() =>
+      useAsyncSearch({ search, delay: 300, minLength: 2, cooldownMs: 10_000 }),
+    );
+
+    rtl.act(() => {
+      result.current.setQuery("bad");
+    });
+    await rtl.act(async () => {
+      jest.advanceTimersByTime(300);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(result.current.status).toBe("error");
+    expect(search).toHaveBeenCalledTimes(1);
+
+    rtl.act(() => {
+      result.current.setQuery("other");
+    });
+    expect(result.current.status).toBe("error");
+    expect(search).toHaveBeenCalledTimes(1);
+
+    rtl.act(() => {
+      jest.advanceTimersByTime(10_000);
+      result.current.setQuery("cancelled");
+      result.current.reset();
+    });
+    expect(result.current.query).toBe("");
+    expect(result.current.status).toBe("idle");
+    rtl.act(() => {
+      jest.advanceTimersByTime(300);
+    });
+    expect(search).toHaveBeenCalledTimes(1);
     unmount();
   });
 });

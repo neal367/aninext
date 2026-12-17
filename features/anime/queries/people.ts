@@ -1,13 +1,11 @@
 import "server-only";
 import { cacheTag, cacheLife } from "next/cache";
 
-import { anilistFetch } from "@/lib/anilist";
 import { AniListError } from "@/lib/anilist-errors";
 
 import { ANIME_CACHE } from "../anime-cache";
 import { compact } from "../lib/anime-nodes";
 import {
-  parseAniList,
   popularCharactersResponseSchema,
   popularStaffResponseSchema,
   popularStudiosResponseSchema,
@@ -16,6 +14,7 @@ import {
   studioProfileResponseSchema,
 } from "../lib/anime-schemas";
 import { studioSortToApi } from "../lib/studio";
+import { readAniList } from "./shared";
 
 import type { StudioParams } from "../lib/studio";
 import type {
@@ -65,8 +64,9 @@ export async function getPopularCharacters(page = 1): Promise<PopularPeople> {
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.popularPeople("characters", page));
   cacheLife("home");
 
-  const data = await anilistFetch<unknown>(POPULAR_CHARACTERS_QUERY, { page });
-  const parsed = parseAniList(popularCharactersResponseSchema, data);
+  const parsed = await readAniList(popularCharactersResponseSchema, POPULAR_CHARACTERS_QUERY, {
+    page,
+  });
   return { people: compact(parsed.Page.characters), pageInfo: parsed.Page.pageInfo };
 }
 
@@ -75,8 +75,7 @@ export async function getPopularStaff(page = 1): Promise<PopularPeople> {
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.popularPeople("staff", page));
   cacheLife("home");
 
-  const data = await anilistFetch<unknown>(POPULAR_STAFF_QUERY, { page });
-  const parsed = parseAniList(popularStaffResponseSchema, data);
+  const parsed = await readAniList(popularStaffResponseSchema, POPULAR_STAFF_QUERY, { page });
   return { people: compact(parsed.Page.staff), pageInfo: parsed.Page.pageInfo };
 }
 
@@ -104,8 +103,7 @@ export async function getPopularStudios(page = 1): Promise<PopularStudios> {
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.popularPeople("studios", page));
   cacheLife("home");
 
-  const data = await anilistFetch<unknown>(POPULAR_STUDIOS_QUERY, { page });
-  const parsed = parseAniList(popularStudiosResponseSchema, data);
+  const parsed = await readAniList(popularStudiosResponseSchema, POPULAR_STUDIOS_QUERY, { page });
   return { studios: parsed.Page.studios, pageInfo: parsed.Page.pageInfo };
 }
 
@@ -209,8 +207,7 @@ export async function getStaffProfile(id: number): Promise<StaffProfile | null> 
   cacheLife("detail");
 
   try {
-    const data = await anilistFetch<unknown>(STAFF_PROFILE_QUERY, { id });
-    const parsed = parseAniList(staffProfileResponseSchema, data);
+    const parsed = await readAniList(staffProfileResponseSchema, STAFF_PROFILE_QUERY, { id });
     const staff = parsed.Staff;
     if (!staff) return null;
 
@@ -233,8 +230,9 @@ export async function getCharacterProfile(id: number): Promise<CharacterProfile 
   cacheLife("detail");
 
   try {
-    const data = await anilistFetch<unknown>(CHARACTER_PROFILE_QUERY, { id });
-    const parsed = parseAniList(characterProfileResponseSchema, data);
+    const parsed = await readAniList(characterProfileResponseSchema, CHARACTER_PROFILE_QUERY, {
+      id,
+    });
     const character = parsed.Character;
     if (!character) return null;
 
@@ -262,13 +260,12 @@ export async function getStudioProfile(
   cacheLife("detail");
 
   try {
-    const data = await anilistFetch<unknown>(STUDIO_PROFILE_QUERY, {
+    const parsed = await readAniList(studioProfileResponseSchema, STUDIO_PROFILE_QUERY, {
       id,
       page: params.page,
       sort: [studioSortToApi(params.sort)],
       isMain: params.all ? undefined : true,
     });
-    const parsed = parseAniList(studioProfileResponseSchema, data);
     const studio = parsed.Studio;
     if (!studio) return null;
 

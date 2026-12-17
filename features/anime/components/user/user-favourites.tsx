@@ -69,7 +69,7 @@ function UserFavouritesPage({
           {data.anime.length > 0 && (
             <section aria-label="Favourite anime" className="mt-10">
               <SectionHeader title="Anime" />
-              <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
                 {data.anime.map((media) => (
                   <MediaCard key={media.id} media={media} viewTransition />
                 ))}
@@ -79,7 +79,7 @@ function UserFavouritesPage({
           {data.manga.length > 0 && (
             <section aria-label="Favourite manga" className="mt-12">
               <SectionHeader title="Manga" />
-              <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
                 {data.manga.map((media) => (
                   <MediaCard key={media.id} media={media} viewTransition />
                 ))}
@@ -220,7 +220,7 @@ export function UserFavouritesSkeleton() {
     <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <div className="shimmer h-4 w-24 rounded-[2px]" />
       <div className="shimmer mt-4 h-14 w-64 rounded-[2px]" />
-      <div className="mt-10 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+      <div className="mt-10 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
         {Array.from({ length: 10 }).map((_, index) => (
           <Skeleton key={index} className="aspect-[2/3] w-full rounded-[2px]" />
         ))}

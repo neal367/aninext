@@ -134,7 +134,7 @@ function FacetLandingPage({
     <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <header className="pb-4">
         <h1 className="display text-[clamp(2.4rem,6vw,4rem)]">{title}</h1>
-        <p className="mt-4 max-w-xl text-[0.95rem] leading-7 text-muted-foreground">
+        <p className="mt-4 max-w-xl text-[0.95rem] leading-7 text-pretty text-muted-foreground">
           {description}
         </p>
         {(animeHref || mangaHref || extraLinks?.length) && (
@@ -187,7 +187,7 @@ function LandingGrid({
     <section aria-label={`${label} picks`}>
       <SectionHeader title={label} description={`${items.length} picks`} />
       {items.length > 0 ? (
-        <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 2xl:grid-cols-6">
           {items.map((media, index) => (
             <MediaCard
               key={media.id}

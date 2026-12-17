@@ -1,5 +1,3 @@
-"use client";
-
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
@@ -20,10 +18,16 @@ export function ReviewBody({ body }: { body: string }) {
         remarkPlugins={[remarkGfm]}
         components={{
           p: ({ children }) => (
-            <p className="mt-4 text-[0.95rem] leading-7 text-muted-foreground first:mt-0">
+            <p className="mt-4 text-[0.95rem] leading-7 text-pretty text-muted-foreground first:mt-0">
               {children}
             </p>
           ),
+          // Geist Serif has no italic or bold cut; keep the semantic elements
+          // without triggering browser synthesis, marking them by tone.
+          strong: ({ children }) => (
+            <strong className="font-normal text-foreground">{children}</strong>
+          ),
+          em: ({ children }) => <em className="not-italic text-foreground">{children}</em>,
           a: ({ href, children }) =>
             isSafeExternalUrl(href) ? (
               <a
@@ -47,18 +51,18 @@ export function ReviewBody({ body }: { body: string }) {
             <h3 className="mt-6 font-serif text-lg leading-tight text-foreground">{children}</h3>
           ),
           ul: ({ children }) => (
-            <ul className="mt-4 list-disc space-y-1 pl-5 text-[0.95rem] leading-7 text-muted-foreground">
+            <ul className="mt-4 list-disc space-y-1 pl-5 text-[0.95rem] leading-7 text-pretty text-muted-foreground">
               {children}
             </ul>
           ),
           ol: ({ children }) => (
-            <ol className="mt-4 list-decimal space-y-1 pl-5 text-[0.95rem] leading-7 text-muted-foreground">
+            <ol className="mt-4 list-decimal space-y-1 pl-5 text-[0.95rem] leading-7 text-pretty text-muted-foreground">
               {children}
             </ol>
           ),
           li: ({ children }) => <li className="pl-1">{children}</li>,
           blockquote: ({ children }) => (
-            <blockquote className="mt-4 border-l-2 border-signal/50 pl-4 italic text-muted-foreground">
+            <blockquote className="mt-4 border-l-2 border-signal/50 pl-4 text-muted-foreground">
               {children}
             </blockquote>
           ),

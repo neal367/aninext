@@ -8,8 +8,11 @@ import "server-only";
  */
 export * from "./queries/airing";
 export * from "./queries/browse";
+export * from "./queries/browse-community";
+export * from "./queries/browse-landings";
 export * from "./queries/community";
 export * from "./queries/detail";
+export * from "./queries/detail-franchise";
 export * from "./queries/home";
 export * from "./queries/people";
 export * from "./queries/search";

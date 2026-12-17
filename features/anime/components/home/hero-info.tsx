@@ -28,7 +28,7 @@ export function HeroInfo({ media }: { media: Media }) {
       </p>
 
       <h1
-        className="reveal-up display-tight mt-3 line-clamp-2 text-[clamp(2.6rem,7vw,5.5rem)] text-foreground"
+        className="reveal-up display-tight display-clamp mt-3 line-clamp-2 text-[clamp(2.6rem,7vw,5.5rem)] text-foreground"
         style={{ animationDelay: "80ms" }}
       >
         {title}
@@ -52,7 +52,7 @@ export function HeroInfo({ media }: { media: Media }) {
 
       {description && (
         <p
-          className="reveal-up mt-5 line-clamp-2 max-w-xl text-[0.95rem] leading-7 text-muted-foreground"
+          className="reveal-up mt-5 line-clamp-2 max-w-xl text-[0.95rem] leading-7 text-pretty text-muted-foreground"
           style={{ animationDelay: "240ms" }}
         >
           {description}

@@ -119,6 +119,23 @@ describe("SourceErrorPanel recovery", () => {
     expect(getByText("Retrying in 60s")).toBeTruthy();
   });
 
+  test("resets the countdown when a new retry hint arrives", () => {
+    jest.useFakeTimers();
+    const { getByText, rerender, unmount } = rtl.render(
+      <SourceErrorPanel info={{ kind: "rate_limited", message: "busy", retryAfterSeconds: 3 }} />,
+    );
+    rtl.act(() => {
+      jest.advanceTimersByTime(1_000);
+    });
+    expect(getByText("Retrying in 2s")).toBeTruthy();
+
+    rerender(
+      <SourceErrorPanel info={{ kind: "rate_limited", message: "busy", retryAfterSeconds: 5 }} />,
+    );
+    expect(getByText("Retrying in 5s")).toBeTruthy();
+    unmount();
+  });
+
   test("offers a manual Try again button for non-retryable failures", () => {
     const { getByRole } = rtl.render(
       <SourceErrorPanel info={{ kind: "network", message: "timed out" }} />,

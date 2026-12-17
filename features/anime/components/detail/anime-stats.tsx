@@ -192,7 +192,7 @@ export function AnimeStats({ media, kind = "anime" }: { media: Media; kind?: "an
               </div>
             ))}
           </div>
-          <div className="mt-1 flex justify-between font-mono text-[0.625rem] tabular-nums text-muted-foreground">
+          <div className="mt-1 flex justify-between font-mono text-[0.6875rem] tabular-nums text-muted-foreground">
             <span>1</span>
             <span>5</span>
             <span>10</span>

@@ -54,7 +54,7 @@ export async function RecommendationsSection({
       <header>
         <h1 className="display text-[clamp(2.4rem,6vw,4rem)] leading-[1.05]">{title}</h1>
         {anchor ? (
-          <p className="mt-3 text-[0.95rem] leading-7 text-muted-foreground">
+          <p className="mt-3 text-[0.95rem] leading-7 text-pretty text-muted-foreground">
             Pairs the community recommends from{" "}
             <Link
               href={mediaHref(anchor)}
@@ -68,7 +68,7 @@ export async function RecommendationsSection({
             </Link>
           </p>
         ) : (
-          <p className="mt-3 max-w-xl text-[0.95rem] leading-7 text-muted-foreground">
+          <p className="mt-3 max-w-xl text-[0.95rem] leading-7 text-pretty text-muted-foreground">
             Community-recommended pairs, ranked by votes.
           </p>
         )}
@@ -147,7 +147,7 @@ function PairRow({ pair, showSource }: { pair: RecommendationPair; showSource: b
           {formatCount(pair.rating)}
         </span>
         {pair.user && (
-          <span className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-muted-foreground">
+          <span className="font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-muted-foreground">
             by{" "}
             <Link
               href={userHref(pair.user.name)}
@@ -192,7 +192,7 @@ export function RecommendationsSkeleton() {
     <div className="mx-auto w-full max-w-[1400px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <div className="shimmer h-14 w-2/3 rounded-[2px]" />
       <div className="mt-10 space-y-5">
-        {Array.from({ length: 5 }).map((_, index) => (
+        {Array.from({ length: 12 }).map((_, index) => (
           <div key={index} className="flex items-center gap-4">
             <Skeleton className="h-16 w-11 shrink-0" />
             <Skeleton className="h-4 w-40" />

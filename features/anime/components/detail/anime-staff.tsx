@@ -2,7 +2,7 @@
 
 import { ChevronDownIcon, UserIcon } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, ViewTransition } from "react";
 
 import { MediaImage } from "@/components/ui/media-image";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,37 +15,50 @@ import type { StaffEdge } from "@/features/anime/types/anime";
 const INITIAL_ROWS = 8;
 
 export function AnimeStaff({ edges }: { edges: StaffEdge[] }) {
+  "use memo";
   const [expanded, setExpanded] = useState(false);
 
   if (edges.length === 0) return <EmptyState icon={UserIcon} title="No staff" />;
 
   const visible = expanded ? edges : edges.slice(0, INITIAL_ROWS);
+  const seenStaff = new Set<number>();
 
   return (
     <div>
       <div className="space-y-0.5">
         {visible.map((edge, index) => {
           const image = edge.node.image.medium ?? edge.node.image.large;
+          const morphStaffId = seenStaff.has(edge.node.id) ? null : edge.node.id;
+          if (morphStaffId !== null) seenStaff.add(morphStaffId);
+          const avatar = (
+            <div className="relative size-10 shrink-0 overflow-hidden rounded-full bg-surface-2">
+              {image ? (
+                <MediaImage
+                  src={image}
+                  alt={edge.node.name.full}
+                  fill
+                  sizes="40px"
+                  className="object-cover"
+                />
+              ) : (
+                <span className="flex size-full items-center justify-center font-mono text-[0.8125rem] text-muted-foreground">
+                  {edge.node.name.full.charAt(0)}
+                </span>
+              )}
+            </div>
+          );
           return (
             <div
               key={`${edge.node.id}-${index}`}
               className="flex items-center gap-3 rounded-[2px] px-1 py-2.5 transition-colors hover:bg-surface-1/40"
             >
-              <div className="relative size-10 shrink-0 overflow-hidden rounded-full bg-surface-2">
-                {image ? (
-                  <MediaImage
-                    src={image}
-                    alt={edge.node.name.full}
-                    fill
-                    sizes="40px"
-                    className="object-cover"
-                  />
-                ) : (
-                  <span className="flex size-full items-center justify-center font-mono text-[0.8125rem] text-muted-foreground">
-                    {edge.node.name.full.charAt(0)}
-                  </span>
-                )}
-              </div>
+              {morphStaffId !== null ? (
+                <ViewTransition name={`staff-image-${morphStaffId}`} share="morph" default="none">
+                  {avatar}
+                </ViewTransition>
+              ) : (
+                avatar
+              )}
               <div className="min-w-0">
                 <Link
                   href={staffHref(edge.node.id, edge.node.name.full)}

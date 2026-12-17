@@ -3,12 +3,14 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef } from "react";
 
+import { subscribeWindowScroll } from "@/lib/scroll-events";
 import {
   attachScrollEntryId,
   MAX_SCROLL_ENTRIES,
   readScrollPosition,
   readScrollEntryId,
   resolveNavigationScrollAction,
+  restoreScrollPosition,
   scrollEntryStorageKey,
   scrollToInstant,
   shouldRestoreInitialScroll,
@@ -16,16 +18,6 @@ import {
 } from "@/lib/scroll-restore";
 
 const SCROLL_SAVE_INTERVAL_MS = 250;
-const MAX_SCROLL_RESTORE_FRAMES = 900;
-const SCROLL_INTENT_KEYS = new Set([
-  "ArrowDown",
-  "ArrowUp",
-  "PageDown",
-  "PageUp",
-  "Home",
-  "End",
-  " ",
-]);
 
 function newScrollEntryId(): string {
   return (
@@ -128,65 +120,25 @@ function ScrollRestorationContent() {
   const startRestore = useCallback(
     (target: number) => {
       stopRestore();
-      let raf = 0;
-      let finished = false;
-      const listeners: {
-        type: string;
-        listener: EventListener;
-        options: AddEventListenerOptions | boolean;
-      }[] = [];
+      let handle: { cancel(): void } | null = null;
       const stop = () => {
-        if (finished) return;
-        finished = true;
-        if (raf) window.cancelAnimationFrame(raf);
-        for (const { type, listener, options } of listeners) {
-          window.removeEventListener(type, listener, options);
-        }
+        handle?.cancel();
         if (stopRestoreRef.current === stop) {
           stopRestoreRef.current = null;
           restoringRef.current = false;
         }
       };
-      const onIntent = () => stop();
-      const capture = { passive: true, capture: true } as const;
-      for (const type of ["wheel", "touchstart", "touchmove", "pointerdown"]) {
-        const listener = onIntent as EventListener;
-        window.addEventListener(type, listener, capture);
-        listeners.push({ type, listener, options: capture });
-      }
-      const onKeyDown = (event: KeyboardEvent) => {
-        if (SCROLL_INTENT_KEYS.has(event.key)) stop();
-      };
-      const keydownListener = onKeyDown as EventListener;
-      window.addEventListener("keydown", keydownListener, true);
-      listeners.push({ type: "keydown", listener: keydownListener, options: true });
       stopRestoreRef.current = stop;
       restoringRef.current = true;
-
-      let frames = 0;
-      const tick = () => {
-        if (finished) return;
-        if (target <= 0) {
-          scrollToInstant(0);
-          stop();
-          return;
-        }
-        const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
-        if (maxScroll >= target - 1) {
-          scrollToInstant(target);
-          if (Math.abs(window.scrollY - target) <= 1) {
-            stop();
-            return;
+      handle = restoreScrollPosition(target, {
+        tolerance: 1,
+        onStop: () => {
+          if (stopRestoreRef.current === stop) {
+            stopRestoreRef.current = null;
+            restoringRef.current = false;
           }
-        }
-        if (frames >= MAX_SCROLL_RESTORE_FRAMES) {
-          stop();
-          return;
-        }
-        frames += 1;
-        raf = window.requestAnimationFrame(tick);
-      };
-      tick();
+        },
+      });
     },
     [stopRestore],
   );
@@ -220,14 +172,14 @@ function ScrollRestorationContent() {
       flushPendingScroll();
     };
 
-    window.addEventListener("scroll", snapshot, { passive: true });
+    const unsubscribeScroll = subscribeWindowScroll(snapshot);
     // Capture so the POP flag is set before Next's bubble-phase popstate
     // handler can commit the destination route synchronously.
     window.addEventListener("popstate", onPopState, true);
     window.addEventListener("pagehide", onPageHide);
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
-      window.removeEventListener("scroll", snapshot);
+      unsubscribeScroll();
       window.removeEventListener("popstate", onPopState, true);
       window.removeEventListener("pagehide", onPageHide);
       document.removeEventListener("visibilitychange", onVisibilityChange);

@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
-import { RevealSuspense } from "@/components/ui/crossfade";
 import { parseAiringOffset } from "@/features/anime/lib/airing";
 import { parseCollection } from "@/features/anime/lib/collection-config";
 import { parseFilters } from "@/features/anime/lib/parse-filters";
@@ -18,10 +18,11 @@ export type CollectionSearchParams = Promise<{
 }>;
 
 /**
- * Shared route body for the nested `/anime/collections/[collection]` and
- * `/manga/collections/[collection]` routes. The public URLs stay
- * `/{anime|manga}/{collection}` via next.config rewrites; this keeps one
- * collection route instead of twenty-two copied page/layout files.
+ * Shared route body for the public `/{anime|manga}/{collection}` static routes
+ * and the legacy nested `/collections/[collection]` redirect targets. Each
+ * public route file is a thin shell around this component so Partial
+ * Prefetching can resolve route segments from the filesystem tree; a rewrite
+ * from a dynamic route confused prefetch segment resolution and returned 404s.
  */
 export function CollectionRoutePage({
   collection,
@@ -57,7 +58,7 @@ export function CollectionRouteSkeleton() {
         ))}
       </div>
       <div className="mt-10">
-        <MediaGridSkeleton count={20} />
+        <MediaGridSkeleton count={25} />
       </div>
     </div>
   );
@@ -65,7 +66,7 @@ export function CollectionRouteSkeleton() {
 
 function SeasonalCollectionPage({ searchParams }: { searchParams: CollectionSearchParams }) {
   return (
-    <RevealSuspense fallback={<MediaGridSkeleton count={20} />}>
+    <Suspense fallback={<MediaGridSkeleton count={25} />}>
       {Promise.all([searchParams, cookies()]).then(([sp, cookieStore]) => {
         // The visitor's timezone decides which quarter they are *in*; resolving
         // it from the server's UTC clock sent them to the wrong season for a
@@ -80,6 +81,6 @@ function SeasonalCollectionPage({ searchParams }: { searchParams: CollectionSear
           />
         );
       })}
-    </RevealSuspense>
+    </Suspense>
   );
 }

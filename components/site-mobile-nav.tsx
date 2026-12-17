@@ -44,7 +44,9 @@ function MobileNavShell({ children }: { children: React.ReactNode }) {
       style={{ viewTransitionName: "site-mobile-nav" }}
       className="fixed inset-x-0 bottom-0 z-40 border-t border-border-soft bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-2xl md:hidden"
     >
-      <div className="mx-auto grid h-16 max-w-md grid-cols-6 px-2">{children}</div>
+      {/* Auto-basis flex columns let longer labels (Community) take the space
+          they need without overlapping shorter neighbours. */}
+      <div className="mx-auto flex h-16 max-w-md px-2">{children}</div>
     </nav>
   );
 }
@@ -56,7 +58,7 @@ function SiteMobileNavFallback() {
         <Link
           key={href}
           href={href}
-          className="flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[2px] font-mono text-[0.625rem] uppercase tracking-[0.08em] text-muted-foreground focus-ring"
+          className="flex-auto flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[2px] font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground focus-ring"
         >
           <Icon aria-hidden="true" className="size-4" strokeWidth={1.4} />
           {label}
@@ -65,7 +67,7 @@ function SiteMobileNavFallback() {
       <Link
         href="/search"
         aria-label="Search anime, manga, people, and studios"
-        className="flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[2px] font-mono text-[0.625rem] uppercase tracking-[0.08em] text-muted-foreground focus-ring"
+        className="flex-auto flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[2px] font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground focus-ring"
       >
         <SearchIcon aria-hidden="true" className="size-4" strokeWidth={1.4} />
         Search
@@ -121,7 +123,7 @@ function SiteMobileNavContent() {
             {...(prefetch !== undefined ? { prefetch } : {})}
             {...(active ? { "aria-current": "page" as const } : {})}
             className={cn(
-              "relative flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[2px] font-mono text-[0.625rem] uppercase tracking-[0.08em] transition-colors focus-ring",
+              "relative flex-auto flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[2px] font-mono text-[0.6875rem] uppercase tracking-[0.08em] transition-colors focus-ring",
               active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >
@@ -134,11 +136,12 @@ function SiteMobileNavContent() {
       <button
         type="button"
         onClick={() => document.dispatchEvent(new CustomEvent("open-search"))}
+        data-search-trigger
         aria-label="Search anime, manga, people, and studios"
         aria-keyshortcuts="Control+K Meta+K /"
         {...(searchActive ? { "aria-current": "page" as const } : {})}
         className={cn(
-          "relative flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[2px] font-mono text-[0.625rem] uppercase tracking-[0.08em] transition-colors focus-ring",
+          "relative flex-auto flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[2px] font-mono text-[0.6875rem] uppercase tracking-[0.08em] transition-colors focus-ring",
           searchActive ? "text-foreground" : "text-muted-foreground hover:text-foreground",
         )}
       >

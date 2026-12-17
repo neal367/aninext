@@ -1,36 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { ChevronDownIcon, SearchIcon, XIcon } from "lucide-react";
+import { useMemo, useState } from "react";
 
+import { cn } from "@/lib/utils";
+
+import { TAG_RANK_OPTIONS, isMultiFilter } from "../../lib/filter-constants";
 import {
-  DECADE_OPTIONS,
-  FILTER_ADULT_GENRES,
-  FILTER_COUNTRIES,
-  FILTER_FORMATS,
-  FILTER_SEASONS,
-  FILTER_STATUSES,
-  LENGTH_OPTIONS,
-  MANGA_FILTER_FORMATS,
-  MANGA_LENGTH_OPTIONS,
-  POPULARITY_MAX_OPTIONS,
-  POPULARITY_OPTIONS,
-  SCORE_MAX_OPTIONS,
-  SCORE_OPTIONS,
-  SOURCE_OPTIONS,
-  TAG_RANK_OPTIONS,
-  formatFilterValue,
-  getYears,
-  isMultiFilter,
-} from "../../lib/filter-constants";
-import { MAX_GENRE_FILTERS } from "../../lib/filter-limits";
+  buildFilterSections,
+  prepareFilterSections,
+  type FilterSectionDef,
+} from "../../lib/filter-sections";
 import { EntityPicker } from "../search/entity-picker";
 import { AdultContentFilter } from "./adult-content-filter";
-import { FilterOptionGrid } from "./filter-button";
+import { FilterChip, FilterOptionGrid } from "./filter-button";
 import { TagFilter } from "./tag-filter";
 
 import type { useFilterActions } from "../../hooks/use-filter-actions";
 import type { useFilterState } from "../../hooks/use-filter-state";
-import type { FacetFilterKey } from "../../lib/filter-constants";
 import type {
   BrowseCollection,
   ExternalLinkSourceOption,
@@ -38,34 +25,12 @@ import type {
   TagOption,
 } from "@/features/anime/types/anime";
 
-const FORMAT_OPTIONS = FILTER_FORMATS.map((value) => ({
-  value,
-  label: formatFilterValue(value),
-}));
-const MANGA_FORMAT_OPTIONS = MANGA_FILTER_FORMATS.map((value) => ({
-  value,
-  label: formatFilterValue(value),
-}));
-const STATUS_OPTIONS = FILTER_STATUSES.map((value) => ({
-  value,
-  label: formatFilterValue(value),
-}));
-const SEASON_OPTIONS = [{ value: "", label: "Any" }, ...FILTER_SEASONS];
-const COUNTRY_OPTIONS = [{ value: "", label: "Any" }, ...FILTER_COUNTRIES];
-
-type SectionDef = {
-  key: FacetFilterKey;
-  label: string;
-  options: readonly { value: string; label: string }[];
-  selected: readonly string[];
-  scroll?: boolean;
-  selectionLimit?: number;
-};
+const NO_PROVIDERS: readonly ExternalLinkSourceOption[] = [];
 
 export function FilterPanelContent({
   genres,
   tags,
-  providers = [],
+  providers = NO_PROVIDERS,
   collection,
   mediaType = "ANIME",
   state,
@@ -81,147 +46,107 @@ export function FilterPanelContent({
 }) {
   "use memo";
   const { state: filterState } = state;
-  const { updateFilter, removeFilter, isPending } = actions;
+  const { updateFilter, removeFilter, clearAll, isPending } = actions;
   const entityActive = Boolean(filterState.studio || filterState.character);
   const [adultOpen, setAdultOpen] = useState(true);
+  const [query, setQuery] = useState("");
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  const normalizedQuery = query.trim().toLowerCase();
   const facetsDisabled = isPending || entityActive;
 
-  const genreOptions = (
-    filterState.isAdult
-      ? genres
-      : genres.filter((genre) => !FILTER_ADULT_GENRES.some((adultGenre) => adultGenre === genre))
-  ).map((value) => ({ value, label: value }));
-  const years = [
-    { value: "", label: "Any" },
-    ...getYears().map((value) => ({ value: String(value), label: String(value) })),
-  ];
-  const formatOptions = mediaType === "MANGA" ? MANGA_FORMAT_OPTIONS : FORMAT_OPTIONS;
+  const matchesQuery = (label: string) => label.toLowerCase().includes(normalizedQuery);
 
-  const essentials: SectionDef[] = [
-    {
-      key: "genre",
-      label: "Genre",
-      options: genreOptions,
-      selected: filterState.genre,
-      scroll: true,
-      selectionLimit: MAX_GENRE_FILTERS,
-    },
-    {
-      key: "format",
-      label: "Format",
-      options: formatOptions,
-      selected: filterState.format,
-    },
-    ...(collection !== "upcoming"
-      ? [
-          {
-            key: "status" as const,
-            label: "Status",
-            options: STATUS_OPTIONS,
-            selected: filterState.status,
-          },
-        ]
-      : []),
-  ];
+  const providerLabel = providers.find(
+    (provider) => String(provider.id) === filterState.provider,
+  )?.site;
+  const summaryFilters = state.activeFilters.map((item) =>
+    item.key === "provider" && providerLabel ? { ...item, label: providerLabel } : item,
+  );
 
-  const refine: SectionDef[] = [
-    ...(mediaType === "ANIME"
-      ? [
-          {
-            key: "season" as const,
-            label: "Season",
-            options: SEASON_OPTIONS,
-            selected: [filterState.season],
-          },
-        ]
-      : []),
-    { key: "year", label: "Year", options: years, selected: [filterState.year], scroll: true },
-    { key: "decade", label: "Decade", options: DECADE_OPTIONS, selected: [filterState.decade] },
-    { key: "country", label: "Origin", options: COUNTRY_OPTIONS, selected: [filterState.country] },
-    {
-      key: "score",
-      label: "Score at least",
-      options: SCORE_OPTIONS,
-      selected: [filterState.score],
-    },
-    {
-      key: "scoreMax",
-      label: "Score at most",
-      options: SCORE_MAX_OPTIONS,
-      selected: [filterState.scoreMax],
-    },
-    {
-      key: "popularity",
-      label: "Popularity at least",
-      options: POPULARITY_OPTIONS,
-      selected: [filterState.popularity],
-    },
-    {
-      key: "popularityMax",
-      label: "Popularity at most",
-      options: POPULARITY_MAX_OPTIONS,
-      selected: [filterState.popularityMax],
-    },
-    {
-      key: "length",
-      label: mediaType === "MANGA" ? "Length (chapters)" : "Length",
-      options: mediaType === "MANGA" ? MANGA_LENGTH_OPTIONS : LENGTH_OPTIONS,
-      selected: [filterState.length],
-    },
-    {
-      key: "source",
-      label: "Source",
-      options: SOURCE_OPTIONS,
-      selected: filterState.source,
-      scroll: true,
-    },
-    {
-      key: "formatExclude",
-      label: "Exclude format",
-      options: formatOptions,
-      selected: filterState.formatExclude,
-    },
-    ...(collection !== "upcoming"
-      ? [
-          {
-            key: "statusExclude" as const,
-            label: "Exclude status",
-            options: STATUS_OPTIONS,
-            selected: filterState.statusExclude,
-          },
-        ]
-      : []),
-    {
-      key: "genreExclude",
-      label: "Exclude genre",
-      options: genreOptions,
-      selected: filterState.genreExclude,
-      scroll: true,
-      selectionLimit: MAX_GENRE_FILTERS,
-    },
-    ...(providers.length > 0
-      ? [
-          {
-            key: "provider" as const,
-            label: "Licensed by",
-            options: [
-              { value: "", label: "Any" },
-              ...providers.map((provider) => ({
-                value: String(provider.id),
-                label: provider.site,
-              })),
-            ],
-            selected: [filterState.provider],
-            scroll: true,
-          },
-        ]
-      : []),
-  ];
+  const { essentials, refine } = useMemo(
+    () =>
+      buildFilterSections({
+        genres,
+        providers,
+        collection,
+        mediaType,
+        filterState,
+      }),
+    [collection, filterState, genres, mediaType, providers],
+  );
 
-  const countOf = (section: SectionDef) =>
+  const countOf = (section: FilterSectionDef) =>
     isMultiFilter(section.key) ? section.selected.length : Number(Boolean(section.selected[0]));
 
-  const toggleFor = (section: SectionDef) => (value: string) => {
+  const preparedEssentials = prepareFilterSections(essentials, normalizedQuery);
+  const preparedRefine = prepareFilterSections(refine, normalizedQuery);
+
+  const tagMatches = (tag: TagOption) =>
+    !normalizedQuery ||
+    matchesQuery(tag.name) ||
+    (tag.category ? matchesQuery(tag.category) : false);
+  const matchingTags = normalizedQuery ? tags.filter(tagMatches) : tags;
+  const tagsVisible =
+    tags.length > 0 &&
+    (!normalizedQuery ||
+      matchesQuery("Tags") ||
+      matchesQuery("Exclude tags") ||
+      matchingTags.length > 0);
+  const excludeTagsVisible =
+    tags.length > 0 &&
+    (!normalizedQuery ||
+      matchesQuery("Exclude tags") ||
+      matchesQuery("Tags") ||
+      matchingTags.length > 0);
+  const tagQuery =
+    normalizedQuery && (matchesQuery("Tags") || matchesQuery("Exclude tags")) ? "" : query;
+  const studioVisible = !normalizedQuery || matchesQuery("Studio");
+  const characterVisible = !normalizedQuery || matchesQuery("Character");
+  const tagRankVisible =
+    (filterState.tag.length > 0 || !normalizedQuery) &&
+    (!normalizedQuery || matchesQuery("Tag relevance") || matchesQuery("Tag rank"));
+  const adultVisible =
+    !normalizedQuery ||
+    matchesQuery("Adult content") ||
+    matchesQuery("Include mature") ||
+    matchesQuery("18+");
+
+  const essentialsCount = preparedEssentials.reduce((sum, section) => sum + countOf(section), 0);
+  const refineCount = preparedRefine.reduce((sum, section) => sum + countOf(section), 0);
+  const catalogCount =
+    Number(Boolean(filterState.studio)) +
+    Number(Boolean(filterState.character)) +
+    filterState.tag.length +
+    filterState.tagExclude.length +
+    Number(Boolean(filterState.tagRank)) +
+    Number(filterState.isAdult);
+
+  const catalogVisible =
+    studioVisible ||
+    characterVisible ||
+    tagsVisible ||
+    excludeTagsVisible ||
+    tagRankVisible ||
+    adultVisible;
+  const hasVisibleResults =
+    preparedEssentials.length > 0 ||
+    preparedRefine.length > 0 ||
+    (normalizedQuery ? catalogVisible : true);
+
+  const isGroupOpen = (title: string, count: number) => {
+    if (normalizedQuery) return true;
+    return openGroups[title] ?? (title === "Essentials" || count > 0);
+  };
+
+  const toggleGroup = (title: string, count: number) => {
+    if (normalizedQuery) return;
+    setOpenGroups((previous) => ({
+      ...previous,
+      [title]: !(previous[title] ?? (title === "Essentials" || count > 0)),
+    }));
+  };
+
+  const toggleFor = (section: FilterSectionDef) => (value: string) => {
     if (facetsDisabled) return;
     if (!isMultiFilter(section.key)) {
       updateFilter(section.key, value || undefined);
@@ -233,7 +158,7 @@ export function FilterPanelContent({
     updateFilter(section.key, next.length ? next : undefined);
   };
 
-  const renderFacet = (section: SectionDef) => (
+  const renderFacet = (section: FilterSectionDef) => (
     <FacetBlock key={section.key} label={section.label} count={countOf(section)}>
       <FilterOptionGrid
         options={section.options}
@@ -249,82 +174,209 @@ export function FilterPanelContent({
   );
 
   return (
-    <div>
-      <PanelGroup title="Essentials">{essentials.map(renderFacet)}</PanelGroup>
-      <PanelGroup title="Refine">{refine.map(renderFacet)}</PanelGroup>
-      <PanelGroup title="Catalog & tags">
-        <FacetBlock label="Studio" count={filterState.studio ? 1 : 0}>
-          <EntityPicker
-            kind="studio"
-            label="Studio"
-            selectedId={filterState.studio}
-            disabled={isPending}
-            onClear={() => removeFilter("studio")}
+    <div className="px-4 pb-4">
+      <div className="sticky top-0 z-10 -mx-4 border-b border-border-soft/60 bg-background/95 px-4 pb-3 pt-3 backdrop-blur-xl">
+        <label className="relative block">
+          <SearchIcon
+            aria-hidden="true"
+            className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
           />
-        </FacetBlock>
-        <FacetBlock label="Character" count={filterState.character ? 1 : 0}>
-          <EntityPicker
-            kind="character"
-            label="Character"
-            selectedId={filterState.character}
-            disabled={isPending}
-            onClear={() => removeFilter("character")}
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Find a filter or tag…"
+            aria-label="Find a filter or tag"
+            autoComplete="off"
+            className="h-10 w-full rounded-[2px] border border-border-soft bg-surface-1 pl-8 pr-9 font-mono text-[0.8125rem] text-foreground placeholder:text-muted-foreground focus-ring"
           />
-        </FacetBlock>
-        {entityActive && (
-          <p className="font-mono text-[0.6875rem] leading-5 text-muted-foreground">
-            Showing one catalog — other filters pause. Sort still applies.
-          </p>
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              aria-label="Clear filter search"
+              className="absolute right-1 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-[2px] text-muted-foreground transition-colors hover:text-foreground focus-ring"
+            >
+              <XIcon className="size-3.5" aria-hidden="true" />
+            </button>
+          )}
+        </label>
+
+        {summaryFilters.length > 0 && (
+          <div
+            role="group"
+            aria-label="Selected filters"
+            className="mt-2.5 flex flex-wrap items-center gap-1.5"
+          >
+            {summaryFilters.map((item, index) => (
+              <FilterChip
+                key={`${item.key}-${item.value ?? index}`}
+                label={item.label}
+                disabled={isPending}
+                onRemove={() => removeFilter(item.key, item.value)}
+              />
+            ))}
+            <button
+              type="button"
+              onClick={clearAll}
+              disabled={isPending}
+              className="ml-0.5 inline-flex min-h-8 items-center rounded-[2px] px-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring disabled:opacity-40"
+            >
+              Clear all
+            </button>
+          </div>
         )}
-        {tags.length > 0 && (
-          <>
-            <FacetBlock label="Tags" count={filterState.tag.length + filterState.tagExclude.length}>
-              <TagFilter
-                tags={tags}
-                selected={filterState.tag}
-                disabled={facetsDisabled}
-                onChange={(next) => updateFilter("tag", next.length ? next : undefined)}
-              />
-            </FacetBlock>
-            <FacetBlock label="Exclude tags" count={filterState.tagExclude.length}>
-              <TagFilter
-                tags={tags}
-                selected={filterState.tagExclude}
-                disabled={facetsDisabled}
-                onChange={(next) => updateFilter("tagExclude", next.length ? next : undefined)}
-              />
-            </FacetBlock>
-            {filterState.tag.length > 0 && (
-              <FacetBlock label="Tag relevance" count={filterState.tagRank ? 1 : 0}>
-                <FilterOptionGrid
-                  options={TAG_RANK_OPTIONS}
-                  selected={[filterState.tagRank]}
+      </div>
+
+      {normalizedQuery && !hasVisibleResults ? (
+        <p className="py-10 text-center text-sm text-muted-foreground">
+          No filters match “{query.trim()}”.
+        </p>
+      ) : (
+        <>
+          {preparedEssentials.length > 0 && (
+            <PanelGroup
+              title="Essentials"
+              count={essentialsCount}
+              open={isGroupOpen("Essentials", essentialsCount)}
+              onToggle={() => toggleGroup("Essentials", essentialsCount)}
+            >
+              {preparedEssentials.map(renderFacet)}
+            </PanelGroup>
+          )}
+          {preparedRefine.length > 0 && (
+            <PanelGroup
+              title="Refine"
+              count={refineCount}
+              open={isGroupOpen("Refine", refineCount)}
+              onToggle={() => toggleGroup("Refine", refineCount)}
+            >
+              {preparedRefine.map(renderFacet)}
+            </PanelGroup>
+          )}
+          {catalogVisible && (
+            <PanelGroup
+              title="Catalog & tags"
+              count={catalogCount}
+              open={isGroupOpen("Catalog & tags", catalogCount)}
+              onToggle={() => toggleGroup("Catalog & tags", catalogCount)}
+            >
+              {studioVisible && (
+                <FacetBlock label="Studio" count={filterState.studio ? 1 : 0}>
+                  <EntityPicker
+                    kind="studio"
+                    label="Studio"
+                    selectedId={filterState.studio}
+                    disabled={isPending}
+                    onClear={() => removeFilter("studio")}
+                  />
+                </FacetBlock>
+              )}
+              {characterVisible && (
+                <FacetBlock label="Character" count={filterState.character ? 1 : 0}>
+                  <EntityPicker
+                    kind="character"
+                    label="Character"
+                    selectedId={filterState.character}
+                    disabled={isPending}
+                    onClear={() => removeFilter("character")}
+                  />
+                </FacetBlock>
+              )}
+              {entityActive && (studioVisible || characterVisible) && (
+                <p className="text-xs leading-5 text-pretty text-muted-foreground">
+                  Showing one catalog — other filters pause. Sort still applies.
+                </p>
+              )}
+              {tagsVisible && (
+                <FacetBlock label="Tags" count={filterState.tag.length}>
+                  <TagFilter
+                    tags={tags}
+                    query={tagQuery}
+                    selected={filterState.tag}
+                    disabled={facetsDisabled}
+                    onChange={(next) => updateFilter("tag", next.length ? next : undefined)}
+                  />
+                </FacetBlock>
+              )}
+              {excludeTagsVisible && (
+                <FacetBlock label="Exclude tags" count={filterState.tagExclude.length}>
+                  <TagFilter
+                    tags={tags}
+                    query={tagQuery}
+                    selected={filterState.tagExclude}
+                    disabled={facetsDisabled}
+                    onChange={(next) => updateFilter("tagExclude", next.length ? next : undefined)}
+                  />
+                </FacetBlock>
+              )}
+              {tagRankVisible && (
+                <FacetBlock label="Tag relevance" count={filterState.tagRank ? 1 : 0}>
+                  <FilterOptionGrid
+                    options={TAG_RANK_OPTIONS}
+                    selected={[filterState.tagRank]}
+                    disabled={facetsDisabled}
+                    onToggle={(value) => updateFilter("tagRank", value ? value : undefined)}
+                  />
+                </FacetBlock>
+              )}
+              {adultVisible && (
+                <AdultContentFilter
+                  enabled={filterState.isAdult}
+                  open={adultOpen}
                   disabled={facetsDisabled}
-                  onToggle={(value) => updateFilter("tagRank", value ? value : undefined)}
+                  onOpenChange={setAdultOpen}
+                  onChange={(enabled) => updateFilter("isAdult", enabled ? "true" : undefined)}
                 />
-              </FacetBlock>
-            )}
-          </>
-        )}
-        <AdultContentFilter
-          enabled={filterState.isAdult}
-          open={adultOpen}
-          disabled={facetsDisabled}
-          onOpenChange={setAdultOpen}
-          onChange={(enabled) => updateFilter("isAdult", enabled ? "true" : undefined)}
-        />
-      </PanelGroup>
+              )}
+            </PanelGroup>
+          )}
+        </>
+      )}
     </div>
   );
 }
 
-function PanelGroup({ title, children }: { title: string; children: React.ReactNode }) {
+function PanelGroup({
+  title,
+  count,
+  open,
+  onToggle,
+  children,
+}: {
+  title: string;
+  count: number;
+  open: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+}) {
   return (
-    <section className="py-4 last:pb-0">
-      <h3 className="mb-3 font-mono text-[0.6875rem] uppercase tracking-[0.18em] text-muted-foreground">
-        {title}
+    <section className="border-b border-border-soft/60 last:border-b-0">
+      <h3 className="font-mono text-[0.6875rem] uppercase tracking-[0.18em] text-muted-foreground">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          className="flex min-h-11 w-full items-center justify-between gap-3 rounded-[2px] text-left focus-ring"
+        >
+          <span className="flex items-center gap-1.5">
+            {title}
+            {count > 0 && (
+              <span className="rounded-[2px] bg-signal/15 px-1.5 py-0.5 text-[0.6875rem] tabular-nums tracking-[0.08em] text-signal">
+                {count}
+              </span>
+            )}
+          </span>
+          <ChevronDownIcon
+            aria-hidden="true"
+            className={cn(
+              "size-3.5 shrink-0 text-muted-foreground transition-transform duration-200",
+              open && "rotate-180",
+            )}
+          />
+        </button>
       </h3>
-      <div className="space-y-4">{children}</div>
+      {open && <div className="space-y-4 pb-4">{children}</div>}
     </section>
   );
 }

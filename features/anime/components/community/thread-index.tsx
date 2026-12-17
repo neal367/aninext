@@ -36,18 +36,19 @@ export async function ThreadListSection({ sort, page }: { sort: ThreadSortParam;
       <div
         role="group"
         aria-label="Thread sort"
-        className="sticky top-14 z-30 mt-6 inline-flex rounded-[2px] border border-border-soft bg-background/85 p-0.5 shadow-sm backdrop-blur-2xl"
+        className="header-offset sticky top-14 z-30 mt-8 inline-flex rounded-[2px] border border-border-soft/70 bg-background/90 p-1 shadow-sm backdrop-blur-xl"
       >
         {SORT_TABS.map((tab) => (
           <Link
             key={tab.value}
             href={threadsHref({ sort: tab.value, page: 1 })}
+            scroll={false}
             {...(sort === tab.value ? { "aria-current": "page" as const } : {})}
             className={cn(
               "inline-flex min-h-9 items-center rounded-[2px] px-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors focus-ring",
               sort === tab.value
                 ? "bg-signal text-signal-foreground"
-                : "text-muted-foreground hover:text-foreground",
+                : "text-muted-foreground hover:bg-surface-1 hover:text-foreground",
             )}
           >
             {tab.label}
@@ -61,11 +62,11 @@ export async function ThreadListSection({ sort, page }: { sort: ThreadSortParam;
             <EmptyState icon={MessagesSquareIcon} title="No threads" />
           </div>
         ) : (
-          <div className="mt-6 grid grid-cols-1 gap-x-10 gap-y-1 xl:grid-cols-2">
+          <div className="mt-5 grid grid-cols-1 gap-3 xl:grid-cols-2">
             {items.map((thread) => (
               <div
                 key={thread.id}
-                className="rounded-[2px] transition-colors hover:bg-surface-1/40"
+                className="rounded-[3px] border border-border-soft/60 bg-surface-1/20 transition-colors hover:border-border hover:bg-surface-1/35"
               >
                 <ThreadRow thread={thread} />
               </div>
@@ -114,24 +115,24 @@ function ThreadRow({ thread }: { thread: ThreadSummary }) {
   const when = formatReviewDate(thread.repliedAt ?? thread.updatedAt ?? thread.createdAt);
 
   return (
-    <article className="py-4">
-      <div className="flex items-start gap-3">
+    <article className="p-4 sm:p-5">
+      <div className="flex items-start gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             {thread.isSticky && (
-              <span className="inline-flex items-center gap-1 rounded-[2px] bg-signal px-1.5 py-0.5 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-signal-foreground">
+              <span className="inline-flex items-center gap-1 rounded-[2px] bg-signal px-1.5 py-0.5 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-signal-foreground">
                 <PinIcon className="size-3" /> Pinned
               </span>
             )}
             {thread.isLocked && (
-              <span className="inline-flex items-center gap-1 rounded-[2px] bg-surface-2 px-1.5 py-0.5 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-muted-foreground">
+              <span className="inline-flex items-center gap-1 rounded-[2px] bg-surface-2 px-1.5 py-0.5 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-muted-foreground">
                 <LockIcon className="size-3" /> Locked
               </span>
             )}
             {thread.categories.slice(0, 3).map((category) => (
               <span
                 key={category.id}
-                className="rounded-[2px] border border-border-soft px-1.5 py-0.5 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-muted-foreground"
+                className="rounded-[2px] border border-border-soft px-1.5 py-0.5 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-muted-foreground"
               >
                 {category.name}
               </span>
@@ -140,7 +141,7 @@ function ThreadRow({ thread }: { thread: ThreadSummary }) {
           <Link
             href={threadHref(thread.id)}
             transitionTypes={["nav-forward"]}
-            className="row-title mt-1.5 block rounded-[2px] text-[1.05rem] leading-snug transition-colors focus-ring"
+            className="row-title mt-2 block rounded-[2px] text-[1.05rem] leading-snug transition-colors focus-ring"
           >
             {thread.title}
           </Link>
@@ -156,7 +157,7 @@ function ThreadRow({ thread }: { thread: ThreadSummary }) {
           </p>
         </div>
 
-        <div className="flex shrink-0 flex-col items-end gap-1 font-mono text-[0.6875rem] tabular-nums text-muted-foreground">
+        <div className="flex shrink-0 flex-col items-end gap-1 rounded-[2px] border border-border-soft/50 bg-background/40 px-2 py-1.5 font-mono text-[0.6875rem] tabular-nums text-muted-foreground">
           <span className="inline-flex items-center gap-1">
             <MessageSquareIcon className="size-3" /> {formatCount(thread.replyCount)}
           </span>
@@ -199,9 +200,12 @@ export function ThreadListSkeleton() {
   return (
     <div className="mt-6">
       <div className="shimmer h-9 w-56 rounded-[2px]" />
-      <div className="mt-8 grid grid-cols-1 gap-x-10 lg:grid-cols-2">
-        {Array.from({ length: 6 }).map((_, index) => (
-          <div key={index} className="space-y-2 py-4">
+      <div className="mt-5 grid grid-cols-1 gap-3 xl:grid-cols-2">
+        {Array.from({ length: 12 }).map((_, index) => (
+          <div
+            key={index}
+            className="space-y-2 rounded-[3px] border border-border-soft/60 bg-surface-1/20 p-5"
+          >
             <Skeleton className="h-3 w-1/4" />
             <Skeleton className="h-5 w-2/3" />
             <Skeleton className="h-3 w-1/3" />

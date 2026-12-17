@@ -25,4 +25,10 @@ describe("contentSecurityPolicy", () => {
     expect(csp).toContain("upgrade-insecure-requests");
     expect(csp).toContain("frame-ancestors 'none'");
   });
+
+  test("production can omit the HTTPS upgrade for local HTTP smoke runs", () => {
+    const csp = contentSecurityPolicy(false, false);
+    expect(csp).not.toContain("upgrade-insecure-requests");
+    expect(csp).toContain("script-src 'self' 'unsafe-inline'");
+  });
 });

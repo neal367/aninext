@@ -60,6 +60,8 @@ export function MediaHero({
   const description = stripHtml(media.description);
   const studio = media.studios?.nodes[0];
   const streamingLinks = getStreamingLinks(media.externalLinks);
+  const actionClass =
+    "inline-flex min-h-9 items-center gap-1.5 rounded-[2px] border border-white/20 bg-black/25 px-3 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-white/85 backdrop-blur-sm transition-colors hover:border-white/50 hover:text-white focus-ring";
   // The banner is this page's LCP element and the cover is the shared-element
   // morph target, so ask for both explicitly and let React hoist the hints into
   // <head> before the markup streams.
@@ -106,7 +108,7 @@ export function MediaHero({
         <div className="grid grid-cols-1 gap-7 lg:grid-cols-[250px_minmax(0,1fr)] lg:items-end lg:gap-10">
           <div className="relative mx-auto w-40 shrink-0 sm:mx-0 sm:w-52 lg:w-[250px]">
             <div
-              className="relative aspect-[2/3] overflow-hidden rounded-[3px] bg-surface-2 shadow-[0_30px_60px_-20px_rgba(0,0,0,0.9)]"
+              className="relative aspect-[2/3] overflow-hidden rounded-[3px] bg-surface-2 shadow-[0_30px_60px_-20px_rgba(0,0,0,0.9)] ring-1 ring-white/10"
               style={color ? { backgroundColor: color } : undefined}
             >
               {cover ? (
@@ -129,8 +131,11 @@ export function MediaHero({
           </div>
 
           <div className="min-w-0 self-end">
+            <p className="font-mono text-[0.75rem] uppercase tracking-[0.18em] text-signal">
+              {isManga ? "Manga" : "Anime"}
+            </p>
             <h1
-              className="display-tight line-clamp-2 text-[clamp(2.4rem,5.5vw,5rem)] text-white"
+              className="display-tight display-clamp mt-1.5 line-clamp-2 text-[clamp(2.4rem,5.5vw,5rem)] text-white"
               data-testid="anime-title"
             >
               {title}
@@ -170,8 +175,10 @@ export function MediaHero({
               {media.status && (
                 <span
                   className={cn(
-                    "flex items-center gap-1.5",
-                    media.status === "RELEASING" ? "text-signal" : "text-white/75",
+                    "inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-0.5",
+                    media.status === "RELEASING"
+                      ? "border-signal/50 bg-signal/15 text-signal"
+                      : "border-white/15 bg-black/20 text-white/75",
                   )}
                 >
                   {media.status === "RELEASING" && (
@@ -218,7 +225,7 @@ export function MediaHero({
             )}
 
             {description && (
-              <p className="mt-5 line-clamp-3 max-w-3xl text-[0.95rem] leading-7 text-white/85">
+              <p className="mt-5 line-clamp-3 max-w-3xl text-[0.95rem] leading-7 text-pretty text-white/85">
                 {description}
               </p>
             )}
@@ -226,10 +233,7 @@ export function MediaHero({
             {!isManga && (
               <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
                 {media.trailer?.id && media.trailer.site === "youtube" && (
-                  <a
-                    href="#trailer"
-                    className="inline-flex min-h-9 items-center gap-2 font-mono text-[0.8125rem] uppercase tracking-[0.14em] text-white transition-colors hover:text-signal focus-ring-wide"
-                  >
+                  <a href="#trailer" className={actionClass}>
                     <PlayIcon className="size-3 fill-current" /> Trailer
                   </a>
                 )}
@@ -262,22 +266,19 @@ export function MediaHero({
                 <Link
                   href={episodesHref(media.id)}
                   transitionTypes={["nav-forward"]}
-                  className="inline-flex min-h-9 items-center gap-1.5 font-mono text-[0.8125rem] uppercase tracking-[0.14em] text-white/75 transition-colors hover:text-white focus-ring"
+                  className={actionClass}
                 >
                   <ClapperboardIcon className="size-3.5" /> Episodes
                 </Link>
                 {media.nextAiringEpisode && (
-                  <a
-                    href={calendarHref(media.id)}
-                    className="inline-flex min-h-9 items-center gap-1.5 font-mono text-[0.8125rem] uppercase tracking-[0.14em] text-white/75 transition-colors hover:text-white focus-ring"
-                  >
+                  <a href={calendarHref(media.id)} className={actionClass}>
                     <CalendarIcon className="size-3.5" /> Calendar
                   </a>
                 )}
                 <Link
                   href={franchiseHref(media.id, "ANIME")}
                   transitionTypes={["nav-forward"]}
-                  className="inline-flex min-h-9 items-center gap-1.5 font-mono text-[0.8125rem] uppercase tracking-[0.14em] text-white/75 transition-colors hover:text-white focus-ring"
+                  className={actionClass}
                 >
                   <ListOrderedIcon className="size-3.5" /> Watch order
                 </Link>
@@ -289,21 +290,21 @@ export function MediaHero({
                 <Link
                   href={franchiseHref(media.id, "MANGA")}
                   transitionTypes={["nav-forward"]}
-                  className="inline-flex min-h-9 items-center gap-1.5 font-mono text-[0.8125rem] uppercase tracking-[0.14em] text-white/75 transition-colors hover:text-white focus-ring"
+                  className={actionClass}
                 >
                   <ListOrderedIcon className="size-3.5" /> Read order
                 </Link>
                 <Link
                   href={mediaCastHref(media)}
                   transitionTypes={["nav-forward"]}
-                  className="inline-flex min-h-9 items-center gap-1.5 font-mono text-[0.8125rem] uppercase tracking-[0.14em] text-white/75 transition-colors hover:text-white focus-ring"
+                  className={actionClass}
                 >
                   <ClapperboardIcon className="size-3.5" /> Full cast
                 </Link>
                 <Link
                   href={mediaReviewsHref(media)}
                   transitionTypes={["nav-forward"]}
-                  className="inline-flex min-h-9 items-center gap-1.5 font-mono text-[0.8125rem] uppercase tracking-[0.14em] text-white/75 transition-colors hover:text-white focus-ring"
+                  className={actionClass}
                 >
                   All reviews
                 </Link>

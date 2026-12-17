@@ -63,6 +63,7 @@ const SORT_LABEL = new Map(SEARCH_SORT_OPTIONS.map(({ value, label }) => [value,
  * no Apply round-trip.
  */
 export function SearchFilters({ params }: { params: SearchParamsState }) {
+  "use memo";
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);

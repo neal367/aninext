@@ -57,11 +57,7 @@ function EmptyMedia({
 
 function EmptyTitle({ className, ...props }: React.ComponentProps<"h2">) {
   return (
-    <h2
-      data-slot="empty-title"
-      className={cn("text-sm font-medium tracking-tight", className)}
-      {...props}
-    />
+    <h2 data-slot="empty-title" className={cn("text-sm tracking-tight", className)} {...props} />
   );
 }
 

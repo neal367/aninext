@@ -3,6 +3,7 @@ import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { ErrorBoundary, InlineErrorBoundary } from "@/components/ui/error-boundary";
 import { CollectionNav } from "@/features/anime/components/browse/collection-nav";
 import { AnimeCharacters } from "@/features/anime/components/detail/anime-characters";
+import { HeroCarousel } from "@/features/anime/components/home/hero-carousel";
 import { StaffCredits } from "@/features/anime/components/people/staff-credits";
 import { MediaCard } from "@/features/anime/components/shared/media-card";
 import { PosterHero } from "@/features/anime/components/shared/poster-hero";
@@ -65,6 +66,26 @@ describe("AnimeCharacters", () => {
     );
     expect(container.querySelectorAll("article")).toHaveLength(12);
     expect(queryByRole("button", { name: /Show all/ })).toBeNull();
+  });
+
+  test("switches voice actor language while keeping the cast list mounted", async () => {
+    const edge: CharacterEdge = {
+      role: "MAIN",
+      node: { id: 40, name: { full: "Monkey D. Luffy" }, image: { medium: "" } },
+      voiceActorsByLanguage: {
+        JAPANESE: [{ id: 1, name: { full: "Mayumi Tanaka" }, image: { medium: "" } }],
+        ENGLISH: [{ id: 2, name: { full: "Colleen Clinkenbeard" }, image: { medium: "" } }],
+      },
+    };
+    const { getByRole, findByText } = rtl.render(
+      <AnimeCharacters edges={[edge]} defaultExpanded />,
+    );
+    expect(await findByText("Mayumi Tanaka")).toBeTruthy();
+
+    await rtl.act(async () => {
+      rtl.fireEvent.click(getByRole("button", { name: "English" }));
+    });
+    expect(await findByText("Colleen Clinkenbeard")).toBeTruthy();
   });
 
   test("uses the large portrait tier for the 64px cast frame and medium for the 48px voice actor", () => {
@@ -171,6 +192,27 @@ describe("StaffCredits", () => {
     expect(container.textContent).toContain("Direction credit");
     expect(getByRole("button", { name: /Production/ }).getAttribute("aria-pressed")).toBe("true");
   });
+
+  test("switches between voice and production credits", async () => {
+    const voice: StaffVoiceEdge = {
+      characters: [{ id: 1, name: { full: "Luffy" } }],
+      node: { id: 1, title: { english: "Voice work" }, coverImage: {} },
+    };
+    const production = {
+      staffRole: "Director",
+      node: { id: 2, title: { english: "Direction credit" }, coverImage: {} },
+    };
+    const { getByRole, findAllByText } = rtl.render(
+      <StaffCredits voice={[voice]} production={[production]} />,
+    );
+    expect((await findAllByText("Voice work")).length).toBeGreaterThan(0);
+
+    await rtl.act(async () => {
+      rtl.fireEvent.click(getByRole("button", { name: /Production/ }));
+    });
+    expect((await findAllByText("Direction credit")).length).toBeGreaterThan(0);
+    expect(getByRole("button", { name: /Production/ }).getAttribute("aria-pressed")).toBe("true");
+  });
 });
 
 describe("card image preload hints", () => {
@@ -202,6 +244,34 @@ describe("card image preload hints", () => {
 
     expect(link?.getAttribute("data-preload-images")).toBe(media.coverImage.extraLarge);
     expect(link?.getAttribute("data-preload-images-on-press")).toBe(media.bannerImage);
+  });
+
+  test("HeroCarousel transitions without combining preload and lazy loading", () => {
+    const second: Media = { ...media, id: 22, title: { english: "Second title" } };
+    const matchMedia = () =>
+      ({
+        matches: false,
+        media: "",
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      }) as MediaQueryList;
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = matchMedia;
+    try {
+      const { getByRole } = rtl.render(<HeroCarousel items={[media, second]} />);
+      rtl.act(() => {
+        rtl.fireEvent.click(getByRole("button", { name: "Go to slide 2" }));
+      });
+      expect(getByRole("button", { name: "Go to slide 2" }).getAttribute("aria-current")).toBe(
+        "true",
+      );
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
   });
 });
 

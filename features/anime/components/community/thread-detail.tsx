@@ -12,7 +12,7 @@ import { formatReviewDate, prepareThreadMarkdown } from "@/features/anime/lib/re
 import { safeRead } from "@/features/anime/lib/safe-read";
 import { mediaHref, threadHref, threadsHref, userHref } from "@/lib/routes";
 
-import { ReviewBody } from "./review-body-lazy";
+import { ReviewBody } from "./review-body";
 
 import type { ThreadCommentItem } from "@/features/anime/types/anime";
 
@@ -31,38 +31,42 @@ export async function ThreadDetailSection({ id, page }: { id: number | null; pag
     "font-mono text-[0.75rem] uppercase tracking-[0.12em] underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring text-muted-foreground";
 
   return (
-    <div className="mx-auto w-full max-w-[900px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
+    <div className="mx-auto w-full max-w-[980px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
       <Link href={threadsHref()} transitionTypes={["nav-back"]} className={linkClass}>
         ← All threads
       </Link>
 
-      <header className="mt-6 pb-4">
-        <div className="flex flex-wrap items-center gap-2">
+      <header className="relative mt-5 overflow-hidden rounded-[3px] border border-border-soft/70 bg-surface-1/20 p-5 sm:p-8">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,var(--signal-soft),transparent_58%)]"
+        />
+        <div className="relative flex flex-wrap items-center gap-2">
           {thread.isSticky && (
-            <span className="inline-flex items-center gap-1 rounded-[2px] bg-signal px-1.5 py-0.5 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-signal-foreground">
+            <span className="inline-flex items-center gap-1 rounded-[2px] bg-signal px-1.5 py-0.5 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-signal-foreground">
               <PinIcon className="size-3" /> Pinned
             </span>
           )}
           {thread.isLocked && (
-            <span className="inline-flex items-center gap-1 rounded-[2px] bg-surface-2 px-1.5 py-0.5 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-muted-foreground">
+            <span className="inline-flex items-center gap-1 rounded-[2px] bg-surface-2 px-1.5 py-0.5 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-muted-foreground">
               <LockIcon className="size-3" /> Locked
             </span>
           )}
           {thread.categories.map((category) => (
             <span
               key={category.id}
-              className="rounded-[2px] border border-border-soft px-1.5 py-0.5 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-muted-foreground"
+              className="rounded-[2px] border border-border-soft px-1.5 py-0.5 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-muted-foreground"
             >
               {category.name}
             </span>
           ))}
         </div>
 
-        <h1 className="display mt-3 text-[clamp(2rem,5vw,3.6rem)] leading-[1.05]">
+        <h1 className="display relative mt-3 text-[clamp(2rem,5vw,3.4rem)] leading-[1.05]">
           {thread.title}
         </h1>
 
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[0.75rem] uppercase tracking-[0.1em] text-muted-foreground">
+        <div className="relative mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border-soft/60 pt-4 font-mono text-[0.75rem] uppercase tracking-[0.1em] text-muted-foreground">
           <Link
             href={userHref(thread.user.name)}
             className="text-foreground/80 underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring"
@@ -90,7 +94,7 @@ export async function ThreadDetailSection({ id, page }: { id: number | null; pag
         </div>
 
         {thread.mediaCategories.length > 0 && (
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className="relative mt-4 flex flex-wrap gap-2">
             {thread.mediaCategories.slice(0, 6).map((media) => {
               const cover = getCover(media.coverImage, "medium");
               return (
@@ -114,16 +118,20 @@ export async function ThreadDetailSection({ id, page }: { id: number | null; pag
         )}
       </header>
 
-      <ReviewBody body={prepareThreadMarkdown(thread.body)} />
+      <article className="mt-5 rounded-[3px] border border-border-soft/60 bg-surface-1/15 p-5 sm:p-8 [&>div]:mt-0">
+        <ReviewBody body={prepareThreadMarkdown(thread.body)} />
+      </article>
 
-      <section aria-label="Comments" className="mt-12">
-        <h2 className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-muted-foreground">
-          {formatCount(thread.replyCount)} replies
-        </h2>
+      <section aria-label="Comments" className="mt-10">
+        <div className="flex items-center gap-4 border-b border-border-soft/70 pb-4">
+          <h2 className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-muted-foreground">
+            {formatCount(thread.replyCount)} replies
+          </h2>
+        </div>
         {comments.length === 0 ? (
-          <p className="mt-4 text-[0.9375rem] text-muted-foreground">No replies yet.</p>
+          <p className="mt-5 text-[0.9375rem] text-muted-foreground">No replies yet.</p>
         ) : (
-          <div className="mt-4 space-y-1">
+          <div className="mt-5 space-y-3">
             {comments.map((comment) => (
               <CommentBlock key={comment.id} comment={comment} />
             ))}
@@ -133,7 +141,7 @@ export async function ThreadDetailSection({ id, page }: { id: number | null; pag
         {!(page <= 1 && !pageInfo.hasNextPage) && (
           <nav
             aria-label="Comment pages"
-            className="mt-8 flex items-center justify-between pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
+            className="mt-8 flex items-center justify-between rounded-[2px] border border-border-soft/60 bg-surface-1/20 px-4 py-3 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
           >
             {page > 1 ? (
               <Link
@@ -172,7 +180,7 @@ function CommentBlock({ comment }: { comment: ThreadCommentItem }) {
   const site = isSafeExternalUrl(comment.siteUrl) ? comment.siteUrl : undefined;
 
   return (
-    <article className="py-4">
+    <article className="rounded-[3px] border border-border-soft/60 bg-surface-1/20 p-4 sm:p-5">
       <div className="flex items-center gap-2.5">
         <div className="relative size-8 shrink-0 overflow-hidden rounded-full bg-surface-2">
           {comment.user.avatar?.medium ? (
@@ -217,12 +225,12 @@ function CommentBlock({ comment }: { comment: ThreadCommentItem }) {
           </a>
         )}
       </div>
-      <p className="mt-2 whitespace-pre-wrap break-words text-[0.9375rem] leading-7 text-foreground/85">
+      <p className="mt-2 whitespace-pre-wrap break-words text-[0.9375rem] leading-7 text-pretty text-foreground/85">
         {comment.comment}
       </p>
 
       {comment.replies.length > 0 && (
-        <div className="mt-3 space-y-3 border-l-2 border-border-soft pl-4">
+        <div className="mt-4 space-y-3 rounded-[2px] border-l-2 border-signal/30 bg-background/30 py-1 pl-4 pr-2">
           {comment.replies.map((reply) => {
             const replyWhen = formatReviewDate(reply.createdAt);
             return (
@@ -235,7 +243,7 @@ function CommentBlock({ comment }: { comment: ThreadCommentItem }) {
                     {reply.user.name}
                   </Link>
                   {replyWhen && (
-                    <span className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-muted-foreground">
+                    <span className="font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-muted-foreground">
                       {replyWhen}
                     </span>
                   )}
