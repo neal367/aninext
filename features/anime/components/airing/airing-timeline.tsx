@@ -105,7 +105,7 @@ export function AiringTimeline({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
           <a
             href="/airing/calendar.ics"
             download
@@ -116,7 +116,7 @@ export function AiringTimeline({
           </a>
 
           <ScrollActiveNav
-            className="no-scrollbar flex items-center gap-1 overflow-x-auto rounded-[2px] border border-border-soft/70 bg-surface-1/20 p-1 max-sm:[mask-image:linear-gradient(to_right,black_88%,transparent)]"
+            className="no-scrollbar flex min-w-0 max-w-full items-center gap-1 overflow-x-auto rounded-[2px] border border-border-soft/70 bg-surface-1/20 p-1 max-sm:[mask-image:linear-gradient(to_right,black_88%,transparent)]"
             role="group"
             aria-label="Filter by format"
           >

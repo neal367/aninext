@@ -3,6 +3,7 @@ import { getLocalOffsetMinutes } from "@/lib/date";
 import { formatFormat } from "./labels";
 
 import type {
+  CharacterEdge,
   Media,
   MediaTitle,
   MediaCoverImage,
@@ -23,6 +24,23 @@ const STREAMING_SITES = [
   "youtube",
   "funimation",
 ] as const;
+
+/**
+ * Every staff id appearing as a voice actor across a character list.
+ *
+ * The characters section claims `staff-image-${id}` morph names for its voice
+ * actor portraits; the staff section must not claim the same name for the same
+ * person at the same time or React View Transitions will abort.
+ */
+export function collectVoiceActorIds(edges: readonly CharacterEdge[]): number[] {
+  const ids = new Set<number>();
+  for (const edge of edges) {
+    for (const actors of Object.values(edge.voiceActorsByLanguage)) {
+      for (const actor of actors ?? []) ids.add(actor.id);
+    }
+  }
+  return [...ids];
+}
 
 export function getStreamingLinks(links: MediaExternalLink[] | undefined): MediaExternalLink[] {
   if (!links) return [];

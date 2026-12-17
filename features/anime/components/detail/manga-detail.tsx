@@ -9,6 +9,7 @@ import { getMangaPageBatch } from "@/features/anime/anime-queries";
 import { mangaJsonLd } from "@/features/anime/lib/json-ld";
 import { getPrimaryAuthors } from "@/features/anime/lib/manga";
 import {
+  collectVoiceActorIds,
   getMediaCover,
   getMediaTitle,
   isSafeExternalUrl,
@@ -68,6 +69,7 @@ function MangaDetail({ batch }: { batch: MangaPageBatch }) {
   const hasLinks = (media.externalLinks ?? []).some((link) => isSafeExternalUrl(link.url));
   const hasGenres = visibleGenres(media.genres).length > 0;
   const authors = getPrimaryAuthors(staff);
+  const voiceActorIds = collectVoiceActorIds(characters);
   const hasAbout = Boolean(
     media.description ||
     authors.length > 0 ||
@@ -194,7 +196,7 @@ function MangaDetail({ batch }: { batch: MangaPageBatch }) {
           <DetailSidebarSection id="staff" title="Staff">
             <ErrorBoundary title="Staff failed to load">
               <Suspense fallback={<AnimeStaffSkeleton />}>
-                <AnimeStaff edges={staff} />
+                <AnimeStaff edges={staff} reservedMorphIds={voiceActorIds} />
               </Suspense>
             </ErrorBoundary>
           </DetailSidebarSection>

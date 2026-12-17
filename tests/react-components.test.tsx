@@ -4,6 +4,7 @@ import { ErrorBoundary, InlineErrorBoundary } from "@/components/ui/error-bounda
 import { CollectionNav } from "@/features/anime/components/browse/collection-nav";
 import { AnimeCharacters } from "@/features/anime/components/detail/anime-characters";
 import { AnimeRecommendations } from "@/features/anime/components/detail/anime-recommendations";
+import { AnimeStaff } from "@/features/anime/components/detail/anime-staff";
 import { HeroCarousel } from "@/features/anime/components/home/hero-carousel";
 import { StaffCredits } from "@/features/anime/components/people/staff-credits";
 import { MediaCard } from "@/features/anime/components/shared/media-card";
@@ -12,7 +13,7 @@ import { AniListError } from "@/lib/anilist-errors";
 
 import { installDom } from "./dom";
 
-import type { CharacterEdge, Media, StaffVoiceEdge } from "@/features/anime/types/anime";
+import type { CharacterEdge, Media, StaffEdge, StaffVoiceEdge } from "@/features/anime/types/anime";
 
 let rtl: typeof import("@testing-library/react/pure");
 
@@ -121,6 +122,42 @@ describe("AnimeCharacters", () => {
     expect(sources.some((src) => src.includes("/character/large/40.jpg"))).toBe(true);
     expect(sources.some((src) => src.includes("/staff/medium/1.jpg"))).toBe(true);
     expect(sources.some((src) => src.includes("/staff/large/1.jpg"))).toBe(false);
+  });
+});
+
+describe("AnimeStaff", () => {
+  test("does not claim a staff morph name already used by a voice actor portrait", () => {
+    const originalError = console.error;
+    const errors: string[] = [];
+    console.error = (...args: unknown[]) => {
+      errors.push(args.map(String).join(" "));
+    };
+    try {
+      const person = {
+        id: 50,
+        name: { full: "Shared Person" },
+        image: { medium: "https://s4.anilist.co/file/anilistcdn/staff/medium/50.jpg" },
+      };
+      const characters: CharacterEdge[] = [
+        {
+          role: "MAIN",
+          node: { id: 1, name: { full: "Hero" }, image: { medium: "" } },
+          voiceActorsByLanguage: { JAPANESE: [person] },
+        },
+      ];
+      const staff: StaffEdge[] = [{ role: "Director", node: person }];
+      const { getAllByRole } = rtl.render(
+        <>
+          <AnimeCharacters edges={characters} defaultExpanded />
+          <AnimeStaff edges={staff} reservedMorphIds={[person.id]} />
+        </>,
+      );
+
+      expect(getAllByRole("link", { name: "Shared Person" })).toHaveLength(2);
+      expect(errors.filter((message) => message.includes("same name"))).toEqual([]);
+    } finally {
+      console.error = originalError;
+    }
   });
 });
 

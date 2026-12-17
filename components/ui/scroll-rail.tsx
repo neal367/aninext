@@ -505,7 +505,10 @@ export function ScrollRail({
             }
           }}
           className={cn(
-            "no-scrollbar flex items-stretch gap-4 overflow-x-auto overscroll-x-contain pb-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-signal sm:gap-5",
+            // `relative` keeps the scroll container's clipped flex overflow from
+            // leaking into the document's horizontal scroll width on narrow
+            // viewports (notably the detail recommendations rail).
+            "no-scrollbar relative flex items-stretch gap-4 overflow-x-auto overscroll-x-contain pb-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-signal sm:gap-5",
             autoLoop
               ? "snap-none motion-reduce:snap-x motion-reduce:snap-mandatory"
               : "snap-x snap-mandatory",

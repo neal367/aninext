@@ -14,7 +14,14 @@ import type { StaffEdge } from "@/features/anime/types/anime";
 
 const INITIAL_ROWS = 8;
 
-export function AnimeStaff({ edges }: { edges: StaffEdge[] }) {
+export function AnimeStaff({
+  edges,
+  reservedMorphIds = [],
+}: {
+  edges: StaffEdge[];
+  /** Staff ids already claiming `staff-image-${id}` in the characters section. */
+  reservedMorphIds?: readonly number[] | undefined;
+}) {
   "use memo";
   const [expanded, setExpanded] = useState(false);
 
@@ -22,13 +29,15 @@ export function AnimeStaff({ edges }: { edges: StaffEdge[] }) {
 
   const visible = expanded ? edges : edges.slice(0, INITIAL_ROWS);
   const seenStaff = new Set<number>();
+  const reservedMorphs = new Set(reservedMorphIds);
 
   return (
     <div>
       <div className="space-y-0.5">
         {visible.map((edge, index) => {
           const image = edge.node.image.medium ?? edge.node.image.large;
-          const morphStaffId = seenStaff.has(edge.node.id) ? null : edge.node.id;
+          const morphStaffId =
+            seenStaff.has(edge.node.id) || reservedMorphs.has(edge.node.id) ? null : edge.node.id;
           if (morphStaffId !== null) seenStaff.add(morphStaffId);
           const avatar = (
             <div className="relative size-10 shrink-0 overflow-hidden rounded-full bg-surface-2">

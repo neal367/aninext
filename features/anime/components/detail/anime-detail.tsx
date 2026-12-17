@@ -7,8 +7,13 @@ import { JsonLd } from "@/components/ui/json-ld";
 import { SourceErrorPanel } from "@/components/ui/source-error";
 import { getAnimePageBatch } from "@/features/anime/anime-queries";
 import { animeJsonLd } from "@/features/anime/lib/json-ld";
-import { getMediaCover, getMediaTitle } from "@/features/anime/lib/media-helpers";
-import { getStreamingLinks, isSafeExternalUrl } from "@/features/anime/lib/media-helpers";
+import {
+  collectVoiceActorIds,
+  getMediaCover,
+  getMediaTitle,
+  getStreamingLinks,
+  isSafeExternalUrl,
+} from "@/features/anime/lib/media-helpers";
 import { safeRead } from "@/features/anime/lib/safe-read";
 import {
   animeHref,
@@ -70,6 +75,7 @@ function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAnimePageB
   const hasLinks = (media.externalLinks ?? []).some((link) => isSafeExternalUrl(link.url));
   const hasGenres = visibleGenres(media.genres).length > 0;
   const hasAiring = airingSchedule.length > 0;
+  const voiceActorIds = collectVoiceActorIds(characters);
   const sectionPanel =
     "scroll-mt-36 rounded-[3px] border border-border-soft/60 bg-surface-1/15 p-5 sm:p-6";
 
@@ -217,7 +223,7 @@ function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAnimePageB
           <DetailSidebarSection id="staff" title="Staff">
             <ErrorBoundary title="Staff failed to load">
               <Suspense fallback={<AnimeStaffSkeleton />}>
-                <AnimeStaff edges={staff} />
+                <AnimeStaff edges={staff} reservedMorphIds={voiceActorIds} />
               </Suspense>
             </ErrorBoundary>
           </DetailSidebarSection>

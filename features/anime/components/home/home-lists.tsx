@@ -111,7 +111,7 @@ export function UpcomingRail({
         {items.map((item) => (
           <div
             key={item.id}
-            className="w-[86%] shrink-0 snap-start sm:w-[62%] lg:w-[360px] xl:w-[400px]"
+            className="w-[70vw] max-w-[320px] shrink-0 snap-start sm:w-[54vw] sm:max-w-[440px] lg:w-[360px] lg:max-w-none xl:w-[400px]"
           >
             <UpcomingCard item={item} />
           </div>
@@ -136,7 +136,7 @@ function UpcomingCard({ item }: { item: Media }) {
           src={banner}
           alt={itemTitle}
           fill
-          sizes="(min-width: 1280px) 400px, (min-width: 1024px) 360px, (min-width: 640px) 48vw, 84vw"
+          sizes="(min-width: 1280px) 400px, (min-width: 1024px) 360px, (min-width: 640px) 54vw, 70vw"
           loading="lazy"
           className="object-cover object-[50%_28%] transition-transform duration-[1000ms] ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04] motion-reduce:transform-none"
         />
@@ -146,7 +146,7 @@ function UpcomingCard({ item }: { item: Media }) {
             src={cover}
             alt=""
             fill
-            sizes="(min-width: 1280px) 400px, (min-width: 1024px) 360px, (min-width: 640px) 48vw, 84vw"
+            sizes="(min-width: 1280px) 400px, (min-width: 1024px) 360px, (min-width: 640px) 54vw, 70vw"
             loading="lazy"
             className="scale-110 object-cover opacity-40 blur-2xl"
           />
@@ -272,7 +272,10 @@ export function HomeSectionSkeleton({
         <SectionHeaderSkeleton widthClassName="w-48" />
         <div className="flex gap-4 overflow-hidden sm:gap-5">
           {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="w-[86%] shrink-0 sm:w-[62%] lg:w-[360px] xl:w-[400px]">
+            <div
+              key={i}
+              className="w-[70vw] max-w-[320px] shrink-0 sm:w-[54vw] sm:max-w-[440px] lg:w-[360px] lg:max-w-none xl:w-[400px]"
+            >
               <div className="shimmer aspect-[16/10] rounded-[3px]" />
             </div>
           ))}

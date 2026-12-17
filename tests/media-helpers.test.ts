@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  collectVoiceActorIds,
   formatCountdown,
   getAiringPhase,
   getCover,
@@ -13,7 +14,7 @@ import {
   stripHtml,
 } from "@/features/anime/lib/media-helpers";
 
-import type { Media } from "@/features/anime/types/anime";
+import type { CharacterEdge, Media } from "@/features/anime/types/anime";
 
 const media = (patch: Partial<Media>): Media => ({
   id: 1,
@@ -57,6 +58,36 @@ describe("getTitle and getCover fallbacks", () => {
     expect(getCover(image, "medium")).toBe("M");
     expect(getCover({}, "large")).toBeUndefined();
     expect(getCover({ extraLarge: "XL" })).toBe("XL");
+  });
+});
+
+describe("collectVoiceActorIds", () => {
+  test("deduplicates staff ids across characters and dub languages", () => {
+    const actor = (id: number) => ({ id, name: { full: `Actor ${id}` }, image: { medium: "" } });
+    const character = (id: number): CharacterEdge["node"] => ({
+      id,
+      name: { full: `Character ${id}` },
+      image: { medium: "" },
+    });
+    const edges: CharacterEdge[] = [
+      {
+        role: "MAIN",
+        node: character(1),
+        voiceActorsByLanguage: {
+          JAPANESE: [actor(10), actor(11)],
+          ENGLISH: [actor(10)],
+        },
+      },
+      {
+        role: "SUPPORTING",
+        node: character(2),
+        voiceActorsByLanguage: {
+          JAPANESE: [actor(11), actor(12)],
+        },
+      },
+    ];
+    expect(collectVoiceActorIds(edges)).toEqual([10, 11, 12]);
+    expect(collectVoiceActorIds([])).toEqual([]);
   });
 });
 
