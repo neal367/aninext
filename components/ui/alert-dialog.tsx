@@ -13,7 +13,11 @@ import { Button } from "./button";
  * Base UI's AlertDialog was pure first-load weight here (it is used only by the
  * browse filter's adult-content confirmation).
  */
-const AlertDialogContext = React.createContext<{ close: () => void }>({ close: () => {} });
+const AlertDialogContext = React.createContext<{
+  close: () => void;
+  titleId: string;
+  descriptionId: string;
+}>({ close: () => {}, titleId: "", descriptionId: "" });
 
 function AlertDialog({
   open,
@@ -26,6 +30,9 @@ function AlertDialog({
 }) {
   const ref = React.useRef<HTMLDialogElement>(null);
   const onOpenChangeRef = React.useRef(onOpenChange);
+  const baseId = React.useId();
+  const titleId = `${baseId}-title`;
+  const descriptionId = `${baseId}-description`;
 
   React.useEffect(() => {
     const dialog = ref.current;
@@ -50,10 +57,12 @@ function AlertDialog({
   const close = React.useCallback(() => onOpenChange(false), [onOpenChange]);
 
   return (
-    <AlertDialogContext.Provider value={{ close }}>
+    <AlertDialogContext.Provider value={{ close, titleId, descriptionId }}>
       <dialog
         ref={ref}
         data-slot="alert-dialog"
+        aria-labelledby={titleId}
+        aria-describedby={descriptionId}
         onCancel={(event) => {
           event.preventDefault();
           close();
@@ -78,8 +87,10 @@ function AlertDialogHeader({ className, ...props }: React.ComponentProps<"div">)
 }
 
 function AlertDialogTitle({ className, ...props }: React.ComponentProps<"h2">) {
+  const { titleId } = React.useContext(AlertDialogContext);
   return (
     <h2
+      id={titleId}
       data-slot="alert-dialog-title"
       className={cn("font-serif text-xl leading-snug", className)}
       {...props}
@@ -88,8 +99,10 @@ function AlertDialogTitle({ className, ...props }: React.ComponentProps<"h2">) {
 }
 
 function AlertDialogDescription({ className, ...props }: React.ComponentProps<"p">) {
+  const { descriptionId } = React.useContext(AlertDialogContext);
   return (
     <p
+      id={descriptionId}
       data-slot="alert-dialog-description"
       className={cn("text-sm leading-6 text-muted-foreground", className)}
       {...props}

@@ -1,7 +1,7 @@
 import { io } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { filterParamValue } from "@/features/anime/lib/filter-core";
+import { filterParamValue, isValidFilterYear } from "@/features/anime/lib/filter-core";
 import { getCurrentSeason, parseSeason } from "@/features/anime/lib/season";
 import { collectionHref } from "@/lib/routes";
 
@@ -11,7 +11,7 @@ import { SeasonalDefault } from "./seasonal-default";
 import type { AnimeFilters } from "@/features/anime/types/anime";
 
 function parseSeasonYear(value?: string): string | undefined {
-  return value !== undefined && /^\d{4}$/.test(value) ? value : undefined;
+  return value !== undefined && isValidFilterYear(value) ? value : undefined;
 }
 
 export async function SeasonalResults({

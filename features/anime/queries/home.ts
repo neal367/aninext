@@ -2,6 +2,7 @@ import "server-only";
 import { cacheTag, cacheLife } from "next/cache";
 
 import { ANIME_CACHE } from "../anime-cache";
+import { isAdultAiringGenres } from "../lib/airing";
 import { compact } from "../lib/anime-nodes";
 import { homeFeedResponseSchema } from "../lib/anime-schemas";
 import { MEDIA_CARD_FIELDS, MEDIA_SUMMARY_FIELDS, trimCardList, readAniList } from "./shared";
@@ -127,7 +128,9 @@ export async function getHomeFeed(
     top100: trimCardList(parsed.top100.media),
     mangaTrending: trimCardList(parsed.mangaTrending.media),
     reviews: parsed.reviews.reviews,
-    airingSchedules: compact(parsed.airing.airingSchedules),
+    airingSchedules: compact(parsed.airing.airingSchedules).filter(
+      (schedule) => schedule.media != null && !isAdultAiringGenres(schedule.media.genres),
+    ),
   };
 }
 

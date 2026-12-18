@@ -11,7 +11,12 @@ import { waitUntil } from "@vercel/functions";
  */
 export function runInBackground(task: Promise<unknown>, onError?: (error: unknown) => void): void {
   const handled = task.catch((error: unknown) => {
-    onError?.(error);
+    try {
+      onError?.(error);
+    } catch {
+      // A failing observer callback must not turn the handled task into a new
+      // unhandled rejection.
+    }
   });
   try {
     waitUntil(handled);

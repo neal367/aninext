@@ -56,186 +56,199 @@ export function AutoScrollList({
     }, ms + 40);
   }, []);
 
-  const attachTrack = useCallback((node: HTMLDivElement | null) => {
-    if (!node) return;
-    trackRef.current = node;
+  const attachTrack = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (!node) return;
+      trackRef.current = node;
 
-    const track = node.querySelector<HTMLElement>("[data-list-track]");
-    const primary = node.querySelector<HTMLElement>('[data-list-group="primary"]');
-    const clone = node.querySelector<HTMLElement>('[data-list-group="clone"]');
+      const track = node.querySelector<HTMLElement>("[data-list-track]");
+      const primary = node.querySelector<HTMLElement>('[data-list-group="primary"]');
+      const clone = node.querySelector<HTMLElement>('[data-list-group="clone"]');
 
-    if (clone) {
-      // Clone rows stay mouse/touch clickable but leave the tab order and
-      // accessibility tree; the original group remains fully reachable.
-      for (const element of clone.querySelectorAll<HTMLElement>(
-        "a[href], button, input, select, textarea, [tabindex]",
-      )) {
-        element.tabIndex = -1;
-      }
-      node.setAttribute("data-scroll-rail-loop", "ready");
-    }
-
-    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-
-    let syncFrame = 0;
-    let animation: Animation | null = null;
-    let animationLoopHeight = 0;
-
-    const clearTransformMode = () => {
-      node.removeAttribute("data-scroll-rail-mode");
-      if (track) track.style.transform = "";
-    };
-
-    const cancelAnimation = () => {
-      if (animation) {
-        animation.cancel();
-        animation = null;
-        animationLoopHeight = 0;
-      }
-      loopAnimationRef.current = null;
-      clearTransformMode();
-    };
-
-    const canAutoMove = () => {
-      const loopHeight = loopHeightRef.current;
-      return (
-        loopHeight > node.clientHeight + EDGE_THRESHOLD &&
-        !userPausedRef.current &&
-        !pointerHoverRef.current &&
-        !focusInsideRef.current &&
-        !draggingRef.current &&
-        visibleRef.current &&
-        document.visibilityState === "visible" &&
-        performance.now() >= cooldownUntilRef.current &&
-        !motionQuery.matches
-      );
-    };
-
-    const ensureAnimation = (): Animation | null => {
-      if (!track || typeof track.animate !== "function" || motionQuery.matches) return null;
-      const loopHeight = loopHeightRef.current;
-      if (loopHeight <= 0) return null;
-      if (animation && Math.abs(animationLoopHeight - loopHeight) < 0.5) return animation;
-
-      let progress = 0;
-      if (animation) {
-        const previousDuration = (animationLoopHeight / AUTO_SCROLL_SPEED) * 1000;
-        if (previousDuration > 0) {
-          const time = Number(animation.currentTime ?? 0);
-          progress =
-            (((time % previousDuration) + previousDuration) % previousDuration) / previousDuration;
+      if (clone) {
+        // Clone rows stay mouse/touch clickable but leave the tab order and
+        // accessibility tree; the original group remains fully reachable.
+        for (const element of clone.querySelectorAll<HTMLElement>(
+          "a[href], button, input, select, textarea, [tabindex]",
+        )) {
+          element.tabIndex = -1;
         }
-        animation.cancel();
-        animation = null;
+        node.setAttribute("data-scroll-rail-loop", "ready");
       }
 
-      const duration = (loopHeight / AUTO_SCROLL_SPEED) * 1000;
-      animation = track.animate(
-        [
-          { transform: "translate3d(0px, 0px, 0px)" },
-          { transform: `translate3d(0px, ${-loopHeight}px, 0px)` },
-        ],
-        { duration, iterations: Infinity, easing: "linear" },
-      );
-      animationLoopHeight = loopHeight;
-      animation.currentTime = progress * duration;
-      loopAnimationRef.current = animation;
-      node.setAttribute("data-scroll-rail-mode", "transform");
-      return animation;
-    };
+      const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-    const stopLoop = () => {
-      animation?.pause();
-    };
+      let syncFrame = 0;
+      let animation: Animation | null = null;
+      let animationLoopHeight = 0;
 
-    const startLoop = () => {
-      const active = ensureAnimation();
-      if (!active) {
-        stopLoop();
-        return;
-      }
-      if (active.playState !== "running") active.play();
-    };
+      const clearTransformMode = () => {
+        node.removeAttribute("data-scroll-rail-mode");
+        if (track) track.style.transform = "";
+      };
 
-    const updateLoop = () => {
-      if (canAutoMove()) startLoop();
-      else stopLoop();
-    };
-    updateLoopRef.current = updateLoop;
+      const cancelAnimation = () => {
+        if (animation) {
+          animation.cancel();
+          animation = null;
+          animationLoopHeight = 0;
+        }
+        loopAnimationRef.current = null;
+        clearTransformMode();
+      };
 
-    const sync = () => {
-      const loopHeight = primary?.getBoundingClientRect().height ?? 0;
-      loopHeightRef.current = loopHeight;
-      const over = loopHeight > node.clientHeight + EDGE_THRESHOLD;
-      setOverflowing((current) => (current === over ? current : over));
+      const canAutoMove = () => {
+        const loopHeight = loopHeightRef.current;
+        return (
+          loopHeight > node.clientHeight + EDGE_THRESHOLD &&
+          !userPausedRef.current &&
+          !pointerHoverRef.current &&
+          !focusInsideRef.current &&
+          !draggingRef.current &&
+          visibleRef.current &&
+          document.visibilityState === "visible" &&
+          performance.now() >= cooldownUntilRef.current &&
+          !motionQuery.matches
+        );
+      };
 
-      if (!over || motionQuery.matches) {
-        if (animation) cancelAnimation();
+      const ensureAnimation = (): Animation | null => {
+        if (!track || typeof track.animate !== "function" || motionQuery.matches) return null;
+        const loopHeight = loopHeightRef.current;
+        if (loopHeight <= 0) return null;
+        if (animation && Math.abs(animationLoopHeight - loopHeight) < 0.5) return animation;
+
+        let progress = 0;
+        if (animation) {
+          const previousDuration = (animationLoopHeight / AUTO_SCROLL_SPEED) * 1000;
+          if (previousDuration > 0) {
+            const time = Number(animation.currentTime ?? 0);
+            progress =
+              (((time % previousDuration) + previousDuration) % previousDuration) /
+              previousDuration;
+          }
+          animation.cancel();
+          animation = null;
+        }
+
+        const duration = (loopHeight / AUTO_SCROLL_SPEED) * 1000;
+        animation = track.animate(
+          [
+            { transform: "translate3d(0px, 0px, 0px)" },
+            { transform: `translate3d(0px, ${-loopHeight}px, 0px)` },
+          ],
+          { duration, iterations: Infinity, easing: "linear" },
+        );
+        animationLoopHeight = loopHeight;
+        animation.currentTime = progress * duration;
+        loopAnimationRef.current = animation;
+        node.setAttribute("data-scroll-rail-mode", "transform");
+        return animation;
+      };
+
+      const stopLoop = () => {
+        animation?.pause();
+      };
+
+      const startLoop = () => {
+        const active = ensureAnimation();
+        if (!active) {
+          stopLoop();
+          return;
+        }
+        if (active.playState !== "running") active.play();
+      };
+
+      const updateLoop = () => {
+        if (canAutoMove()) startLoop();
+        else stopLoop();
+      };
+      updateLoopRef.current = updateLoop;
+
+      const sync = () => {
+        const loopHeight = primary?.getBoundingClientRect().height ?? 0;
+        loopHeightRef.current = loopHeight;
+        const over = loopHeight > node.clientHeight + EDGE_THRESHOLD;
+        setOverflowing((current) => (current === over ? current : over));
+
+        if (!over || motionQuery.matches) {
+          if (animation) cancelAnimation();
+          updateLoop();
+          return;
+        }
+        if (animation) ensureAnimation();
         updateLoop();
-        return;
+      };
+
+      const schedule = () => {
+        if (syncFrame) return;
+        syncFrame = requestAnimationFrame(() => {
+          syncFrame = 0;
+          sync();
+        });
+      };
+
+      const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
+      observer?.observe(node);
+      if (primary) observer?.observe(primary);
+
+      const intersection =
+        typeof IntersectionObserver === "undefined"
+          ? null
+          : new IntersectionObserver(
+              (entries) => {
+                visibleRef.current = entries.some((entry) => entry.isIntersecting);
+                updateLoop();
+              },
+              { rootMargin: "120px" },
+            );
+      if (intersection) {
+        // Let the observer make the first visibility call so an offscreen list
+        // never allocates a transform track/animation.
+        visibleRef.current = false;
+        intersection.observe(node);
+      } else {
+        visibleRef.current = true;
       }
-      if (animation) ensureAnimation();
-      updateLoop();
-    };
 
-    const schedule = () => {
-      if (syncFrame) return;
-      syncFrame = requestAnimationFrame(() => {
-        syncFrame = 0;
-        sync();
-      });
-    };
+      const onVisibilityChange = () => updateLoop();
+      const onMotionChange = () => {
+        if (motionQuery.matches) cancelAnimation();
+        updateLoop();
+      };
+      const onWindowPointerEnd = () => {
+        if (!draggingRef.current) return;
+        draggingRef.current = false;
+        pauseTemporarily(LOOP_RESUME_DELAY);
+      };
 
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
-    observer?.observe(node);
-    if (primary) observer?.observe(primary);
+      document.addEventListener("visibilitychange", onVisibilityChange);
+      motionQuery.addEventListener("change", onMotionChange);
+      window.addEventListener("pointerup", onWindowPointerEnd);
+      window.addEventListener("pointercancel", onWindowPointerEnd);
+      schedule();
 
-    const intersection =
-      typeof IntersectionObserver === "undefined"
-        ? null
-        : new IntersectionObserver(
-            (entries) => {
-              visibleRef.current = entries.some((entry) => entry.isIntersecting);
-              updateLoop();
-            },
-            { rootMargin: "120px" },
-          );
-    if (intersection) {
-      // Let the observer make the first visibility call so an offscreen list
-      // never allocates a transform track/animation.
-      visibleRef.current = false;
-      intersection.observe(node);
-    } else {
-      visibleRef.current = true;
-    }
-
-    const onVisibilityChange = () => updateLoop();
-    const onMotionChange = () => {
-      if (motionQuery.matches) cancelAnimation();
-      updateLoop();
-    };
-
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    motionQuery.addEventListener("change", onMotionChange);
-    schedule();
-
-    return () => {
-      observer?.disconnect();
-      intersection?.disconnect();
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-      motionQuery.removeEventListener("change", onMotionChange);
-      if (syncFrame) cancelAnimationFrame(syncFrame);
-      if (resumeTimerRef.current) {
-        clearTimeout(resumeTimerRef.current);
-        resumeTimerRef.current = null;
-      }
-      cancelAnimation();
-      updateLoopRef.current = null;
-      loopHeightRef.current = 0;
-      if (trackRef.current === node) trackRef.current = null;
-      node.removeAttribute("data-scroll-rail-loop");
-    };
-  }, []);
+      return () => {
+        observer?.disconnect();
+        intersection?.disconnect();
+        document.removeEventListener("visibilitychange", onVisibilityChange);
+        motionQuery.removeEventListener("change", onMotionChange);
+        window.removeEventListener("pointerup", onWindowPointerEnd);
+        window.removeEventListener("pointercancel", onWindowPointerEnd);
+        if (syncFrame) cancelAnimationFrame(syncFrame);
+        if (resumeTimerRef.current) {
+          clearTimeout(resumeTimerRef.current);
+          resumeTimerRef.current = null;
+        }
+        cancelAnimation();
+        updateLoopRef.current = null;
+        loopHeightRef.current = 0;
+        if (trackRef.current === node) trackRef.current = null;
+        node.removeAttribute("data-scroll-rail-loop");
+      };
+    },
+    [pauseTemporarily],
+  );
 
   function togglePause() {
     userPausedRef.current = !userPausedRef.current;

@@ -50,4 +50,24 @@ describe("pending search", () => {
   test("falls back to empty when there is no pending value or window", () => {
     expect(currentSearch()).toBe("");
   });
+
+  test("does not carry a pending query across a pathname change", () => {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, "window");
+    const location = { pathname: "/anime/trending", search: "?genre=Action" };
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      value: { location },
+    });
+    try {
+      rememberSearch("genre=Action&format=TV");
+      location.pathname = "/anime/popular";
+      location.search = "?genre=Action";
+
+      expect(currentSearch()).toBe("?genre=Action");
+      expect(currentSearch()).toBe("?genre=Action");
+    } finally {
+      if (descriptor) Object.defineProperty(globalThis, "window", descriptor);
+      else delete (globalThis as { window?: unknown }).window;
+    }
+  });
 });

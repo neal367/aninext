@@ -21,6 +21,21 @@ describe("runInBackground", () => {
     expect((observed as Error).message).toBe("mirror failed");
   });
 
+  test("swallows errors thrown by the error callback", async () => {
+    let settled = false;
+    runInBackground(
+      Promise.reject(new Error("mirror failed")).finally(() => {
+        settled = true;
+      }),
+      () => {
+        throw new Error("observer exploded");
+      },
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(settled).toBe(true);
+  });
+
   test("accepts resolving tasks silently", async () => {
     let called = false;
     runInBackground(Promise.resolve("ok"), () => {

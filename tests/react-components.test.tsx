@@ -1,6 +1,15 @@
-import { afterEach, beforeAll, describe, expect, test } from "bun:test";
+import { afterEach, beforeAll, describe, expect, jest, test } from "bun:test";
 
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
 import { ErrorBoundary, InlineErrorBoundary } from "@/components/ui/error-boundary";
+import { Sheet, SheetTrigger } from "@/components/ui/sheet";
+import { AdultContentFilter } from "@/features/anime/components/browse/adult-content-filter";
 import { CollectionNav } from "@/features/anime/components/browse/collection-nav";
 import { AnimeCharacters } from "@/features/anime/components/detail/anime-characters";
 import { AnimeRecommendations } from "@/features/anime/components/detail/anime-recommendations";
@@ -190,6 +199,27 @@ describe("StaffCredits", () => {
     }
   });
 
+  test("deduplicates character morph names across duplicate voice edges", () => {
+    const originalError = console.error;
+    const errors: string[] = [];
+    console.error = (...args: unknown[]) => {
+      errors.push(args.map(String).join(" "));
+    };
+    try {
+      const character = { id: 40, name: { full: "Monkey D. Luffy" } };
+      const edge = (mediaId: number): StaffVoiceEdge => ({
+        characters: [character],
+        node: { id: mediaId, title: { english: `Voice work ${mediaId}` }, coverImage: {} },
+      });
+      const { container } = rtl.render(<StaffCredits voice={[edge(1), edge(2)]} production={[]} />);
+
+      expect(container.querySelectorAll('a[href*="/character/40"]')).toHaveLength(2);
+      expect(errors.filter((message) => message.includes("same name"))).toEqual([]);
+    } finally {
+      console.error = originalError;
+    }
+  });
+
   test("keeps 32px character chips on the medium image tier", () => {
     const base: StaffVoiceEdge = {
       characters: [
@@ -352,6 +382,45 @@ describe("card image preload hints", () => {
     expect(link?.getAttribute("data-preload-images-on-press")).toBe(media.bannerImage);
   });
 
+  test("HeroCarousel Play resumes autoplay while focus stays on the control", async () => {
+    jest.useFakeTimers();
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = () =>
+      ({
+        matches: false,
+        media: "",
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      }) as MediaQueryList;
+    try {
+      const second: Media = { ...media, id: 22, title: { english: "Second title" } };
+      const { getByRole } = rtl.render(<HeroCarousel items={[media, second]} />);
+      const pause = getByRole("button", { name: "Pause slideshow" });
+      rtl.act(() => {
+        rtl.fireEvent.focus(pause);
+      });
+      rtl.act(() => {
+        rtl.fireEvent.click(pause);
+      });
+      rtl.act(() => {
+        rtl.fireEvent.click(getByRole("button", { name: "Play slideshow" }));
+      });
+      rtl.act(() => {
+        jest.advanceTimersByTime(9_000);
+      });
+      expect(getByRole("button", { name: "Go to slide 2" }).getAttribute("aria-current")).toBe(
+        "true",
+      );
+    } finally {
+      window.matchMedia = originalMatchMedia;
+      jest.useRealTimers();
+    }
+  });
+
   test("HeroCarousel transitions without combining preload and lazy loading", () => {
     const second: Media = { ...media, id: 22, title: { english: "Second title" } };
     const matchMedia = () =>
@@ -378,6 +447,47 @@ describe("card image preload hints", () => {
     } finally {
       window.matchMedia = originalMatchMedia;
     }
+  });
+});
+
+describe("Accessible filter controls", () => {
+  test("labels the adult-content switch with its visible text", () => {
+    const { getByRole } = rtl.render(
+      <AdultContentFilter enabled={false} open onOpenChange={() => {}} onChange={() => {}} />,
+    );
+    expect(getByRole("switch", { name: "Include mature titles" })).toBeTruthy();
+  });
+
+  test("connects the alert dialog to its title and description", () => {
+    const { getByRole, container } = rtl.render(
+      <AlertDialog open={false} onOpenChange={() => {}}>
+        <AlertDialogContent>
+          <AlertDialogTitle>Age confirmation</AlertDialogTitle>
+          <AlertDialogDescription>Confirm you are 18 or older.</AlertDialogDescription>
+        </AlertDialogContent>
+      </AlertDialog>,
+    );
+    const dialog = getByRole("dialog", { hidden: true });
+    const titleId = dialog.getAttribute("aria-labelledby");
+    const descriptionId = dialog.getAttribute("aria-describedby");
+    expect(titleId).toBeTruthy();
+    expect(descriptionId).toBeTruthy();
+    expect(container.querySelector(`[id="${titleId}"]`)?.textContent).toBe("Age confirmation");
+    expect(container.querySelector(`[id="${descriptionId}"]`)?.textContent).toContain(
+      "18 or older",
+    );
+  });
+
+  test("forwards trigger props to a rendered Sheet trigger element", () => {
+    const { getByRole } = rtl.render(
+      <Sheet open={false} onOpenChange={() => {}}>
+        <SheetTrigger render={<Button />} aria-label="Open filters">
+          Filters
+        </SheetTrigger>
+      </Sheet>,
+    );
+    const trigger = getByRole("button", { name: "Open filters" });
+    expect(trigger.textContent).toContain("Filters");
   });
 });
 

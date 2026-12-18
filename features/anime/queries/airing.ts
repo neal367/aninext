@@ -79,7 +79,7 @@ const AIRING_CALENDAR_FIELDS = `
   airingSchedules(airingAt_greater: $start, airingAt_lesser: $end, sort: [TIME]) {
     episode
     airingAt
-    media { id title { romaji english userPreferred } }
+    media { id title { romaji english userPreferred } genres }
   }
 `;
 
@@ -182,7 +182,11 @@ async function fetchCalendarBatch(
   });
   const items: AiringCalendarItem[] = [];
   for (const page of [parsed.p0, parsed.p1, parsed.p2]) {
-    items.push(...compact(page.airingSchedules));
+    items.push(
+      ...compact(page.airingSchedules).filter(
+        (schedule) => schedule.media && !isAdultAiringGenres(schedule.media.genres),
+      ),
+    );
     if (!page.pageInfo.hasNextPage) return { items, hasNextPage: false };
   }
   return { items, hasNextPage: true };
@@ -199,7 +203,9 @@ async function fetchCalendarPage(
     page,
   });
   return {
-    items: compact(parsed.Page.airingSchedules),
+    items: compact(parsed.Page.airingSchedules).filter(
+      (schedule) => schedule.media && !isAdultAiringGenres(schedule.media.genres),
+    ),
     hasNextPage: parsed.Page.pageInfo.hasNextPage,
   };
 }
@@ -335,12 +341,6 @@ export async function getAiringWeek(
   schedules: Record<string, AiringScheduleNode[]>;
 }> {
   "use cache: remote";
-  // The *derived* slice is cached, not just the raw week it is built from: the
-  // day bucketing and the per-day counts depend on the visitor offset, so
-  // recomputing them per request was this file's one read outside the contract.
-  cacheTag(ANIME_CACHE.all, ANIME_CACHE.airingWeek(day, offsetMinutes ?? -1));
-  cacheLife("airing");
-
   const safeOffset = normalizeOffset(offsetMinutes);
   // ISO dates compare lexicographically = chronologically.
   const anchor = day >= today && day <= addDays(today, 6) ? today : day;
@@ -352,11 +352,24 @@ export async function getAiringWeek(
   // UTC day with one day of padding covers the full local week for every
   // offset (+-14h), so all visitors share the cached week.
   const windowStartDate = calendarDayToUtc(addDays(anchor, -1));
+  const windowStart = windowStartDate ? Math.floor(windowStartDate.getTime() / 1000) : 0;
+  const selectedBounds = getAiringDayBounds(day, safeOffset);
+  // The *derived* slice is cached, not just the raw week it is built from: the
+  // day bucketing and the per-day counts depend on the visitor offset, so
+  // recomputing them per request was this file's one read outside the contract.
+  // Include the tags of every underlying cached read so invalidating a week or
+  // day source also refreshes this derived entry.
+  cacheTag(
+    ANIME_CACHE.all,
+    ANIME_CACHE.airingWeek(day, offsetMinutes ?? -1),
+    ANIME_CACHE.airingWeekItems(windowStart),
+    ...(selectedBounds ? [ANIME_CACHE.airingDayItems(selectedBounds.start)] : []),
+  );
+  cacheLife("airing");
+
   if (!windowStartDate) {
     return { days: days.map((d) => ({ day: d, count: 0 })), schedules: {} };
   }
-  const windowStart = Math.floor(windowStartDate.getTime() / 1000);
-  const selectedBounds = getAiringDayBounds(day, safeOffset);
   const [weekCounts, daySchedules] = await Promise.all([
     getAiringWeekCounts(windowStart, windowStart + 86400 * 9),
     selectedBounds
@@ -377,14 +390,16 @@ export async function getAiringWeek(
     if (idx >= 0) counts[idx] = (counts[idx] ?? 0) + 1;
   }
 
+  const filteredDaySchedules = daySchedules.filter(
+    (schedule) => schedule.media && !isAdultAiringGenres(schedule.media.genres),
+  );
   const selectedIndex = days.indexOf(day);
   if (selectedIndex >= 0 && selectedBounds) {
     // The selected day comes from its own light fetch, so its count and rows
-    // stay exact even when the week roll-up hit its page cap.
-    counts[selectedIndex] = daySchedules.filter(
-      (schedule) => schedule.media && !isAdultAiringGenres(schedule.media.genres),
-    ).length;
-    schedules[day] = daySchedules;
+    // stay exact even when the week roll-up hit its page cap. Adult/null-media
+    // rows are dropped here once so the cached slice is safe for every consumer.
+    counts[selectedIndex] = filteredDaySchedules.length;
+    schedules[day] = filteredDaySchedules;
   }
 
   for (const d of days) schedules[d] ??= [];

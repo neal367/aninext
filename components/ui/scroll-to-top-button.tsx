@@ -33,7 +33,13 @@ function ScrollToTopButtonContent() {
   // a stale visible button for one frame after remounting on a new route.
   const trackRef = useCallback((_node: HTMLButtonElement | null) => {
     if (!_node) return;
-    const update = () => setVisible(window.scrollY > SHOW_AFTER_PX);
+    const button = _node;
+    const update = () => {
+      const nextVisible = window.scrollY > SHOW_AFTER_PX;
+      // Hiding must never leave keyboard focus on an aria-hidden control.
+      if (!nextVisible && document.activeElement === button) button.blur();
+      setVisible(nextVisible);
+    };
     const unsubscribe = subscribeWindowScroll(update);
     update();
     return unsubscribe;

@@ -24,9 +24,9 @@ export function rememberSuccessfulResponse(key: string, data: unknown) {
 }
 
 function canServeStale(error: unknown): boolean {
-  if (!(error instanceof AniListError)) return true;
+  if (!(error instanceof AniListError)) return false;
   // A wrong query or a missing id will fail identically every time; stale data
-  // cannot make it correct.
+  // cannot make it correct. Unknown errors are bugs, not transient failures.
   if (error.kind === "graphql") return false;
   if (error.kind === "network" && error.status === 404) return false;
   return true;

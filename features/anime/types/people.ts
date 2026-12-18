@@ -30,7 +30,7 @@ export const STAFF_LANGUAGES: readonly StaffLanguage[] = [
 export interface VoiceActorCredit {
   id: number;
   name: { full: string };
-  image: { medium: string; large?: string | undefined };
+  image: { medium?: string | undefined; large?: string | undefined };
 }
 
 export interface CharacterEdge {
@@ -40,7 +40,7 @@ export interface CharacterEdge {
   node: {
     id: number;
     name: { full: string };
-    image: { medium: string; large?: string | undefined };
+    image: { medium?: string | undefined; large?: string | undefined };
   };
 }
 
@@ -49,7 +49,7 @@ export interface StaffEdge {
   node: {
     id: number;
     name: { full: string };
-    image: { medium: string; large?: string | undefined };
+    image: { medium?: string | undefined; large?: string | undefined };
   };
 }
 

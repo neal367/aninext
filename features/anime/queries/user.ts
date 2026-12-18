@@ -121,9 +121,13 @@ function toUserStats(stats: UserStats): UserStats {
 }
 
 export async function getUserProfile(name: string): Promise<UserProfile | null> {
-  "use cache: remote";
   const key = normalizeUserName(name);
   if (!key) return null;
+  return getUserProfileCached(key);
+}
+
+async function getUserProfileCached(key: string): Promise<UserProfile | null> {
+  "use cache: remote";
   cacheTag(
     ANIME_CACHE.all,
     ANIME_CACHE.user(key),
@@ -179,9 +183,13 @@ const USER_ID_QUERY = `
 
 /** Slug-to-id lookup for pages (like activity) that only need the user id. */
 export async function getUserId(name: string): Promise<{ id: number; name: string } | null> {
-  "use cache: remote";
   const key = normalizeUserName(name);
   if (!key) return null;
+  return getUserIdCached(key);
+}
+
+async function getUserIdCached(key: string): Promise<{ id: number; name: string } | null> {
+  "use cache: remote";
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.user(key));
   cacheLife("detail");
 
@@ -257,13 +265,28 @@ export async function getUserListBundle(
   perPage = 25,
   sort: MediaListSort = "UPDATED_TIME_DESC",
 ): Promise<UserListBundle> {
-  "use cache: remote";
   const key = normalizeUserName(name);
   const empty: UserListBundle = {
     list: { entries: [], pageInfo: { total: 0, hasNextPage: false } },
     customLists: { anime: [], manga: [] },
   };
   if (!key) return empty;
+  return getUserListBundleCached(key, type, status, page, perPage, sort);
+}
+
+async function getUserListBundleCached(
+  key: string,
+  type: MediaType,
+  status: MediaListStatus,
+  page: number,
+  perPage: number,
+  sort: MediaListSort,
+): Promise<UserListBundle> {
+  "use cache: remote";
+  const empty: UserListBundle = {
+    list: { entries: [], pageInfo: { total: 0, hasNextPage: false } },
+    customLists: { anime: [], manga: [] },
+  };
   cacheTag(
     ANIME_CACHE.all,
     ANIME_CACHE.user(key),
@@ -425,11 +448,22 @@ export async function getUserFavouritesPage(
   name: string,
   page: number,
 ): Promise<UserFavouritesPage | null> {
-  "use cache: remote";
   const key = normalizeUserName(name);
   if (!key) return null;
   const currentPage = Number.isSafeInteger(page) && page > 0 ? page : 1;
-  cacheTag(ANIME_CACHE.all, ANIME_CACHE.userFavouritesPage(key, currentPage));
+  return getUserFavouritesPageCached(key, currentPage);
+}
+
+async function getUserFavouritesPageCached(
+  key: string,
+  currentPage: number,
+): Promise<UserFavouritesPage | null> {
+  "use cache: remote";
+  cacheTag(
+    ANIME_CACHE.all,
+    ANIME_CACHE.user(key),
+    ANIME_CACHE.userFavouritesPage(key, currentPage),
+  );
   cacheLife("detail");
 
   try {

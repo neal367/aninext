@@ -16,10 +16,10 @@ afterEach(() => {
   rtl.cleanup();
 });
 
-function stubMatchMedia(): () => void {
+function stubMatchMedia(matches = false): () => void {
   const original = window.matchMedia;
   window.matchMedia = (() => ({
-    matches: false,
+    matches,
     media: "",
     onchange: null,
     addEventListener: () => {},
@@ -213,6 +213,28 @@ describe("ScrollRail", () => {
       expect(clone?.getAttribute("aria-hidden")).toBe("true");
       expect(clone?.querySelector("button")?.tabIndex).toBe(-1);
     } finally {
+      restoreMatchMedia();
+    }
+  });
+
+  test("auto-loop falls back to manual arrows when reduced motion disables the transform", async () => {
+    const restoreMatchMedia = stubMatchMedia(true);
+    const env = stubLoopLayout(true);
+    try {
+      const { getByRole } = rtl.render(
+        <ScrollRail label="Loop rail" autoLoop>
+          <button type="button">one</button>
+        </ScrollRail>,
+      );
+      const region = getByRole("region", { name: "Loop rail" });
+      await rtl.waitFor(() => {
+        expect(getByRole("button", { name: "Scroll Loop rail left" })).toBeTruthy();
+        expect(getByRole("button", { name: "Scroll Loop rail right" })).toBeTruthy();
+      });
+      expect(region.getAttribute("data-scroll-rail-mode")).toBeNull();
+      expect(env.animations).toHaveLength(0);
+    } finally {
+      env.restore();
       restoreMatchMedia();
     }
   });

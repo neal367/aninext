@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDownIcon } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import {
   AlertDialog,
@@ -31,6 +31,7 @@ export function AdultContentFilter({
 }) {
   "use memo";
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const switchLabelId = useId();
 
   return (
     <section className="py-2.5">
@@ -58,8 +59,11 @@ export function AdultContentFilter({
       </button>
       {open && (
         <div className="flex min-h-9 items-center justify-between gap-4 pt-3">
-          <span className="text-xs text-muted-foreground">Include mature titles</span>
+          <span id={switchLabelId} className="text-xs text-muted-foreground">
+            Include mature titles
+          </span>
           <Switch
+            aria-labelledby={switchLabelId}
             checked={enabled}
             disabled={disabled}
             onCheckedChange={(checked: boolean) => {

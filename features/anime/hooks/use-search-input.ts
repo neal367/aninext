@@ -66,10 +66,16 @@ export function useSearchInput({
       return;
     }
     const isOwnLatest = wasPending && committed === requestedRef.current;
+    if (wasPending && !isOwnLatest) {
+      // A navigation from outside this input's edit burst changed the URL;
+      // cancel the queued debounce so it cannot overwrite that navigation.
+      debounced.cancel();
+      requestedRef.current = committed;
+    }
     pendingRef.current = false;
     issuedRef.current.clear();
     if (!isOwnLatest || !focusedRef.current) setValue(committed);
-  }, [committed]);
+  }, [committed, debounced]);
 
   const onChange = useCallback(
     (nextValue: string) => {
@@ -88,6 +94,10 @@ export function useSearchInput({
   const onBlur = useCallback(() => {
     focusedRef.current = false;
     debounced.flush();
+    // Normalize to the trimmed value just submitted. A trailing space that
+    // trims to the already-committed query commits nothing, so without this
+    // the raw text would stay visible indefinitely.
+    setValue(requestedRef.current);
   }, [debounced]);
 
   const onSubmit = useCallback(() => {

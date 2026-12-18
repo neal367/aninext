@@ -264,6 +264,55 @@ describe("useSearchInput", () => {
     unmount();
   });
 
+  test("normalizes trailing whitespace on blur", () => {
+    jest.useFakeTimers();
+    const commit = jest.fn();
+    const { result, unmount } = rtl.renderHook(
+      ({ committed }: { committed: string }) => useSearchInput({ committed, commit, delay: 300 }),
+      { initialProps: { committed: "luffy" } },
+    );
+
+    rtl.act(() => {
+      result.current.onFocus();
+      result.current.onChange("luffy ");
+    });
+    rtl.act(() => {
+      jest.advanceTimersByTime(300);
+    });
+    expect(commit).not.toHaveBeenCalled();
+
+    rtl.act(() => {
+      result.current.onBlur();
+    });
+    expect(result.current.value).toBe("luffy");
+    expect(commit).not.toHaveBeenCalled();
+    unmount();
+  });
+
+  test("cancels a pending debounce when the committed URL changes externally", () => {
+    jest.useFakeTimers();
+    const commit = jest.fn();
+    const { result, rerender, unmount } = rtl.renderHook(
+      ({ committed }: { committed: string }) => useSearchInput({ committed, commit, delay: 300 }),
+      { initialProps: { committed: "" } },
+    );
+
+    rtl.act(() => {
+      result.current.onFocus();
+      result.current.onChange("luffy");
+    });
+    rtl.act(() => {
+      rerender({ committed: "zoro" });
+    });
+    expect(result.current.value).toBe("zoro");
+
+    rtl.act(() => {
+      jest.advanceTimersByTime(1_000);
+    });
+    expect(commit).not.toHaveBeenCalled();
+    unmount();
+  });
+
   test("submits immediately, clears immediately, and flushes on blur", () => {
     jest.useFakeTimers();
     const commit = jest.fn();
@@ -359,6 +408,92 @@ describe("useAsyncSearch", () => {
     expect(result.current.status).toBe("ready");
     expect(result.current.result).toBe("LUFFY");
     expect(search).toHaveBeenCalledTimes(2);
+    unmount();
+  });
+
+  test("scopes cached results to the active cache scope", async () => {
+    jest.useFakeTimers();
+    const search = jest.fn(async (query: string) => query);
+    const { result, rerender, unmount } = rtl.renderHook(
+      ({ scope }: { scope: string }) =>
+        useAsyncSearch({
+          search,
+          delay: 300,
+          minLength: 2,
+          cacheSize: 5,
+          cacheScope: scope,
+        }),
+      { initialProps: { scope: "trending" } },
+    );
+
+    rtl.act(() => {
+      result.current.setQuery("lu");
+    });
+    await rtl.act(async () => {
+      jest.advanceTimersByTime(300);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(result.current.result).toBe("lu");
+    expect(search).toHaveBeenCalledTimes(1);
+
+    rerender({ scope: "popular" });
+    rtl.act(() => {
+      result.current.setQuery("lu");
+    });
+    await rtl.act(async () => {
+      jest.advanceTimersByTime(300);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(search).toHaveBeenCalledTimes(2);
+    expect(result.current.result).toBe("lu");
+    unmount();
+  });
+
+  test("ignores a resolved result superseded before its transition commits", async () => {
+    jest.useFakeTimers();
+    let resolveLu = (_value: string) => {};
+    let resolveLuffy = (_value: string) => {};
+    const search = jest.fn(
+      (query: string) =>
+        new Promise<string>((resolve) => {
+          if (query === "lu") resolveLu = resolve;
+          else resolveLuffy = resolve;
+        }),
+    );
+    const { result, unmount } = rtl.renderHook(() =>
+      useAsyncSearch({ search, delay: 300, minLength: 2 }),
+    );
+
+    rtl.act(() => {
+      result.current.setQuery("lu");
+    });
+    rtl.act(() => {
+      jest.advanceTimersByTime(300);
+    });
+    expect(search).toHaveBeenCalledWith("lu");
+
+    await rtl.act(async () => {
+      resolveLu("stale result");
+      await Promise.resolve();
+      await Promise.resolve();
+      // The new query runs before the transition carrying the old result can
+      // commit; the old transition must not overwrite this loading state.
+      result.current.setQuery("luffy");
+    });
+    expect(result.current.query).toBe("luffy");
+    expect(result.current.status).toBe("loading");
+    expect(result.current.result).toBeNull();
+
+    await rtl.act(async () => {
+      jest.advanceTimersByTime(300);
+      resolveLuffy("fresh result");
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(result.current.status).toBe("ready");
+    expect(result.current.result).toBe("fresh result");
     unmount();
   });
 

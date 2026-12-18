@@ -189,7 +189,7 @@ export interface AiringScheduleNode {
 export interface AiringCalendarItem {
   episode: number;
   airingAt: number;
-  media?: { id: number; title: MediaTitle } | undefined;
+  media?: { id: number; title: MediaTitle; genres?: string[] | undefined } | undefined;
 }
 
 /** A schedule row whose media passed the null/adult-content filters. */

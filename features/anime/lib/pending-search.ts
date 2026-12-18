@@ -10,32 +10,54 @@
  * the mobile drawer and the active-filter chips all mutate the same value.
  */
 let pendingSearch: string | null = null;
+// The buffer belongs to the route that queued it. A component that streams in
+// on the same route must see it; a route change must never carry it over.
+let pendingPathname: string | null = null;
 // Queries this module has actually sent to the router. An older entry in the
 // chain can commit after a newer edit is queued; it must not clear the newer
 // pending value. A commit from any other navigation must clear all of it.
 const requested = new Set<string>();
 
+function currentPathname(): string | null {
+  return typeof window === "undefined" ? null : window.location.pathname;
+}
+
+function matchesCurrentRoute(): boolean {
+  const pathname = currentPathname();
+  return pathname === null || pendingPathname === null || pendingPathname === pathname;
+}
+
 /** The query string a new edit should start from. */
 export function currentSearch(): string {
-  if (pendingSearch !== null) return pendingSearch;
-  return typeof window === "undefined" ? "" : window.location.search;
+  const pathname = currentPathname();
+  if (pendingSearch !== null) {
+    if (matchesCurrentRoute()) return pendingSearch;
+    forgetSearch();
+  }
+  return pathname === null ? "" : window.location.search;
 }
 
 /** Remember the query passed to the router. */
 export function rememberSearch(query: string): void {
   pendingSearch = query;
+  pendingPathname = currentPathname();
   requested.add(query);
 }
 
 /** Drop remembered state when the route (not just the query) changes. */
 export function forgetSearch(): void {
   pendingSearch = null;
+  pendingPathname = null;
   requested.clear();
 }
 
 /** Drop remembered state once the committed URL matches it. */
 export function clearPendingSearchIfCommitted(searchParams: { toString(): string }): void {
   if (pendingSearch === null) return;
+  if (!matchesCurrentRoute()) {
+    forgetSearch();
+    return;
+  }
   const committed = searchParams.toString();
   if (committed === pendingSearch) {
     pendingSearch = null;

@@ -113,6 +113,7 @@ describe("advanced search params", () => {
     expect(parseSearchParams({ type: "anime", format: "manga" }).format).toBeUndefined();
     expect(parseSearchParams({ type: "manga", format: "MANGA" }).format).toBe("MANGA");
     expect(parseSearchParams({ type: "manga", format: "tv" }).format).toBeUndefined();
+    expect(parseSearchParams({ type: "anime", genre: "sci-fi" }).genre).toBe("Sci-Fi");
   });
 
   test("parses the users type and drops media-only facets from it", () => {

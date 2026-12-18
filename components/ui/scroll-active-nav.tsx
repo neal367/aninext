@@ -19,17 +19,24 @@ export function ScrollActiveNav({
   ...props
 }: Omit<React.ComponentProps<"nav">, "ref">) {
   const ref = useRef<HTMLElement>(null);
+  const lastActiveRef = useRef<HTMLElement | null>(null);
 
   // No dependency array: the server-rendered children update on navigation
   // while this wrapper persists, and the check is a cheap no-op when the
-  // active item is already visible or the row does not overflow. A layout
-  // effect puts a far-right tab in view before the first paint instead of
-  // scrolling the strip visibly after the page appears.
+  // active item was already handled. Tracking the active element keeps an
+  // unrelated parent re-render from snapping away a user's manual strip
+  // scroll. A layout effect puts a far-right tab in view before the first
+  // paint instead of scrolling the strip visibly after the page appears.
   useIsomorphicLayoutEffect(() => {
     const nav = ref.current;
     if (!nav || nav.scrollWidth <= nav.clientWidth + 1) return;
     const active = nav.querySelector<HTMLElement>("[aria-current]");
-    if (!active) return;
+    if (!active) {
+      lastActiveRef.current = null;
+      return;
+    }
+    if (lastActiveRef.current === active) return;
+    lastActiveRef.current = active;
 
     const navRect = nav.getBoundingClientRect();
     const activeRect = active.getBoundingClientRect();

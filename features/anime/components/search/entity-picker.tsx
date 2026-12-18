@@ -35,10 +35,8 @@ export function EntityPicker({
 
   // Resolve the selected entity's display name once (cached server-side).
   useEffect(() => {
-    if (!selectedId) {
-      setSelectedName(null);
-      return;
-    }
+    setSelectedName(null);
+    if (!selectedId) return;
     let cancelled = false;
     const resolve = kind === "studio" ? resolveStudioName : resolveCharacterName;
     void resolve(Number(selectedId))
@@ -65,6 +63,9 @@ export function EntityPicker({
         ? renderStudioOptions(value, pathname, searchParams)
         : renderCharacterOptions(value, pathname, searchParams),
     delay: 300,
+    // Option links snapshot the URL they were rendered for; never reuse a
+    // cached list after the route or query string changes.
+    cacheScope: `${pathname}?${searchParams}`,
     clearWhileLoading: false,
   });
 

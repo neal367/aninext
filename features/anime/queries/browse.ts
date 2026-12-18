@@ -252,13 +252,23 @@ export async function getBrowseCollection(
   if (filters.tag?.length && filters.tagRank !== undefined)
     variables["minimumTagRank"] = filters.tagRank;
   if (filters.provider !== undefined) variables["licensedByIdIn"] = [filters.provider];
+  const startDateGreater: number[] = [];
+  const startDateLesser: number[] = [];
   if (filters.decade !== undefined) {
-    variables["startDateGreater"] = (filters.decade - 1) * 10_000 + 1231;
-    variables["startDateLesser"] = (filters.decade + 10) * 10_000 + 101;
+    startDateGreater.push((filters.decade - 1) * 10_000 + 1231);
+    startDateLesser.push((filters.decade + 10) * 10_000 + 101);
   }
   if (mediaType === "MANGA" && filters.year) {
-    variables["startDateGreater"] = (filters.year - 1) * 10_000 + 1231;
-    variables["startDateLesser"] = (filters.year + 1) * 10_000 + 101;
+    startDateGreater.push((filters.year - 1) * 10_000 + 1231);
+    startDateLesser.push((filters.year + 1) * 10_000 + 101);
+  }
+  if (startDateGreater.length > 0) {
+    const greater = Math.max(...startDateGreater);
+    const lesser = Math.min(...startDateLesser);
+    // Contradictory date bounds can never match a title; skip the origin call.
+    if (greater >= lesser) return { items: [], pageInfo: { total: 0, hasNextPage: false } };
+    variables["startDateGreater"] = greater;
+    variables["startDateLesser"] = lesser;
   }
 
   // A free-text filter is user input too; keep it off the page-read reserve.

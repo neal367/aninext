@@ -32,6 +32,12 @@ describe("airing proxy redirects", () => {
     expect(response?.headers.get("location")).toBe(`https://example.test/airing/${day}`);
   });
 
+  test("carries surviving query params onto the canonical day URL", () => {
+    const day = addDays(today, 2);
+    const response = proxy(request(`/airing?day=${day}&format=tv`));
+    expect(response?.headers.get("location")).toBe(`https://example.test/airing/${day}?format=tv`);
+  });
+
   test("redirects invalid and out-of-window days to today", () => {
     for (const path of ["/airing/bad", "/airing/1970-01-01", `/airing/${addDays(today, 40)}`]) {
       const response = proxy(request(path));

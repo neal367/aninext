@@ -21,7 +21,13 @@ export interface QueueEntry {
   quotaDeferred?: boolean | undefined;
 }
 
-export type FailureReason = "timeout" | "network" | "outage" | "graphql" | "rate_limited";
+export type FailureReason =
+  | "timeout"
+  | "network"
+  | "outage"
+  | "graphql"
+  | "rate_limited"
+  | "client";
 
 export interface AniListRuntimeState {
   activeRequestCount: number;

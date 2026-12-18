@@ -12,6 +12,11 @@ export interface AsyncSearchOptions<T> {
   minLength?: number;
   /** Keep this many recent successful results, keyed case-insensitively. */
   cacheSize?: number;
+  /**
+   * Namespace for cached results. Cached values that embed caller URL state
+   * (e.g. server-rendered links) must change scope when that state changes.
+   */
+  cacheScope?: string | undefined;
   /** Block retries for this long after a failure instead of hammering upstream. */
   cooldownMs?: number;
   /** Clear the previous result as soon as a new request starts (default true). */
@@ -39,6 +44,7 @@ export function useAsyncSearch<T>({
   delay,
   minLength = 1,
   cacheSize = 0,
+  cacheScope = "",
   cooldownMs = 0,
   clearWhileLoading = true,
 }: AsyncSearchOptions<T>): AsyncSearchController<T> {
@@ -86,13 +92,16 @@ export function useAsyncSearch<T>({
         return;
       }
 
-      const cacheKey = trimmed.toLowerCase();
+      const cacheKey = `${cacheScope}\u0000${trimmed.toLowerCase()}`;
       if (cacheSize > 0 && cacheRef.current.has(cacheKey)) {
+        const cached = cacheRef.current.get(cacheKey) as T;
         // The query field stays urgent while the result swap runs in a
-        // Transition, so surrounding ViewTransitions can crossfade it.
+        // Transition, so surrounding ViewTransitions can crossfade it. The
+        // request-id guard inside the updater keeps a superseded transition
+        // from committing stale state after a newer query or reset.
         startTransition(() => {
-          setResult(cacheRef.current.get(cacheKey) as T);
-          setStatus("ready");
+          setResult((current) => (requestIdRef.current === requestId ? cached : current));
+          setStatus((current) => (requestIdRef.current === requestId ? "ready" : current));
         });
         return;
       }
@@ -121,21 +130,21 @@ export function useAsyncSearch<T>({
               cache.set(cacheKey, value);
             }
             startTransition(() => {
-              setResult(value);
-              setStatus("ready");
+              setResult((current) => (requestIdRef.current === requestId ? value : current));
+              setStatus((current) => (requestIdRef.current === requestId ? "ready" : current));
             });
           } catch {
             if (requestIdRef.current !== requestId) return;
             if (cooldownMs > 0) cooldownUntilRef.current = Date.now() + cooldownMs;
             startTransition(() => {
-              setResult(null);
-              setStatus("error");
+              setResult((current) => (requestIdRef.current === requestId ? null : current));
+              setStatus((current) => (requestIdRef.current === requestId ? "error" : current));
             });
           }
         })();
       }, delay);
     },
-    [cacheSize, clearTimer, clearWhileLoading, cooldownMs, delay, minLength, search],
+    [cacheScope, cacheSize, clearTimer, clearWhileLoading, cooldownMs, delay, minLength, search],
   );
 
   return { query, result, status, setQuery, reset };

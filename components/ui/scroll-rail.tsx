@@ -49,6 +49,7 @@ export function ScrollRail({
   const [canPrev, setCanPrev] = useState(false);
   const [canNext, setCanNext] = useState(false);
   const [autoPaused, setAutoPaused] = useState(false);
+  const [motionReduced, setMotionReduced] = useState(false);
   const overflowing = canPrev || canNext;
 
   const userPausedRef = useRef(false);
@@ -117,6 +118,7 @@ export function ScrollRail({
       }
 
       const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+      setMotionReduced(motionQuery.matches);
 
       let animation: Animation | null = null;
       let animationLoopWidth = 0;
@@ -281,8 +283,18 @@ export function ScrollRail({
 
       const onVisibilityChange = () => updateLoop();
       const onMotionChange = () => {
+        setMotionReduced(motionQuery.matches);
         if (motionQuery.matches) cancelAnimation();
         updateLoop();
+      };
+      const onWindowPointerEnd = (event: PointerEvent) => {
+        const drag = dragRef.current;
+        if (!drag || drag.pointerId !== event.pointerId) return;
+        dragRef.current = null;
+        const wasDragging = draggingRef.current;
+        draggingRef.current = false;
+        if (wasDragging) pauseAutoTemporarily(LOOP_RESUME_DELAY);
+        else updateLoopRef.current?.();
       };
       const onWheel = (event: WheelEvent) => {
         if (
@@ -300,6 +312,8 @@ export function ScrollRail({
 
       document.addEventListener("visibilitychange", onVisibilityChange);
       motionQuery.addEventListener("change", onMotionChange);
+      window.addEventListener("pointerup", onWindowPointerEnd);
+      window.addEventListener("pointercancel", onWindowPointerEnd);
       if (!autoLoop) node.addEventListener("scroll", schedule, { passive: true });
       node.addEventListener("wheel", onWheel, { passive: false });
       schedule();
@@ -309,6 +323,8 @@ export function ScrollRail({
         intersection?.disconnect();
         document.removeEventListener("visibilitychange", onVisibilityChange);
         motionQuery.removeEventListener("change", onMotionChange);
+        window.removeEventListener("pointerup", onWindowPointerEnd);
+        window.removeEventListener("pointercancel", onWindowPointerEnd);
         if (!autoLoop) node.removeEventListener("scroll", schedule);
         node.removeEventListener("wheel", onWheel);
         if (syncFrame) cancelAnimationFrame(syncFrame);
@@ -329,7 +345,7 @@ export function ScrollRail({
         }
       };
     },
-    [autoLoop, nudgeLoop],
+    [autoLoop, nudgeLoop, pauseAutoTemporarily],
   );
 
   function scrollPage(direction: -1 | 1) {
@@ -469,6 +485,10 @@ export function ScrollRail({
       }
     : {};
 
+  // With reduced motion the transform track is disabled, so the rail falls
+  // back to native overflow scrolling and needs the same pointer affordances
+  // as a manual rail (a horizontal wheel alone cannot drive it).
+  const showScrollButtons = !autoLoop || motionReduced;
   const railContent = autoLoop ? (
     <div data-rail-track className="flex w-max">
       <div data-rail-group="primary" className="flex shrink-0 gap-4 pr-4 sm:gap-5 sm:pr-5">
@@ -536,7 +556,7 @@ export function ScrollRail({
           )}
         />
 
-        {!autoLoop && canPrev && (
+        {showScrollButtons && canPrev && (
           <button
             type="button"
             aria-label={`Scroll ${label} left`}
@@ -546,7 +566,7 @@ export function ScrollRail({
             <ChevronLeftIcon aria-hidden="true" className="size-4" />
           </button>
         )}
-        {!autoLoop && canNext && (
+        {showScrollButtons && canNext && (
           <button
             type="button"
             aria-label={`Scroll ${label} right`}

@@ -21,12 +21,15 @@ function slideImage(item: Media): string | undefined {
 export function HeroCarousel({ items }: { items: Media[] }) {
   "use memo";
   const [current, setCurrent] = useState(0);
-  const [isPlaying, setIsPlaying] = useState(true);
+  const [playing, setPlaying] = useState(true);
   // Hovering (or focusing) the hero pauses rotation so the current title can
   // actually be read and clicked; leaving resumes without touching the
-  // visitor's own play/pause choice.
+  // visitor's own play/pause choice. Keep the two sources separate so the
+  // pointer leaving does not unpause a control that still has keyboard focus,
+  // and let an explicit Play press clear both.
   const [hoverPaused, setHoverPaused] = useState(false);
-  const effectivePlaying = isPlaying && !hoverPaused;
+  const [focusPaused, setFocusPaused] = useState(false);
+  const effectivePlaying = playing && !hoverPaused && !focusPaused;
   const reducedMotion = usePrefersReducedMotion();
   // Only the current slide and the one fading out keep an <Image> mounted.
   // Previously all five slides rendered at once, so all five banner-sized
@@ -62,15 +65,15 @@ export function HeroCarousel({ items }: { items: Media[] }) {
   const remainingRef = useRef(AUTOPLAY_INTERVAL);
   const startedAtRef = useRef<number | null>(null);
   const lastSlideRef = useRef(activeIndex);
-  const lastPlayingRef = useRef(isPlaying);
+  const lastPlayingRef = useRef(playing);
 
   // Autoplay runs unless the visitor pauses it. prefers-reduced-motion drops the
   // cinematic zoom below, but it must not silently stop the slideshow: the
   // control still said "Pause", so the carousel just looked broken.
   useEffect(() => {
-    if (lastSlideRef.current !== activeIndex || lastPlayingRef.current !== isPlaying) {
+    if (lastSlideRef.current !== activeIndex || lastPlayingRef.current !== playing) {
       lastSlideRef.current = activeIndex;
-      lastPlayingRef.current = isPlaying;
+      lastPlayingRef.current = playing;
       remainingRef.current = AUTOPLAY_INTERVAL;
       startedAtRef.current = null;
     }
@@ -88,7 +91,7 @@ export function HeroCarousel({ items }: { items: Media[] }) {
         startedAtRef.current = null;
       }
     };
-  }, [activeIndex, effectivePlaying, isPlaying, len, next]);
+  }, [activeIndex, effectivePlaying, playing, len, next]);
 
   // A refreshed hero list can be shorter than the old one; do not leave the
   // counter and autoplay index pointing past the new last slide.
@@ -195,8 +198,15 @@ export function HeroCarousel({ items }: { items: Media[] }) {
         isDragging.current = false;
         dragStartX.current = null;
       }}
-      onFocus={() => setHoverPaused(true)}
-      onBlur={() => setHoverPaused(false)}
+      onFocus={() => setFocusPaused(true)}
+      onBlur={(event) => {
+        if (
+          event.relatedTarget instanceof Node &&
+          event.currentTarget.contains(event.relatedTarget)
+        )
+          return;
+        setFocusPaused(false);
+      }}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
       onMouseDown={handleMouseDown}
@@ -259,12 +269,21 @@ export function HeroCarousel({ items }: { items: Media[] }) {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setIsPlaying((value) => !value)}
+              onClick={() => {
+                if (!playing) {
+                  // An explicit Play wins over the passive hover/focus pause
+                  // still in effect while the pointer or keyboard focus stays
+                  // on this control bar.
+                  setHoverPaused(false);
+                  setFocusPaused(false);
+                }
+                setPlaying((value) => !value);
+              }}
               className="flex size-10 items-center justify-center rounded-full border border-white/20 text-white/80 transition-colors hover:border-white/50 hover:text-white focus-ring"
-              aria-label={isPlaying ? "Pause slideshow" : "Play slideshow"}
-              aria-pressed={isPlaying}
+              aria-label={playing ? "Pause slideshow" : "Play slideshow"}
+              aria-pressed={playing}
             >
-              {isPlaying ? (
+              {playing ? (
                 <PauseIcon className="size-3 fill-current" />
               ) : (
                 <PlayIcon className="ml-0.5 size-3 fill-current" />
@@ -315,7 +334,7 @@ export function HeroCarousel({ items }: { items: Media[] }) {
                       // Restart the bar whenever the slide or play state changes,
                       // matching the timer that was just (re)scheduled. Hover
                       // pause/resume keeps this node and pauses the animation.
-                      key={`${activeIndex}:${isPlaying}`}
+                      key={`${activeIndex}:${playing}`}
                       className={`absolute left-0 top-1/2 h-px -translate-y-1/2 bg-signal ${
                         reducedMotion ? "" : "animate-carousel-progress"
                       }`}

@@ -407,6 +407,16 @@ describe("anilistFetch — error taxonomy", () => {
     expect(error.message).toContain("empty response");
   });
 
+  test("a 200 response with a non-object JSON body becomes a typed network error", async () => {
+    const client = await freshClient();
+    stubFetch([() => new Response("null", { status: 200 })]);
+
+    const error = await captureError(settle(client.anilistFetch("q", {}, 0)));
+
+    expect(error.kind).toBe("network");
+    expect(error.status).toBe(200);
+  });
+
   test("an unexpected 4xx becomes a network error", async () => {
     const client = await freshClient();
     stubFetch([() => new Response("nope", { status: 418 })]);
@@ -883,6 +893,45 @@ describe("anilistFetch — circuit breaker", () => {
     }
     // The twelfth failure opened the breaker; the waiting request never left.
     expect(stub.count).toBe(12);
+  });
+
+  test("GraphQL errors do not trip the availability circuit", async () => {
+    const client = await freshClient();
+    const responders = Array.from(
+      { length: 12 },
+      () => () =>
+        new Response(JSON.stringify({ errors: [{ message: "Invalid field" }] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+    );
+    responders.push(ok({ healthy: true }));
+    const stub = stubFetch(responders);
+
+    for (let i = 0; i < 12; i += 1) {
+      const error = await captureError(settle(client.anilistFetch(`bad-${i}`, {}, 0)));
+      expect(error.kind).toBe("graphql");
+    }
+    expect(await settle(client.anilistFetch("healthy", {}, 0))).toEqual({ healthy: true });
+    expect(stub.count).toBe(13);
+  });
+
+  test("ordinary 4xx responses do not trip the availability circuit", async () => {
+    const client = await freshClient();
+    const responders = Array.from(
+      { length: 12 },
+      () => () => new Response("missing", { status: 404 }),
+    );
+    responders.push(ok({ healthy: true }));
+    const stub = stubFetch(responders);
+
+    for (let i = 0; i < 12; i += 1) {
+      const error = await captureError(settle(client.anilistFetch(`missing-${i}`, {}, 0)));
+      expect(error.kind).toBe("network");
+      expect(error.status).toBe(404);
+    }
+    expect(await settle(client.anilistFetch("healthy", {}, 0))).toEqual({ healthy: true });
+    expect(stub.count).toBe(13);
   });
 });
 

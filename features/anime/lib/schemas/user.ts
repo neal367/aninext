@@ -33,8 +33,10 @@ const MEDIA_LIST_STATUSES: readonly string[] = [
   "REPEATING",
 ];
 
-export const mediaListStatus = type("string").pipe((value): MediaListStatus => {
-  return MEDIA_LIST_STATUSES.includes(value) ? (value as MediaListStatus) : "CURRENT";
+export const mediaListStatus = type("string | null").pipe((value): MediaListStatus => {
+  return value !== null && MEDIA_LIST_STATUSES.includes(value)
+    ? (value as MediaListStatus)
+    : "CURRENT";
 });
 
 export const userStatusStat = type({
@@ -211,7 +213,9 @@ export const userListMedia = type({
 export const userListEntry = type({
   id: "number.integer",
   status: mediaListStatus,
-  progress: "number.integer >= 0",
+  progress: type("number | null").pipe((value) =>
+    typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : 0,
+  ),
   "progressVolumes?": optionalNumber,
   "score?": optionalNumber,
   "updatedAt?": optionalNumber,

@@ -10,12 +10,14 @@ import {
   optionalNumber,
   optionalString,
   pageInfo,
+  personName,
   title,
 } from "./shared";
 
 import type {
   CharacterEdge,
   CharacterRoleEdge,
+  StaffEdge,
   StaffLanguage,
   StaffRoleEdge,
   StaffVoiceEdge,
@@ -35,17 +37,20 @@ export const entityMedia = type({
 
 export const entityPerson = type({
   id: "number.integer",
-  name: type({ full: "string" }),
+  name: personName,
 });
 
 export const staffRoleEdge = type({
-  staffRole: "string",
-  node: entityMedia,
+  "staffRole?": optionalString,
+  "node?": entityMedia.or("null"),
+}).pipe((value): StaffRoleEdge | null => {
+  if (!value.node) return null;
+  return { staffRole: value.staffRole ?? "", node: value.node };
 });
 
 export const staffVoiceCharacter = type({
   id: "number.integer",
-  name: type({ full: "string" }),
+  name: personName,
   "image?": type({ "medium?": optionalString, "large?": optionalString })
     .or("null")
     .pipe((value) => value ?? undefined),
@@ -56,7 +61,10 @@ export const staffVoiceEdge = type({
     .array()
     .or("null")
     .pipe((value) => value ?? []),
-  node: entityMedia,
+  "node?": entityMedia.or("null"),
+}).pipe((value): StaffVoiceEdge | null => {
+  if (!value.node) return null;
+  return { characters: value.characters, node: value.node };
 });
 
 export const staffMediaConnection = type({
@@ -81,8 +89,10 @@ export const characterMediaConnection = type({
 
 export const staffProfile = type({
   id: "number.integer",
-  name: type({ full: "string", "native?": optionalString }),
-  image: type({ "large?": optionalString, "medium?": optionalString }),
+  name: personName,
+  image: type({ "large?": optionalString, "medium?": optionalString })
+    .or("null")
+    .pipe((value) => value ?? {}),
   "description?": optionalString,
   "language?": optionalString,
   "primaryOccupations?": type("string[] | null").pipe((value) => value ?? undefined),
@@ -101,7 +111,7 @@ export const staffProfile = type({
 });
 
 export const characterRoleEdge = type({
-  characterRole: "string",
+  "characterRole?": optionalString,
   voiceActors: entityPerson
     .array()
     .or("null")
@@ -110,7 +120,15 @@ export const characterRoleEdge = type({
     .array()
     .or("null")
     .pipe((value) => value ?? []),
-  node: entityMedia,
+  "node?": entityMedia.or("null"),
+}).pipe((value): CharacterRoleEdge | null => {
+  if (!value.node) return null;
+  return {
+    characterRole: value.characterRole ?? "",
+    voiceActors: value.voiceActors,
+    voiceActorsEnglish: value.voiceActorsEnglish,
+    node: value.node,
+  };
 });
 
 export const characterMedia = type({
@@ -126,11 +144,15 @@ export const characterMedia = type({
 export const characterProfile = type({
   id: "number.integer",
   name: type({
-    full: "string",
+    full: type("string | null").pipe((value) => value ?? "Unknown"),
     "native?": optionalString,
     "alternative?": type("string[] | null").pipe((value) => value ?? undefined),
-  }),
-  image: type({ "large?": optionalString, "medium?": optionalString }),
+  })
+    .or("null")
+    .pipe((value) => value ?? { full: "Unknown" }),
+  image: type({ "large?": optionalString, "medium?": optionalString })
+    .or("null")
+    .pipe((value) => value ?? {}),
   "description?": optionalString,
   "gender?": optionalString,
   "dateOfBirth?": fuzzyDate,
@@ -144,7 +166,10 @@ export const characterProfile = type({
 
 export const studioMediaEdge = type({
   isMainStudio: "boolean",
-  node: entityMedia,
+  "node?": entityMedia.or("null"),
+}).pipe((value): StudioMediaEdge | null => {
+  if (!value.node) return null;
+  return { isMainStudio: value.isMainStudio, node: value.node };
 });
 
 export const studioMedia = type({
@@ -186,8 +211,10 @@ export const studioProfileResponseSchema = type({
 
 export const characterPerson = type({
   id: "number.integer",
-  name: type({ full: "string" }),
-  image: type({ medium: "string", "large?": optionalString }),
+  name: personName,
+  image: type({ "medium?": optionalString, "large?": optionalString })
+    .or("null")
+    .pipe((value) => value ?? {}),
 });
 
 export const voiceActorList = characterPerson
@@ -198,7 +225,7 @@ export const voiceActorList = characterPerson
 // One alias per StaffLanguage dub; empty lists stay empty and the cast UI
 // only offers languages that actually have credits on the page.
 export const characterEdge = type({
-  role: "string",
+  "role?": optionalString,
   vaJAPANESE: voiceActorList,
   vaENGLISH: voiceActorList,
   // Optional keys: the detail batch only selects Japanese + English; the
@@ -209,8 +236,9 @@ export const characterEdge = type({
   "vaPORTUGUESE?": voiceActorList,
   "vaFRENCH?": voiceActorList,
   "vaGERMAN?": voiceActorList,
-  node: characterPerson,
-}).pipe((value): CharacterEdge => {
+  "node?": characterPerson.or("null"),
+}).pipe((value): CharacterEdge | null => {
+  if (!value.node) return null;
   const voiceActorsByLanguage: Partial<Record<StaffLanguage, VoiceActorCredit[]>> = {
     JAPANESE: value.vaJAPANESE,
     ENGLISH: value.vaENGLISH,
@@ -221,10 +249,13 @@ export const characterEdge = type({
     FRENCH: value.vaFRENCH ?? [],
     GERMAN: value.vaGERMAN ?? [],
   };
-  return { role: value.role, voiceActorsByLanguage, node: value.node };
+  return { role: value.role ?? "", voiceActorsByLanguage, node: value.node };
 });
 
 export const staffEdge = type({
-  role: "string",
-  node: characterPerson,
+  "role?": optionalString,
+  "node?": characterPerson.or("null"),
+}).pipe((value): StaffEdge | null => {
+  if (!value.node) return null;
+  return { role: value.role ?? "", node: value.node };
 });

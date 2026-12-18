@@ -88,5 +88,6 @@ export function scrollToPage(containerRef: RefObject<HTMLDivElement | null>, pag
   const target = containerRef.current?.querySelector(`[data-page="${page}"]`);
   if (!target) return;
   const top = target.getBoundingClientRect().top + window.scrollY - PAGINATION_HEADER_OFFSET;
-  window.scrollTo({ top, behavior: "smooth" });
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.scrollTo({ top, behavior: reduce ? "auto" : "smooth" });
 }

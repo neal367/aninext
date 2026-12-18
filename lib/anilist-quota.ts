@@ -21,8 +21,9 @@ export function applyEffectiveLimit(limit: number) {
   const synced = syncTokens(state.tokens, state.tokensUpdatedAt, state.effectiveLimit, now);
   state.effectiveLimit = Math.min(MAX_LIMIT, Math.max(1, limit));
   const nextCapacity = tokenCapacity(state.effectiveLimit);
-  // A lower server limit must shrink the burst allowance too: tokens earned
-  // under a larger ceiling must not let a burst exceed the new ceiling.
+  // A lower server limit must shrink the burst allowance too: keep the number
+  // of already-consumed burst tokens consistent with the new, smaller ceiling
+  // instead of letting tokens earned under the larger ceiling overspend it.
   const shrink = Math.max(0, previousCapacity - nextCapacity);
   state.tokens = Math.max(0, Math.min(nextCapacity, synced.tokens - shrink));
   state.tokensUpdatedAt = now;
@@ -73,8 +74,14 @@ export function noteQuotaHeaders(headers: Headers, operation: string) {
   // window end is unknown: hold each observed window for one minute and start
   // a fresh one as soon as the server reports more remaining.
   const previousObserved = state.lastObservedRemaining;
+  // A reset timestamp matching the window we already track identifies the
+  // same window; a higher remaining count there is an out-of-order response,
+  // not evidence that the quota reset.
+  const sameReportedWindow =
+    hasReportedReset && state.quotaResetAtMs > now && reportedReset === state.quotaResetAtMs;
   const windowStale =
-    state.quotaResetAtMs <= now || (previousObserved !== null && remaining > previousObserved);
+    !sameReportedWindow &&
+    (state.quotaResetAtMs <= now || (previousObserved !== null && remaining > previousObserved));
   const resetAtMs = hasReportedReset
     ? reportedReset
     : windowStale

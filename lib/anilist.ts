@@ -9,6 +9,7 @@ import { AniListError } from "./anilist-errors";
 import { acquirePermit, releasePermit } from "./anilist-queue";
 import { noteQuotaHeaders, waitForRateLimitGate } from "./anilist-quota";
 import {
+  circuitOpenError,
   getAniListState,
   jitter,
   maybeEmitOriginSummary,
@@ -78,7 +79,12 @@ async function track<T>(
   if (!isAniListTracingEnabled()) {
     await acquirePermit(priority, operation);
     const startedAt = Date.now();
-    getAniListState().lastRequestStartMs = startedAt;
+    const state = getAniListState();
+    if (state.circuitOpenUntil > startedAt) {
+      releasePermit();
+      throw circuitOpenError(startedAt);
+    }
+    state.lastRequestStartMs = startedAt;
     try {
       return await run();
     } finally {
@@ -99,7 +105,12 @@ async function track<T>(
   // microtask/timer delay between grant and fetch cannot shorten the gap the
   // next paced request measures.
   const startedAt = Date.now();
-  getAniListState().lastRequestStartMs = startedAt;
+  const state = getAniListState();
+  if (state.circuitOpenUntil > startedAt) {
+    releasePermit();
+    throw circuitOpenError(startedAt);
+  }
+  state.lastRequestStartMs = startedAt;
   try {
     return await withAniListSpan(
       "anilist.attempt",
@@ -175,7 +186,7 @@ export async function anilistFetch<T>(
 
       let res: Response | null = null;
       let fetchError: unknown = null;
-      const attemptTimeoutMs = Math.max(1_000, TOTAL_BUDGET_MS - spentMs);
+      const attemptTimeoutMs = Math.max(1, Math.min(REQUEST_TIMEOUT_MS, TOTAL_BUDGET_MS - spentMs));
 
       try {
         res = await track(
@@ -191,7 +202,7 @@ export async function anilistFetch<T>(
                   "User-Agent": USER_AGENT,
                 },
                 body: JSON.stringify({ query, variables }),
-                signal: AbortSignal.timeout(Math.min(REQUEST_TIMEOUT_MS, attemptTimeoutMs)),
+                signal: AbortSignal.timeout(attemptTimeoutMs),
               });
             } finally {
               const durationMs = Date.now() - dispatchedAt;
@@ -218,12 +229,12 @@ export async function anilistFetch<T>(
         // budget. Otherwise the remainder is too short to succeed and the
         // request fails fast instead of hanging the render twice over.
         const retryFits = !timedOut || spentMs + REQUEST_TIMEOUT_MS <= TOTAL_BUDGET_MS;
-        if (remaining > 0 && spentMs < TOTAL_BUDGET_MS && retryFits) {
+        const attemptIndex = retries - remaining;
+        const backoff = timedOut
+          ? jitter(250)
+          : jitter(Math.min(3000, Math.round(300 * Math.pow(2, attemptIndex))));
+        if (remaining > 0 && retryFits && spentMs + backoff < TOTAL_BUDGET_MS) {
           trackOriginEvent("retry", operation);
-          const attemptIndex = retries - remaining;
-          const backoff = timedOut
-            ? jitter(250)
-            : jitter(Math.min(3000, Math.round(300 * Math.pow(2, attemptIndex))));
           await wait(backoff);
           spentMs += backoff;
           return attempt(remaining - 1);
@@ -238,14 +249,20 @@ export async function anilistFetch<T>(
         const retryAfter = retryAfterSeconds(res.headers, 5);
         onRateLimitHit(retryAfter, operation);
         const retryAfterMs = retryAfter * 1000;
+        const backoff = jitter(retryAfterMs);
 
-        if (retryAfterMs <= MAX_WORTH_RETRYING_MS && remaining > 0 && spentMs < TOTAL_BUDGET_MS) {
+        if (
+          retryAfterMs <= MAX_WORTH_RETRYING_MS &&
+          remaining > 0 &&
+          spentMs + backoff < TOTAL_BUDGET_MS
+        ) {
           trackOriginEvent("retry429", operation);
-          const backoff = jitter(retryAfterMs);
+          void res.body?.cancel().catch(() => {});
           await wait(backoff);
           spentMs += backoff;
           return attempt(remaining - 1);
         }
+        void res.body?.cancel().catch(() => {});
         onUltimateFailure(operation, "rate_limited");
         throw new AniListError("AniList rate limit hit", "rate_limited", retryAfter, 429);
       }
@@ -265,10 +282,11 @@ export async function anilistFetch<T>(
       }
 
       if (res.status >= 500 && res.status < 600) {
-        if (remaining > 0 && spentMs < TOTAL_BUDGET_MS) {
+        const attemptIndex = retries - remaining;
+        const backoff = jitter(Math.min(3000, Math.round(300 * Math.pow(2, attemptIndex))));
+        if (remaining > 0 && spentMs + backoff < TOTAL_BUDGET_MS) {
           trackOriginEvent("retry", operation);
-          const attemptIndex = retries - remaining;
-          const backoff = jitter(Math.min(3000, Math.round(300 * Math.pow(2, attemptIndex))));
+          void res.body?.cancel().catch(() => {});
           await wait(backoff);
           spentMs += backoff;
           return attempt(remaining - 1);
@@ -287,7 +305,9 @@ export async function anilistFetch<T>(
       }
 
       if (!res.ok) {
-        onUltimateFailure(operation, "network");
+        void res.body?.cancel().catch(() => {});
+        const clientError = res.status >= 400 && res.status < 500;
+        onUltimateFailure(operation, clientError ? "client" : "network");
         throw new AniListError(
           `AniList request failed (${res.status})`,
           "network",
@@ -299,13 +319,17 @@ export async function anilistFetch<T>(
       let json: { errors?: { message: string }[]; data?: T | null };
       const parseStartedAt = Date.now();
       try {
-        json = (await res.json()) as { errors?: { message: string }[]; data?: T | null };
+        const raw: unknown = await res.json();
+        if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+          throw new SyntaxError("AniList returned a malformed response");
+        }
+        json = raw;
       } catch (error) {
         spentMs += Date.now() - parseStartedAt;
-        if (remaining > 0 && spentMs < TOTAL_BUDGET_MS) {
+        const attemptIndex = retries - remaining;
+        const backoff = jitter(Math.min(3000, Math.round(300 * Math.pow(2, attemptIndex))));
+        if (remaining > 0 && spentMs + backoff < TOTAL_BUDGET_MS) {
           trackOriginEvent("retry", operation);
-          const attemptIndex = retries - remaining;
-          const backoff = jitter(Math.min(3000, Math.round(300 * Math.pow(2, attemptIndex))));
           await wait(backoff);
           spentMs += backoff;
           return attempt(remaining - 1);

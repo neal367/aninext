@@ -1,6 +1,6 @@
 import "server-only";
 import { AniListError } from "./anilist-errors";
-import { clearPumpTimer, pumpQueue, queueDepth } from "./anilist-queue";
+import { rejectAllQueued, clearPumpTimer, pumpQueue, queueDepth } from "./anilist-queue";
 import { applyEffectiveLimit, MAX_LIMIT, MIN_LIMIT } from "./anilist-quota";
 import {
   circuitOpenError,
@@ -99,13 +99,19 @@ export function onUltimateFailure(operation: string, reason: FailureReason) {
   const state = getAniListState();
   const timedOut = reason === "timeout";
   trackOriginEvent(timedOut ? "timeout" : "failure", operation);
+  // GraphQL errors and other 4xx responses prove the origin is reachable;
+  // they are caller/query problems, not availability failures, so only the
+  // latter may trip the circuit breaker.
+  const countsTowardCircuit = reason !== "graphql" && reason !== "client";
   const now = Date.now();
-  state.failureTimestamps.push(now);
-  while (
-    state.failureTimestamps.length > 0 &&
-    now - (state.failureTimestamps[0] ?? now) > FAILURE_WINDOW_MS
-  ) {
-    state.failureTimestamps.shift();
+  if (countsTowardCircuit) {
+    state.failureTimestamps.push(now);
+    while (
+      state.failureTimestamps.length > 0 &&
+      now - (state.failureTimestamps[0] ?? now) > FAILURE_WINDOW_MS
+    ) {
+      state.failureTimestamps.shift();
+    }
   }
 
   // A 429 already emits its own warning in onRateLimitHit; avoid doubling it.
@@ -126,7 +132,10 @@ export function onUltimateFailure(operation: string, reason: FailureReason) {
     );
   }
 
-  if (state.failureTimestamps.length >= FAILURE_THRESHOLD || state.isHalfOpen) {
+  if (
+    countsTowardCircuit &&
+    (state.failureTimestamps.length >= FAILURE_THRESHOLD || state.isHalfOpen)
+  ) {
     state.circuitOpenUntil = now + state.currentOpenDurationMs;
     trackOriginEvent("circuitOpen", operation);
     logMetric(
@@ -147,5 +156,6 @@ export function onUltimateFailure(operation: string, reason: FailureReason) {
     state.isHalfOpen = false;
     state.halfOpenProbeInFlight = false;
     state.currentOpenDurationMs = Math.min(MAX_OPEN_DURATION_MS, state.currentOpenDurationMs * 2);
+    rejectAllQueued(circuitOpenError(now));
   }
 }

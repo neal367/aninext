@@ -86,6 +86,23 @@ describe("useFilterActions", () => {
     unmount();
   });
 
+  test("a newly mounted control does not clear an in-flight pending query", () => {
+    const first = rtl.renderHook((_props: Record<string, never>) => useFilterActions(), {
+      initialProps: {},
+    });
+
+    rtl.act(() => {
+      pending.rememberSearch("search=luffy");
+    });
+    const second = rtl.renderHook((_props: Record<string, never>) => useFilterActions(), {
+      initialProps: {},
+    });
+    expect(pending.currentSearch()).toBe("search=luffy");
+
+    second.unmount();
+    first.unmount();
+  });
+
   test("forgets pending query state on a full route change", () => {
     const { rerender, unmount } = rtl.renderHook(
       (_props: Record<string, never>) => useFilterActions(),

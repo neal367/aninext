@@ -546,7 +546,10 @@ export async function getMediaHeader(
     }
     return media;
   } catch (error) {
-    if (error instanceof AniListError && error.status === 404) return null;
+    if (error instanceof AniListError && error.status === 404) {
+      cacheLife("detail");
+      return null;
+    }
     throw error;
   }
 }

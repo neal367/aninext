@@ -1,4 +1,5 @@
 import { io } from "next/cache";
+import { cookies } from "next/headers";
 
 import { PageTransition, RevealSuspense } from "@/components/ui/crossfade";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
@@ -6,6 +7,7 @@ import {
   SeasonRankingsSkeleton,
   SeasonRankingsView,
 } from "@/features/anime/components/browse/season-rankings";
+import { parseAiringOffset } from "@/features/anime/lib/airing";
 import { isValidFilterYear } from "@/features/anime/lib/filter-core";
 import { formatSeasonLabel, getCurrentSeason, parseSeason } from "@/features/anime/lib/season";
 import { rankingsHref } from "@/lib/routes";
@@ -17,8 +19,8 @@ function parseYear(value: string | string[] | undefined): number | undefined {
   return Number(value);
 }
 
-function resolveSeason(sp: Record<string, string | string[] | undefined>) {
-  const current = getCurrentSeason();
+function resolveSeason(sp: Record<string, string | string[] | undefined>, offsetMinutes?: number) {
+  const current = getCurrentSeason(offsetMinutes);
   const season =
     parseSeason(typeof sp["season"] === "string" ? sp["season"] : undefined) ?? current.season;
   const year = parseYear(sp["year"]) ?? current.seasonYear;
@@ -73,8 +75,11 @@ export default function RankingsPage({ searchParams }: PageProps<"/rankings">) {
 
 async function RankingsResolver({ sp }: { sp: Record<string, string | string[] | undefined> }) {
   // The default season comes from the clock; defer it to request time so the
-  // route can still prerender its instant shell.
+  // route can still prerender its instant shell. Resolve the visitor's offset
+  // from the cookie so a boundary-quarter default matches the seasonal page.
   await io();
-  const { season, year } = resolveSeason(sp);
+  const cookieOffset = (await cookies()).get("tz_offset")?.value;
+  const offsetMinutes = cookieOffset ? parseAiringOffset(cookieOffset) : undefined;
+  const { season, year } = resolveSeason(sp, offsetMinutes);
   return <SeasonRankingsView season={season} year={year} mediaType={parseMediaType(sp["type"])} />;
 }

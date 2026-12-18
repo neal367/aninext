@@ -46,16 +46,20 @@ function Sheet({
 
 function withTriggerProps(
   element: React.ReactElement<Record<string, unknown>>,
-  props: { onClick: React.MouseEventHandler; children?: React.ReactNode },
+  forwardedProps: Record<string, unknown>,
+  onClick: React.MouseEventHandler,
+  children?: React.ReactNode,
 ): React.ReactElement {
   const original = element.props;
+  const originalOnClick = original["onClick"] as React.MouseEventHandler | undefined;
   return React.cloneElement(element, {
-    ...props,
+    ...forwardedProps,
+    ...original,
     onClick: (event: React.MouseEvent) => {
-      (original["onClick"] as React.MouseEventHandler | undefined)?.(event);
-      props["onClick"](event);
+      originalOnClick?.(event);
+      onClick(event);
     },
-    children: original["children"] ?? props["children"],
+    children: original["children"] ?? children,
   });
 }
 
@@ -70,7 +74,7 @@ function SheetTrigger({
     onClick?.(event);
     open();
   };
-  if (render) return withTriggerProps(render, { onClick: handleClick, children });
+  if (render) return withTriggerProps(render, props, handleClick, children);
   return (
     <button type="button" data-slot="sheet-trigger" onClick={handleClick} {...props}>
       {children}
@@ -89,7 +93,7 @@ function SheetClose({
     onClick?.(event);
     close();
   };
-  if (render) return withTriggerProps(render, { onClick: handleClick, children });
+  if (render) return withTriggerProps(render, props, handleClick, children);
   return (
     <button type="button" data-slot="sheet-close" onClick={handleClick} {...props}>
       {children}

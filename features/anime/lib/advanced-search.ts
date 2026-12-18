@@ -1,6 +1,6 @@
 import { ALL_FORMATS, FILTER_FORMATS, FILTER_STATUSES, MANGA_FILTER_FORMATS } from "./filter-core";
 import { MAX_SEARCH_CHARS } from "./filter-limits";
-import { isGenre } from "./genres";
+import { GENRES } from "./genres";
 
 import type { MediaFormat, MediaStatus } from "../types/anime";
 import type { Route } from "next";
@@ -104,8 +104,10 @@ export function parseSearchParams(
       ? Number(scoreValue)
       : undefined;
 
-  const rawGenre = firstString(searchParams["genre"]) ?? "";
-  const genre = isGenre(rawGenre) ? rawGenre : undefined;
+  const rawGenre = (firstString(searchParams["genre"]) ?? "").trim().toLowerCase();
+  const genre = rawGenre
+    ? GENRES.find((candidate) => candidate.toLowerCase() === rawGenre)
+    : undefined;
 
   const allowedFormats =
     type === "manga" ? MANGA_FILTER_FORMATS : type === "anime" ? FILTER_FORMATS : ALL_FORMATS;

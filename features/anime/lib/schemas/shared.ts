@@ -116,9 +116,16 @@ export const heightInfo = type({
   .or("null")
   .pipe((value): HeightInfo | undefined => value ?? undefined);
 
+export const personName = type({
+  full: type("string | null").pipe((value) => value ?? "Unknown"),
+  "native?": optionalString,
+})
+  .or("null")
+  .pipe((value) => value ?? { full: "Unknown" });
+
 export const searchPerson = type({
   id: "number.integer",
-  name: type({ full: "string", "native?": optionalString }),
+  name: personName,
   image: type({ "medium?": optionalString, "large?": optionalString })
     .or("null")
     .pipe((value) => value ?? {}),

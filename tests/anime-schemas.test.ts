@@ -370,6 +370,85 @@ describe("AniList schemas", () => {
     expect(rankings.upcoming.media).toHaveLength(1);
   });
 
+  test("normalizes nullable person, edge, review-user, and list-entry fields", () => {
+    const staff = parseAniList(staffProfileResponseSchema, {
+      Staff: {
+        id: 1,
+        name: { full: null },
+        image: null,
+        staffMedia: {
+          edges: [
+            { staffRole: null, node: null },
+            { staffRole: "Director", node: media },
+          ],
+        },
+        characterMedia: {
+          edges: [
+            {
+              characters: [{ id: 2, name: { full: null }, image: null }],
+              node: media,
+            },
+            { characters: null, node: null },
+          ],
+        },
+      },
+    });
+    expect(staff.Staff?.name.full).toBe("Unknown");
+    expect(staff.Staff?.image).toEqual({});
+    expect(staff.Staff?.staffMedia.edges).toHaveLength(1);
+    expect(staff.Staff?.characterMedia.edges).toHaveLength(1);
+    expect(staff.Staff?.characterMedia.edges[0]?.characters[0]?.name.full).toBe("Unknown");
+
+    const character = parseAniList(characterProfileResponseSchema, {
+      Character: {
+        id: 1,
+        name: { full: null, alternative: null },
+        image: null,
+        media: {
+          edges: [
+            { characterRole: null, node: null, voiceActors: null, voiceActorsEnglish: null },
+            {
+              characterRole: null,
+              voiceActors: [{ id: 2, name: { full: null } }],
+              voiceActorsEnglish: [],
+              node: media,
+            },
+          ],
+        },
+      },
+    });
+    expect(character.Character?.name.full).toBe("Unknown");
+    expect(character.Character?.media.edges).toHaveLength(1);
+    expect(character.Character?.media.edges[0]?.characterRole).toBe("");
+    expect(character.Character?.media.edges[0]?.voiceActors[0]?.name.full).toBe("Unknown");
+
+    const reviews = parseAniList(reviewsIndexResponseSchema, {
+      Page: { pageInfo: { total: 1, hasNextPage: false }, reviews: [{ id: 9, user: null }] },
+    });
+    expect(reviews.Page.reviews[0]?.user.name).toBe("Unknown");
+
+    const lists = parseAniList(mediaListCollectionResponseSchema, {
+      MediaListCollection: {
+        lists: [
+          {
+            name: "Watching",
+            isCustomList: false,
+            entries: [
+              {
+                id: 1,
+                status: null,
+                progress: null,
+                media: { id: 21, title: { romaji: "One Piece" }, coverImage: {} },
+              },
+            ],
+          },
+        ],
+      },
+    });
+    expect(lists.MediaListCollection?.lists[0]?.entries[0]?.status).toBe("CURRENT");
+    expect(lists.MediaListCollection?.lists[0]?.entries[0]?.progress).toBe(0);
+  });
+
   test("parses popular people pages", () => {
     const person = {
       id: 1,
@@ -840,7 +919,7 @@ describe("AniList schemas", () => {
           {
             episode: 1,
             airingAt: 1_700_000_000,
-            media: { id: 21, title: { romaji: "One Piece" } },
+            media: { id: 21, title: { romaji: "One Piece" }, genres: ["Action"] },
           },
           { episode: 2, airingAt: 1_700_000_100, media: null },
         ],
@@ -849,6 +928,7 @@ describe("AniList schemas", () => {
       p2: { pageInfo: { hasNextPage: false }, airingSchedules: [] },
     });
     expect(calendar.p0.airingSchedules[0]?.media?.id).toBe(21);
+    expect(calendar.p0.airingSchedules[0]?.media?.genres).toEqual(["Action"]);
     expect(calendar.p0.airingSchedules[1]?.media).toBeUndefined();
 
     const collections = parseAniList(mediaListCollectionBatchResponseSchema, {

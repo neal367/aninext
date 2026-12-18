@@ -48,12 +48,18 @@ export function StaffCredits({
   const activeLabel = effectiveTab === "voice" ? "voice role" : "production role";
   const visibleLimit = expanded ? activeItems.length : INITIAL_CREDITS;
 
-  // Only the first credit row for a media can own its shared cover name;
-  // duplicate media edges otherwise emit duplicate view-transition names.
+  // Only the first rendered row for a media/character can own its shared
+  // morph name; duplicate edges otherwise emit duplicate view-transition names.
   const claimedMedia = new Set<number>();
   const claimMedia = (id: number) => {
     if (claimedMedia.has(id)) return false;
     claimedMedia.add(id);
+    return true;
+  };
+  const claimedCharacters = new Set<number>();
+  const claimCharacter = (id: number) => {
+    if (claimedCharacters.has(id)) return false;
+    claimedCharacters.add(id);
     return true;
   };
   const visibleVoice =
@@ -61,6 +67,10 @@ export function StaffCredits({
       ? voice.slice(0, visibleLimit).map((edge) => ({
           edge,
           morphCover: claimMedia(edge.node.id),
+          characters: edge.characters.slice(0, 3).map((character) => ({
+            character,
+            morphImage: claimCharacter(character.id),
+          })),
         }))
       : [];
   const visibleProduction =
@@ -145,10 +155,11 @@ export function StaffCredits({
       <Crossfade key={effectiveTab} name="staff-credits">
         <div className="mt-5 grid grid-cols-1 gap-3 lg:grid-cols-2">
           {effectiveTab === "voice"
-            ? visibleVoice.map(({ edge, morphCover }, index) => (
+            ? visibleVoice.map(({ edge, morphCover, characters }, index) => (
                 <VoiceCreditRow
                   key={`${edge.node.id}-${index}`}
                   edge={edge}
+                  characters={characters}
                   morphCover={morphCover}
                 />
               ))
@@ -216,7 +227,18 @@ function creditMeta(media: EntityMedia) {
     .join(" · ");
 }
 
-function VoiceCreditRow({ edge, morphCover }: { edge: StaffVoiceEdge; morphCover: boolean }) {
+function VoiceCreditRow({
+  edge,
+  characters,
+  morphCover,
+}: {
+  edge: StaffVoiceEdge;
+  characters: {
+    character: StaffVoiceEdge["characters"][number];
+    morphImage: boolean;
+  }[];
+  morphCover: boolean;
+}) {
   const title = getTitle(edge.node.title);
   return (
     <div className="group flex items-center gap-3 rounded-[3px] border border-border-soft/50 bg-background/30 p-3 transition-colors hover:border-border hover:bg-surface-1/35">
@@ -230,30 +252,37 @@ function VoiceCreditRow({ edge, morphCover }: { edge: StaffVoiceEdge; morphCover
           {title}
         </Link>
         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-          {edge.characters.slice(0, 3).map((character) => {
+          {characters.map(({ character, morphImage }, index) => {
             const image = character.image?.medium ?? character.image?.large;
+            const avatar = (
+              <span className="relative size-8 shrink-0 overflow-hidden rounded-full bg-surface-2">
+                {image ? (
+                  <MediaImage src={image} alt="" fill sizes="32px" className="object-cover" />
+                ) : (
+                  <span className="flex size-full items-center justify-center text-[0.6875rem]">
+                    {character.name.full.charAt(0)}
+                  </span>
+                )}
+              </span>
+            );
             return (
               <Link
-                key={character.id}
+                key={`${character.id}-${index}`}
                 href={characterHref(character.id, character.name.full)}
                 transitionTypes={["nav-forward"]}
                 className="inline-flex min-h-8 items-center gap-2 rounded-[2px] font-mono text-[0.75rem] text-muted-foreground transition-colors hover:text-signal focus-ring"
               >
-                <ViewTransition
-                  name={`character-image-${character.id}`}
-                  share="morph"
-                  default="none"
-                >
-                  <span className="relative size-8 shrink-0 overflow-hidden rounded-full bg-surface-2">
-                    {image ? (
-                      <MediaImage src={image} alt="" fill sizes="32px" className="object-cover" />
-                    ) : (
-                      <span className="flex size-full items-center justify-center text-[0.6875rem]">
-                        {character.name.full.charAt(0)}
-                      </span>
-                    )}
-                  </span>
-                </ViewTransition>
+                {morphImage ? (
+                  <ViewTransition
+                    name={`character-image-${character.id}`}
+                    share="morph"
+                    default="none"
+                  >
+                    {avatar}
+                  </ViewTransition>
+                ) : (
+                  avatar
+                )}
                 <span className="max-w-36 truncate">{character.name.full}</span>
               </Link>
             );

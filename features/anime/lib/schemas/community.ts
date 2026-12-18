@@ -19,7 +19,7 @@ import type {
 
 export const reviewUser = type({
   "id?": optionalNumber,
-  name: "string",
+  name: type("string | null").pipe((value) => value ?? "Unknown"),
   "avatar?": type({ "medium?": optionalString })
     .or("null")
     .pipe((value): Review["user"]["avatar"] => value ?? undefined),
@@ -42,7 +42,7 @@ export const review = type({
   "createdAt?": optionalNumber,
   "updatedAt?": optionalNumber,
   "siteUrl?": optionalString,
-  user: reviewUser,
+  user: reviewUser.or("null").pipe((value): Review["user"] => value ?? { name: "Unknown" }),
   "media?": reviewMedia.or("null").pipe((value): Review["media"] => value ?? undefined),
 });
 

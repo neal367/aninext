@@ -16,9 +16,10 @@ import {
 
 const MAX_CONCURRENT = 3;
 // Hard cap on waiting for a concurrency slot, so a saturated queue fails loudly
-// instead of hanging the render. Kept below the attempt budget so queued readers
-// receive a circuit/stale answer before their function timeout.
-const MAX_QUEUE_WAIT_MS = 8_000;
+// instead of hanging the render. Must outlast an allowed inline quota/gate wait
+// (otherwise the timer rejects work the scheduler is about to admit) while
+// staying below the 15s attempt budget.
+const MAX_QUEUE_WAIT_MS = MAX_RATE_LIMIT_WAIT_MS + 2_000;
 
 export function clearPumpTimer() {
   const state = getAniListState();
@@ -58,7 +59,7 @@ export function queueDepth(): number {
   return state.highQueue.length + state.lowQueue.length;
 }
 
-function rejectAllQueued(error: AniListError) {
+export function rejectAllQueued(error: AniListError) {
   const state = getAniListState();
   for (const queue of [state.highQueue, state.lowQueue]) {
     for (const entry of queue.splice(0)) {

@@ -147,7 +147,12 @@ export async function getFranchiseGraph(
   includeAll = false,
 ): Promise<FranchiseGraph> {
   "use cache: remote";
-  cacheTag(ANIME_CACHE.all, ANIME_CACHE.detail(id), ANIME_CACHE.franchise(id));
+  cacheTag(
+    ANIME_CACHE.all,
+    ANIME_CACHE.detail(id),
+    ANIME_CACHE.franchise(id),
+    ANIME_CACHE.subSection(id, "relations"),
+  );
   cacheLife("detail");
 
   const root = await getFranchise(id, mediaType);
@@ -203,7 +208,10 @@ export async function getFranchiseGraph(
       const next = pending.shift()!;
       // Depth caps side branches only: main-chain sequel/prequel links keep
       // expanding (long-running chains exceed depth 3 from their first title).
-      if (next.entry.depth >= FRANCHISE_MAX_DEPTH && next.priority > 1) continue;
+      if (next.entry.depth >= FRANCHISE_MAX_DEPTH && next.priority > 1) {
+        truncated = true;
+        continue;
+      }
       const nodeType = next.entry.node.type;
       if (nodeType !== "ANIME" && nodeType !== "MANGA") continue;
       batch.push(next);

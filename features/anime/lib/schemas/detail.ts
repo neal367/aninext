@@ -233,7 +233,11 @@ const airingCalendarPage = type({
   airingSchedules: type({
     episode: "number.integer",
     airingAt: "number.integer",
-    "media?": type({ id: "number.integer", title })
+    "media?": type({
+      id: "number.integer",
+      title,
+      "genres?": type("string[] | null").pipe((value) => value ?? []),
+    })
       .or("null")
       .pipe((value): AiringCalendarItem["media"] => value ?? undefined),
   })
