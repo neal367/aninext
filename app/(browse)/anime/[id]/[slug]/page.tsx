@@ -1,23 +1,36 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { PageTransition, RevealSuspense } from "@/components/ui/crossfade";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { mediaMetadata } from "@/features/anime/anime-metadata";
+import {
+  MediaReviewsSection,
+  MediaReviewsSkeleton,
+} from "@/features/anime/components/community/media-reviews";
 import {
   AnimeDetailBot,
   AnimeDetailSkeleton,
 } from "@/features/anime/components/detail/anime-detail";
 import { AnimeHeroSection, AnimeHeroSkeleton } from "@/features/anime/components/detail/anime-hero";
 import {
-  MediaSubpageSkeleton,
-  MediaSubpageView,
-} from "@/features/anime/components/detail/media-subpage";
+  FranchiseSection,
+  FranchiseSkeleton,
+} from "@/features/anime/components/detail/franchise-timeline";
+import { MediaCastSection, MediaCastSkeleton } from "@/features/anime/components/detail/media-cast";
+import {
+  MediaEpisodesSection,
+  MediaEpisodesSkeleton,
+} from "@/features/anime/components/detail/media-episodes";
+import { MediaSubpageSkeleton } from "@/features/anime/components/detail/media-subpage-skeleton";
 import { parseEntityId } from "@/features/anime/lib/entity";
 import {
   isReservedMediaSubpage,
   mediaSubpageSuffix,
+  parseMediaReviewSort,
   parseMediaSubpage,
 } from "@/features/anime/lib/media-subpages";
+import { parsePageParam } from "@/lib/page-params";
 
 import type { Metadata } from "next";
 
@@ -50,14 +63,61 @@ export default function AnimeDetailSlugPage({
         if (mediaId === null) notFound();
         const subpage = parseMediaSubpage(slug, "ANIME");
         if (subpage) {
-          return (
-            <MediaSubpageView
-              mediaId={mediaId}
-              mediaType="ANIME"
-              section={subpage}
-              searchParams={sp}
-            />
-          );
+          switch (subpage) {
+            case "cast":
+              return (
+                <PageTransition>
+                  <ErrorBoundary title="Cast failed to load">
+                    <RevealSuspense fallback={<MediaCastSkeleton />}>
+                      <MediaCastSection
+                        id={mediaId}
+                        mediaType="ANIME"
+                        page={parsePageParam(sp["page"], 100)}
+                      />
+                    </RevealSuspense>
+                  </ErrorBoundary>
+                </PageTransition>
+              );
+            case "episodes":
+              return (
+                <PageTransition>
+                  <ErrorBoundary title="Episodes failed to load">
+                    <RevealSuspense fallback={<MediaEpisodesSkeleton />}>
+                      <MediaEpisodesSection id={mediaId} />
+                    </RevealSuspense>
+                  </ErrorBoundary>
+                </PageTransition>
+              );
+            case "franchise":
+              return (
+                <PageTransition>
+                  <ErrorBoundary title="Franchise failed to load">
+                    <RevealSuspense fallback={<FranchiseSkeleton />}>
+                      <FranchiseSection
+                        id={mediaId}
+                        mediaType="ANIME"
+                        includeAll={sp["all"] === "1"}
+                      />
+                    </RevealSuspense>
+                  </ErrorBoundary>
+                </PageTransition>
+              );
+            case "reviews":
+              return (
+                <PageTransition>
+                  <ErrorBoundary title="Reviews failed to load">
+                    <RevealSuspense fallback={<MediaReviewsSkeleton />}>
+                      <MediaReviewsSection
+                        id={mediaId}
+                        mediaType="ANIME"
+                        page={parsePageParam(sp["page"], 100)}
+                        sort={parseMediaReviewSort(sp["sort"])}
+                      />
+                    </RevealSuspense>
+                  </ErrorBoundary>
+                </PageTransition>
+              );
+          }
         }
         if (isReservedMediaSubpage(slug)) notFound();
 

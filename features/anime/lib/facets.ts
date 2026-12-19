@@ -23,6 +23,12 @@ export function parseFacet(value: string): Facet | null {
   return (FACETS as readonly string[]).includes(value) ? (value as Facet) : null;
 }
 
+/** Decode and bound a `/tag/{name}` route segment; null when empty. */
+export function parseTagLandingName(param: string): string | null {
+  const name = decodeTagParam(param).trim().slice(0, MAX_TAG_CHARS);
+  return name || null;
+}
+
 export function facetMetadata(facet: Facet, param: string): Metadata | null {
   switch (facet) {
     case "genre": {
@@ -79,7 +85,7 @@ export function facetMetadata(facet: Facet, param: string): Metadata | null {
       };
     }
     case "tag": {
-      const name = decodeTagParam(param).trim().slice(0, MAX_TAG_CHARS);
+      const name = parseTagLandingName(param);
       if (!name) return null;
       return {
         title: `${name} anime`,

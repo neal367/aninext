@@ -27,7 +27,7 @@ export default function StudioSlugPage({ params, searchParams }: PageProps<"/stu
       <ErrorBoundary title="Studio profile failed to load">
         <RevealSuspense fallback={<StudioProfileSkeleton />}>
           {Promise.all([params, searchParams]).then(([{ id }, sp]) => (
-            <StudioProfileSection id={parseEntityId(id)} params={parseStudioParams(sp)} />
+            <StudioProfileSection id={parseEntityId(id)} query={parseStudioParams(sp)} />
           ))}
         </RevealSuspense>
       </ErrorBoundary>

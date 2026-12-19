@@ -5,7 +5,7 @@ import { Crossfade } from "@/components/ui/crossfade";
 import { MediaImage } from "@/components/ui/media-image";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SourceErrorPanel } from "@/components/ui/source-error";
-import { getThreads, type ThreadSortParam } from "@/features/anime/anime-queries";
+import { getThreads } from "@/features/anime/anime-queries";
 import { formatCount } from "@/features/anime/lib/entity-format";
 import { getCover, getTitle } from "@/features/anime/lib/media-helpers";
 import { formatReviewDate } from "@/features/anime/lib/review-format";
@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 
 import { EmptyState } from "../shared/empty-state";
 
+import type { ThreadSortParam } from "@/features/anime/types/anime";
 import type { ThreadSummary } from "@/features/anime/types/anime";
 
 const SORT_TABS: { value: ThreadSortParam; label: string }[] = [

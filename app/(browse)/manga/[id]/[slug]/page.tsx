@@ -1,23 +1,32 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { PageTransition, RevealSuspense } from "@/components/ui/crossfade";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { mediaMetadata } from "@/features/anime/anime-metadata";
+import {
+  MediaReviewsSection,
+  MediaReviewsSkeleton,
+} from "@/features/anime/components/community/media-reviews";
+import {
+  FranchiseSection,
+  FranchiseSkeleton,
+} from "@/features/anime/components/detail/franchise-timeline";
 import {
   MangaDetailBot,
   MangaDetailSkeleton,
 } from "@/features/anime/components/detail/manga-detail";
 import { MangaHeroSection, MangaHeroSkeleton } from "@/features/anime/components/detail/manga-hero";
-import {
-  MediaSubpageSkeleton,
-  MediaSubpageView,
-} from "@/features/anime/components/detail/media-subpage";
+import { MediaCastSection, MediaCastSkeleton } from "@/features/anime/components/detail/media-cast";
+import { MediaSubpageSkeleton } from "@/features/anime/components/detail/media-subpage-skeleton";
 import { parseEntityId } from "@/features/anime/lib/entity";
 import {
   isReservedMediaSubpage,
   mediaSubpageSuffix,
+  parseMediaReviewSort,
   parseMediaSubpage,
 } from "@/features/anime/lib/media-subpages";
+import { parsePageParam } from "@/lib/page-params";
 
 import type { Metadata } from "next";
 
@@ -48,14 +57,46 @@ export default function MangaDetailSlugPage({
         const mediaId = parseEntityId(id);
         if (mediaId === null) notFound();
         const subpage = parseMediaSubpage(slug, "MANGA");
-        if (subpage) {
+        if (subpage === "cast") {
           return (
-            <MediaSubpageView
-              mediaId={mediaId}
-              mediaType="MANGA"
-              section={subpage}
-              searchParams={sp}
-            />
+            <PageTransition>
+              <ErrorBoundary title="Cast failed to load">
+                <RevealSuspense fallback={<MediaCastSkeleton />}>
+                  <MediaCastSection
+                    id={mediaId}
+                    mediaType="MANGA"
+                    page={parsePageParam(sp["page"], 100)}
+                  />
+                </RevealSuspense>
+              </ErrorBoundary>
+            </PageTransition>
+          );
+        }
+        if (subpage === "franchise") {
+          return (
+            <PageTransition>
+              <ErrorBoundary title="Manga franchise failed to load">
+                <RevealSuspense fallback={<FranchiseSkeleton />}>
+                  <FranchiseSection id={mediaId} mediaType="MANGA" includeAll={sp["all"] === "1"} />
+                </RevealSuspense>
+              </ErrorBoundary>
+            </PageTransition>
+          );
+        }
+        if (subpage === "reviews") {
+          return (
+            <PageTransition>
+              <ErrorBoundary title="Reviews failed to load">
+                <RevealSuspense fallback={<MediaReviewsSkeleton />}>
+                  <MediaReviewsSection
+                    id={mediaId}
+                    mediaType="MANGA"
+                    page={parsePageParam(sp["page"], 100)}
+                    sort={parseMediaReviewSort(sp["sort"])}
+                  />
+                </RevealSuspense>
+              </ErrorBoundary>
+            </PageTransition>
           );
         }
         if (isReservedMediaSubpage(slug)) notFound();

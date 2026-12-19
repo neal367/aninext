@@ -3,13 +3,12 @@ import { Suspense } from "react";
 
 import { PageTransition } from "@/components/ui/crossfade";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
-import { getThread } from "@/features/anime/anime-queries";
+import { getThreadMetadata } from "@/features/anime/anime-metadata";
 import {
   ThreadDetailSection,
   ThreadDetailSkeleton,
 } from "@/features/anime/components/community/thread-detail";
 import { parseEntityId } from "@/features/anime/lib/entity";
-import { stripHtml } from "@/features/anime/lib/media-helpers";
 import { parsePageParam } from "@/lib/page-params";
 
 import type { Metadata } from "next";
@@ -20,20 +19,7 @@ export async function generateMetadata({
   const { id } = await params;
   const threadId = parseEntityId(id);
   if (threadId === null) notFound();
-
-  let data;
-  try {
-    data = await getThread(threadId);
-  } catch {
-    return {};
-  }
-  if (!data) notFound();
-  const description = stripHtml(data.thread.body)?.slice(0, 160);
-  return {
-    title: data.thread.title,
-    ...(description ? { description } : {}),
-    alternates: { canonical: `/thread/${threadId}` },
-  };
+  return getThreadMetadata(threadId);
 }
 
 export default function ThreadPage({ params, searchParams }: PageProps<"/thread/[id]">) {

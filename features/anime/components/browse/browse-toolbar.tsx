@@ -2,7 +2,7 @@
 
 import { ChevronDownIcon } from "lucide-react";
 
-import { SearchBar } from "@/features/anime/components/search/search-bar";
+import { SearchBar, SearchBarFallback } from "@/features/anime/components/search/search-bar";
 
 import { useFilterActions } from "../../hooks/use-filter-actions";
 import { useFilterState } from "../../hooks/use-filter-state";
@@ -60,6 +60,22 @@ export function BrowseToolbar({
         <div className="flex items-center gap-2 sm:contents">
           <SortSelect mediaType={mediaType} />
           {filterSlot}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function BrowseToolbarSkeleton() {
+  return (
+    <div className="header-offset sticky top-14 z-40 -mx-4 bg-background/85 backdrop-blur-2xl sm:-mx-7 lg:-mx-10">
+      <div className="mx-auto flex w-full max-w-[1760px] flex-col gap-2 px-4 py-2.5 sm:h-16 sm:flex-row sm:items-center sm:gap-3 sm:px-7 sm:py-0 lg:px-10">
+        <div className="min-w-0 flex-1">
+          <SearchBarFallback />
+        </div>
+        <div className="flex items-center gap-2 sm:contents">
+          <div className="h-11 w-36 rounded-[2px] border border-border-soft bg-surface-1/40 sm:w-28" />
+          <div className="h-11 w-24 shrink-0 rounded-[2px] border border-border-soft bg-surface-1/40" />
         </div>
       </div>
     </div>

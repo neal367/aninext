@@ -14,9 +14,12 @@ import {
   getReview,
   getStaffProfile,
   getStudioProfile,
+  getThread,
+  getUserId,
   getUserProfile,
 } from "./anime-queries";
 import { getTitle, stripHtml } from "./lib/media-helpers";
+import { userTabMetadata, type UserTab } from "./lib/user-tabs";
 
 import type { MediaTitle, MediaType } from "./types/anime";
 import type { Metadata } from "next";
@@ -185,6 +188,31 @@ export async function getUserMetadata(name: string): Promise<Metadata> {
     path: `/user/${encodeURIComponent(user.name)}`,
     robots: { index: false, follow: true },
   });
+}
+
+export async function getUserTabMetadata(name: string, tab: UserTab): Promise<Metadata> {
+  try {
+    if ((await getUserId(name)) === null) notFound();
+  } catch {
+    // Upstream failures stay metadata-less; the page renders its error panel.
+  }
+  return userTabMetadata(name, tab);
+}
+
+export async function getThreadMetadata(id: number): Promise<Metadata> {
+  let data;
+  try {
+    data = await getThread(id);
+  } catch {
+    return {};
+  }
+  if (!data) notFound();
+  const description = stripHtml(data.thread.body)?.slice(0, 160);
+  return {
+    title: data.thread.title,
+    ...(description ? { description } : {}),
+    alternates: { canonical: `/thread/${id}` },
+  };
 }
 
 export async function getReviewMetadata(id: number): Promise<Metadata> {

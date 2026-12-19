@@ -1,3 +1,4 @@
+import "server-only";
 import { type } from "arktype";
 
 import { anilistFetch } from "@/lib/anilist";

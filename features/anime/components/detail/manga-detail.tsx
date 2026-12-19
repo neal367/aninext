@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
 
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { JsonLd } from "@/components/ui/json-ld";
@@ -117,9 +116,7 @@ function MangaDetail({ batch }: { batch: MangaPageBatch }) {
           <section aria-labelledby="characters" className="scroll-mt-36">
             <SectionHeader id="characters" title="Characters" />
             <ErrorBoundary title="Characters failed to load">
-              <Suspense fallback={<AnimeCharactersSkeleton />}>
-                <AnimeCharacters edges={characters} castHref={mediaCastHref(media)} />
-              </Suspense>
+              <AnimeCharacters edges={characters} castHref={mediaCastHref(media)} />
             </ErrorBoundary>
           </section>
 
@@ -138,9 +135,7 @@ function MangaDetail({ batch }: { batch: MangaPageBatch }) {
               }
             />
             <ErrorBoundary title="Reviews failed to load">
-              <Suspense fallback={<AnimeReviewsSkeleton />}>
-                <AnimeReviews reviews={reviews} />
-              </Suspense>
+              <AnimeReviews reviews={reviews} />
             </ErrorBoundary>
           </section>
 
@@ -159,9 +154,7 @@ function MangaDetail({ batch }: { batch: MangaPageBatch }) {
               }
             />
             <ErrorBoundary title="Recommendations failed to load">
-              <Suspense fallback={<AnimeRecommendationsSkeleton />}>
-                <AnimeRecommendations nodes={recommendations} />
-              </Suspense>
+              <AnimeRecommendations nodes={recommendations} />
             </ErrorBoundary>
           </section>
         </div>
@@ -187,17 +180,13 @@ function MangaDetail({ batch }: { batch: MangaPageBatch }) {
             }
           >
             <ErrorBoundary title="Related manga failed to load">
-              <Suspense fallback={<AnimeRelationsSkeleton />}>
-                <AnimeRelations edges={relations} />
-              </Suspense>
+              <AnimeRelations edges={relations} />
             </ErrorBoundary>
           </DetailSidebarSection>
 
           <DetailSidebarSection id="staff" title="Staff">
             <ErrorBoundary title="Staff failed to load">
-              <Suspense fallback={<AnimeStaffSkeleton />}>
-                <AnimeStaff edges={staff} reservedMorphIds={voiceActorIds} />
-              </Suspense>
+              <AnimeStaff edges={staff} reservedMorphIds={voiceActorIds} />
             </ErrorBoundary>
           </DetailSidebarSection>
 

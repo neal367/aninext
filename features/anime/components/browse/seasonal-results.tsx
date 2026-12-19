@@ -1,6 +1,8 @@
 import { io } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { parseAiringOffset } from "@/features/anime/lib/airing";
 import { filterParamValue, isValidFilterYear } from "@/features/anime/lib/filter-core";
 import { getCurrentSeason, parseSeason } from "@/features/anime/lib/season";
 import { collectionHref } from "@/lib/routes";
@@ -12,6 +14,31 @@ import type { AnimeFilters } from "@/features/anime/types/anime";
 
 function parseSeasonYear(value?: string): string | undefined {
   return value !== undefined && isValidFilterYear(value) ? value : undefined;
+}
+
+/**
+ * Server half for the seasonal collection: reads the visitor's timezone cookie
+ * inside the page-owned Suspense boundary before rendering the default season.
+ */
+export async function SeasonalCollectionSection({
+  season,
+  year,
+  filters,
+}: {
+  season?: string | undefined;
+  year?: string | undefined;
+  filters: AnimeFilters;
+}) {
+  const cookieStore = await cookies();
+  const cookieOffset = cookieStore.get("tz_offset")?.value;
+  return (
+    <SeasonalResults
+      season={season}
+      year={year}
+      filters={filters}
+      offsetMinutes={cookieOffset ? parseAiringOffset(cookieOffset) : undefined}
+    />
+  );
 }
 
 export async function SeasonalResults({

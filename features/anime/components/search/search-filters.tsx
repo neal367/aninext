@@ -62,26 +62,26 @@ const SORT_LABEL = new Map(SEARCH_SORT_OPTIONS.map(({ value, label }) => [value,
  * sidebar's Refine group): every pick replaces the URL in a transition —
  * no Apply round-trip.
  */
-export function SearchFilters({ params }: { params: SearchParamsState }) {
+export function SearchFilters({ state }: { state: SearchParamsState }) {
   "use memo";
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
-  const mediaType = params.type;
+  const mediaType = state.type;
   if (!isMediaSearch(mediaType)) return null;
 
   const formatOptions = mediaType === "manga" ? MANGA_FORMAT_OPTIONS : ANIME_FORMAT_OPTIONS;
   const activeCount =
-    Number(Boolean(params.genre)) +
-    Number(params.year !== undefined) +
-    Number(params.score !== undefined) +
-    Number(Boolean(params.format)) +
-    Number(Boolean(params.status)) +
-    Number(Boolean(params.sort));
+    Number(Boolean(state.genre)) +
+    Number(state.year !== undefined) +
+    Number(state.score !== undefined) +
+    Number(Boolean(state.format)) +
+    Number(Boolean(state.status)) +
+    Number(Boolean(state.sort));
   const hasFilters = activeCount > 0;
   const navigate = (patch: Partial<SearchParamsState>) => {
     startTransition(() => {
-      router.replace(searchHref({ ...params, ...patch, page: 1 }), { scroll: false });
+      router.replace(searchHref({ ...state, ...patch, page: 1 }), { scroll: false });
     });
   };
 
@@ -118,51 +118,51 @@ export function SearchFilters({ params }: { params: SearchParamsState }) {
             aria-label="Active search filters"
             className="flex flex-wrap items-center gap-1.5"
           >
-            {params.genre && (
+            {state.genre && (
               <FilterChip
-                label={params.genre}
+                label={state.genre}
                 disabled={isPending}
                 onRemove={() => navigate({ genre: undefined })}
               />
             )}
-            {params.year !== undefined && (
+            {state.year !== undefined && (
               <FilterChip
-                label={String(params.year)}
+                label={String(state.year)}
                 disabled={isPending}
                 onRemove={() => navigate({ year: undefined })}
               />
             )}
-            {params.score !== undefined && (
+            {state.score !== undefined && (
               <FilterChip
-                label={`${params.score}+`}
+                label={`${state.score}+`}
                 disabled={isPending}
                 onRemove={() => navigate({ score: undefined })}
               />
             )}
-            {params.format && (
+            {state.format && (
               <FilterChip
-                label={formatFilterValue(params.format)}
+                label={formatFilterValue(state.format)}
                 disabled={isPending}
                 onRemove={() => navigate({ format: undefined })}
               />
             )}
-            {params.status && (
+            {state.status && (
               <FilterChip
-                label={formatFilterValue(params.status)}
+                label={formatFilterValue(state.status)}
                 disabled={isPending}
                 onRemove={() => navigate({ status: undefined })}
               />
             )}
-            {params.sort && (
+            {state.sort && (
               <FilterChip
-                label={SORT_LABEL.get(params.sort) ?? params.sort}
+                label={SORT_LABEL.get(state.sort) ?? state.sort}
                 disabled={isPending}
                 onRemove={() => navigate({ sort: undefined })}
               />
             )}
             <Link
               href={searchHref({
-                ...params,
+                ...state,
                 year: undefined,
                 score: undefined,
                 genre: undefined,
@@ -191,9 +191,9 @@ export function SearchFilters({ params }: { params: SearchParamsState }) {
             </p>
             <FilterOptionGrid
               options={GENRE_OPTIONS}
-              selected={params.genre ? [params.genre] : []}
+              selected={state.genre ? [state.genre] : []}
               onToggle={(value) =>
-                navigate({ genre: value && value !== params.genre ? value : undefined })
+                navigate({ genre: value && value !== state.genre ? value : undefined })
               }
               scroll
               disabled={isPending}
@@ -205,10 +205,10 @@ export function SearchFilters({ params }: { params: SearchParamsState }) {
             </p>
             <FilterOptionGrid
               options={YEAR_OPTIONS}
-              selected={params.year !== undefined ? [String(params.year)] : []}
+              selected={state.year !== undefined ? [String(state.year)] : []}
               onToggle={(value) =>
                 navigate({
-                  year: value && Number(value) !== params.year ? Number(value) : undefined,
+                  year: value && Number(value) !== state.year ? Number(value) : undefined,
                 })
               }
               scroll
@@ -221,10 +221,10 @@ export function SearchFilters({ params }: { params: SearchParamsState }) {
             </p>
             <FilterOptionGrid
               options={SCORE_OPTIONS}
-              selected={params.score !== undefined ? [String(params.score)] : []}
+              selected={state.score !== undefined ? [String(state.score)] : []}
               onToggle={(value) =>
                 navigate({
-                  score: value && Number(value) !== params.score ? Number(value) : undefined,
+                  score: value && Number(value) !== state.score ? Number(value) : undefined,
                 })
               }
               disabled={isPending}
@@ -236,11 +236,11 @@ export function SearchFilters({ params }: { params: SearchParamsState }) {
             </p>
             <FilterOptionGrid
               options={formatOptions}
-              selected={params.format ? [params.format] : []}
+              selected={state.format ? [state.format] : []}
               onToggle={(value) =>
                 navigate({
                   format:
-                    value && value !== params.format
+                    value && value !== state.format
                       ? (value as SearchParamsState["format"])
                       : undefined,
                 })
@@ -254,11 +254,11 @@ export function SearchFilters({ params }: { params: SearchParamsState }) {
             </p>
             <FilterOptionGrid
               options={STATUS_OPTIONS}
-              selected={params.status ? [params.status] : []}
+              selected={state.status ? [state.status] : []}
               onToggle={(value) =>
                 navigate({
                   status:
-                    value && value !== params.status
+                    value && value !== state.status
                       ? (value as SearchParamsState["status"])
                       : undefined,
                 })
@@ -272,11 +272,11 @@ export function SearchFilters({ params }: { params: SearchParamsState }) {
             </p>
             <FilterOptionGrid
               options={SEARCH_SORT_OPTIONS}
-              selected={params.sort ? [params.sort] : []}
+              selected={state.sort ? [state.sort] : []}
               onToggle={(value) =>
                 navigate({
                   sort:
-                    value && value !== params.sort
+                    value && value !== state.sort
                       ? (value as SearchParamsState["sort"])
                       : undefined,
                 })

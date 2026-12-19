@@ -24,6 +24,7 @@ import type {
   Review,
   ThreadCommentItem,
   ThreadDetail,
+  ThreadSortParam,
   ThreadSummary,
 } from "../types/anime";
 
@@ -283,8 +284,6 @@ const THREADS_QUERY = `
     }
   }
 `;
-
-export type ThreadSortParam = "replied" | "viewed";
 
 const THREAD_SORTS = {
   replied: "REPLIED_AT_DESC",

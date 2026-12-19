@@ -11,15 +11,15 @@ import { formatsForMediaType } from "@/features/anime/lib/filter-constants";
 import { cn } from "@/lib/utils";
 
 /** Lateral search-type tabs. Active state lives in the URL, so it is linkable. */
-export function SearchTypeTabs({ params }: { params: SearchParamsState }) {
+export function SearchTypeTabs({ state }: { state: SearchParamsState }) {
   return (
     <ScrollActiveNav
       aria-label="Search result types"
       className="no-scrollbar mt-5 flex gap-5 overflow-x-auto max-sm:[mask-image:linear-gradient(to_right,black_88%,transparent)]"
     >
       {SEARCH_TYPE_TABS.map((tab) => {
-        const active = params.type === tab.value;
-        const next: SearchParamsState = { ...params, type: tab.value, page: 1 };
+        const active = state.type === tab.value;
+        const next: SearchParamsState = { ...state, type: tab.value, page: 1 };
         if (!isMediaSearch(tab.value)) {
           next.year = undefined;
           next.score = undefined;

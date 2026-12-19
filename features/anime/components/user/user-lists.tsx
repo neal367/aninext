@@ -27,22 +27,28 @@ import { UserListRow } from "./user-list-row";
 
 import type { UserListPage } from "@/features/anime/types/anime";
 
-export async function UserListsSection({ name, params }: { name: string; params: UserListParams }) {
+export async function UserListsSection({
+  name,
+  listParams,
+}: {
+  name: string;
+  listParams: UserListParams;
+}) {
   const result = await safeRead(() =>
     getUserListBundle(
       name,
-      userListTypeToApi(params.type),
-      userListStatusToApi(params.status),
-      params.page,
+      userListTypeToApi(listParams.type),
+      userListStatusToApi(listParams.status),
+      listParams.page,
       25,
-      userListSortToApi(params.sort),
+      userListSortToApi(listParams.sort),
     ),
   );
   if ("error" in result) return <SourceErrorPanel info={result.error} />;
 
   return (
     <>
-      <UserLists name={name} params={params} data={result.data.list} />
+      <UserLists name={name} listParams={listParams} data={result.data.list} />
       <UserCustomLists custom={result.data.customLists} />
     </>
   );
@@ -50,17 +56,17 @@ export async function UserListsSection({ name, params }: { name: string; params:
 
 function UserLists({
   name,
-  params,
+  listParams,
   data,
 }: {
   name: string;
-  params: UserListParams;
+  listParams: UserListParams;
   data: UserListPage;
 }) {
-  const typeLabel = params.type === "anime" ? "Anime" : "Manga";
+  const typeLabel = listParams.type === "anime" ? "Anime" : "Manga";
   const statusLabel =
-    USER_LIST_STATUS_TABS.find((tab) => tab.value === params.status)?.label[params.type] ??
-    params.status;
+    USER_LIST_STATUS_TABS.find((tab) => tab.value === listParams.status)?.label[listParams.type] ??
+    listParams.status;
 
   return (
     <section id="lists" aria-label={`${typeLabel} list`} className="scroll-mt-32 pt-12">
@@ -78,12 +84,12 @@ function UserLists({
           {(["anime", "manga"] as const).map((type) => (
             <Link
               key={type}
-              href={userListHref(name, { type, status: "current", page: 1, sort: params.sort })}
+              href={userListHref(name, { type, status: "current", page: 1, sort: listParams.sort })}
               scroll={false}
-              {...(params.type === type ? { "aria-current": "page" as const } : {})}
+              {...(listParams.type === type ? { "aria-current": "page" as const } : {})}
               className={cn(
                 "inline-flex min-h-8 items-center rounded-[2px] px-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors focus-ring",
-                params.type === type
+                listParams.type === type
                   ? "bg-signal text-signal-foreground"
                   : "text-muted-foreground hover:text-foreground",
               )}
@@ -103,11 +109,11 @@ function UserLists({
           <StatusTab
             key={value}
             name={name}
-            type={params.type}
-            sort={params.sort}
+            type={listParams.type}
+            sort={listParams.sort}
             value={value}
-            label={label[params.type]}
-            active={params.status === value}
+            label={label[listParams.type]}
+            active={listParams.status === value}
           />
         ))}
       </ScrollActiveNav>
@@ -123,12 +129,12 @@ function UserLists({
         {USER_LIST_SORT_TABS.map((tab) => (
           <Link
             key={tab.value}
-            href={userListHref(name, { ...params, sort: tab.value, page: 1 })}
+            href={userListHref(name, { ...listParams, sort: tab.value, page: 1 })}
             scroll={false}
-            {...(params.sort === tab.value ? { "aria-current": "page" as const } : {})}
+            {...(listParams.sort === tab.value ? { "aria-current": "page" as const } : {})}
             className={cn(
               "font-mono text-[0.6875rem] uppercase tracking-[0.1em] underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring",
-              params.sort === tab.value ? "text-signal" : "text-muted-foreground",
+              listParams.sort === tab.value ? "text-signal" : "text-muted-foreground",
             )}
           >
             {tab.label}
@@ -146,25 +152,25 @@ function UserLists({
         </div>
       ) : (
         <Crossfade
-          key={`${params.type}-${params.status}-${params.sort}-${params.page}`}
+          key={`${listParams.type}-${listParams.status}-${listParams.sort}-${listParams.page}`}
           name="user-lists"
         >
           <div className="mt-2 space-y-0.5">
             {data.entries.map((entry) => (
-              <UserListRow key={entry.id} entry={entry} type={params.type} />
+              <UserListRow key={entry.id} entry={entry} type={listParams.type} />
             ))}
           </div>
         </Crossfade>
       )}
 
-      {!(params.page <= 1 && !data.pageInfo.hasNextPage) && (
+      {!(listParams.page <= 1 && !data.pageInfo.hasNextPage) && (
         <nav
           aria-label="List pages"
           className="mt-8 flex items-center justify-between pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
         >
-          {params.page > 1 ? (
+          {listParams.page > 1 ? (
             <Link
-              href={userListHref(name, { ...params, page: params.page - 1 })}
+              href={userListHref(name, { ...listParams, page: listParams.page - 1 })}
               transitionTypes={["nav-back"]}
               className="inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring"
             >
@@ -173,10 +179,10 @@ function UserLists({
           ) : (
             <span />
           )}
-          <span>Page {params.page}</span>
+          <span>Page {listParams.page}</span>
           {data.pageInfo.hasNextPage ? (
             <Link
-              href={userListHref(name, { ...params, page: params.page + 1 })}
+              href={userListHref(name, { ...listParams, page: listParams.page + 1 })}
               transitionTypes={["nav-forward"]}
               className="inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring"
             >

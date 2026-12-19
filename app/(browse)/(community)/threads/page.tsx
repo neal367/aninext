@@ -7,7 +7,7 @@ import {
 } from "@/features/anime/components/community/thread-index";
 import { parsePageParam } from "@/lib/page-params";
 
-import type { ThreadSortParam } from "@/features/anime/anime-queries";
+import type { ThreadSortParam } from "@/features/anime/types/anime";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {

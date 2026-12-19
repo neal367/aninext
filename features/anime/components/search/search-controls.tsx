@@ -20,19 +20,19 @@ export function SearchControls() {
   searchParams.forEach((value, key) => {
     if (!(key in raw)) raw[key] = value;
   });
-  const params = parseSearchParams(raw);
+  const state = parseSearchParams(raw);
 
   return (
     <div className="-mx-4 mt-2 sm:-mx-7 lg:-mx-10">
       <div className="header-offset sticky top-14 z-40 bg-background/85 backdrop-blur-2xl">
         <div className="mx-auto flex h-16 w-full max-w-[1760px] items-center px-4 sm:px-7 lg:px-10">
-          <SearchForm params={params} />
+          <SearchForm state={state} />
         </div>
       </div>
-      {params.query ? (
+      {state.query ? (
         <div className="mx-auto w-full max-w-[1760px] px-4 sm:px-7 lg:px-10">
-          <SearchTypeTabs params={params} />
-          {isMediaSearch(params.type) && <SearchFilters params={params} />}
+          <SearchTypeTabs state={state} />
+          {isMediaSearch(state.type) && <SearchFilters state={state} />}
         </div>
       ) : null}
     </div>

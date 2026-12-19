@@ -20,26 +20,26 @@ import type { StudioProfile as StudioProfileData } from "@/features/anime/types/
 
 export async function StudioProfileSection({
   id,
-  params,
+  query,
 }: {
   id: number | null;
-  params: StudioParams;
+  query: StudioParams;
 }) {
   if (id === null) notFound();
 
-  const result = await safeRead(() => getStudioProfile(id, params));
+  const result = await safeRead(() => getStudioProfile(id, query));
   if ("error" in result) return <SourceErrorPanel info={result.error} />;
   if (!result.data) notFound();
 
-  return <StudioProfile studio={result.data} params={params} />;
+  return <StudioProfile studio={result.data} query={query} />;
 }
 
 export function StudioProfile({
   studio,
-  params,
+  query,
 }: {
   studio: StudioProfileData;
-  params: StudioParams;
+  query: StudioParams;
 }) {
   const favourites = formatCount(studio.favourites);
   const facts = [
@@ -56,8 +56,8 @@ export function StudioProfile({
       <section className="mt-12" aria-label="Productions">
         <SectionHeader
           title="Productions"
-          description={`${params.all ? "All credits" : "Main productions"} · sorted by ${
-            STUDIO_SORT_TABS.find((tab) => tab.value === params.sort)?.label.toLowerCase() ??
+          description={`${query.all ? "All credits" : "Main productions"} · sorted by ${
+            STUDIO_SORT_TABS.find((tab) => tab.value === query.sort)?.label.toLowerCase() ??
             "popularity"
           }`}
         />
@@ -73,14 +73,14 @@ export function StudioProfile({
                 key={tab.value}
                 href={studioPageHref(
                   studio.id,
-                  { ...params, sort: tab.value, page: 1 },
+                  { ...query, sort: tab.value, page: 1 },
                   studio.name,
                 )}
                 scroll={false}
-                {...(params.sort === tab.value ? { "aria-current": "page" as const } : {})}
+                {...(query.sort === tab.value ? { "aria-current": "page" as const } : {})}
                 className={cn(
                   "inline-flex min-h-8 items-center rounded-[2px] px-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors focus-ring",
-                  params.sort === tab.value
+                  query.sort === tab.value
                     ? "bg-signal text-signal-foreground"
                     : "text-muted-foreground hover:text-foreground",
                 )}
@@ -103,14 +103,14 @@ export function StudioProfile({
                 key={String(mode.value)}
                 href={studioPageHref(
                   studio.id,
-                  { ...params, all: mode.value, page: 1 },
+                  { ...query, all: mode.value, page: 1 },
                   studio.name,
                 )}
                 scroll={false}
-                {...(params.all === mode.value ? { "aria-current": "page" as const } : {})}
+                {...(query.all === mode.value ? { "aria-current": "page" as const } : {})}
                 className={cn(
                   "inline-flex min-h-8 items-center rounded-[2px] px-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors focus-ring",
-                  params.all === mode.value
+                  query.all === mode.value
                     ? "bg-signal text-signal-foreground"
                     : "text-muted-foreground hover:text-foreground",
                 )}
@@ -121,7 +121,7 @@ export function StudioProfile({
           </div>
         </div>
 
-        <Crossfade key={`${params.sort}-${params.all}-${params.page}`} name="studio-productions">
+        <Crossfade key={`${query.sort}-${query.all}-${query.page}`} name="studio-productions">
           {studio.productions.length > 0 ? (
             <div className="mt-4 grid grid-cols-1 gap-x-10 lg:grid-cols-2">
               {studio.productions.map((edge) => (
@@ -147,14 +147,14 @@ export function StudioProfile({
           )}
         </Crossfade>
 
-        {!(params.page <= 1 && !studio.productionPageInfo.hasNextPage) && (
+        {!(query.page <= 1 && !studio.productionPageInfo.hasNextPage) && (
           <nav
             aria-label="Production pages"
             className="mt-6 flex items-center justify-between pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
           >
-            {params.page > 1 ? (
+            {query.page > 1 ? (
               <Link
-                href={studioPageHref(studio.id, { ...params, page: params.page - 1 }, studio.name)}
+                href={studioPageHref(studio.id, { ...query, page: query.page - 1 }, studio.name)}
                 transitionTypes={["nav-back"]}
                 className="inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring"
               >
@@ -163,10 +163,10 @@ export function StudioProfile({
             ) : (
               <span />
             )}
-            <span>Page {params.page}</span>
+            <span>Page {query.page}</span>
             {studio.productionPageInfo.hasNextPage ? (
               <Link
-                href={studioPageHref(studio.id, { ...params, page: params.page + 1 }, studio.name)}
+                href={studioPageHref(studio.id, { ...query, page: query.page + 1 }, studio.name)}
                 transitionTypes={["nav-forward"]}
                 className="inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring"
               >

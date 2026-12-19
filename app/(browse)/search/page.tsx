@@ -22,10 +22,10 @@ import type { Metadata } from "next";
 export async function generateMetadata({
   searchParams,
 }: Pick<PageProps<"/search">, "searchParams">): Promise<Metadata> {
-  const params = parseSearchParams(await searchParams);
+  const state = parseSearchParams(await searchParams);
 
   return {
-    title: params.query ? `Search: ${params.query}` : "Search",
+    title: state.query ? `Search: ${state.query}` : "Search",
     description: "Search anime, manga, characters, staff, studios, and users.",
     alternates: { canonical: "/search" },
     robots: { index: false, follow: true },
@@ -48,16 +48,16 @@ export default function SearchPage({ searchParams }: PageProps<"/search">) {
         <ErrorBoundary title="Search failed to load">
           <Suspense fallback={<SearchResultsSkeleton />}>
             {searchParams.then((sp) => {
-              const params = parseSearchParams(sp);
+              const state = parseSearchParams(sp);
               return (
-                <Crossfade key={searchHref(params)} name="search-results">
-                  {!params.query ? (
+                <Crossfade key={searchHref(state)} name="search-results">
+                  {!state.query ? (
                     <SearchEmpty />
-                  ) : params.type === "all" ? (
-                    <SearchResults query={params.query} />
+                  ) : state.type === "all" ? (
+                    <SearchResults query={state.query} />
                   ) : (
-                    <Suspense fallback={<AdvancedSearchSkeleton type={params.type} />}>
-                      <AdvancedSearchResults params={params} />
+                    <Suspense fallback={<AdvancedSearchSkeleton type={state.type} />}>
+                      <AdvancedSearchResults state={state} />
                     </Suspense>
                   )}
                 </Crossfade>

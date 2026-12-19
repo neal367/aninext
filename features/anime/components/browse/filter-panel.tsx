@@ -171,12 +171,3 @@ export function FilterPanel({
     </Sheet>
   );
 }
-
-export function FilterPanelFallback() {
-  return (
-    <div
-      className="min-h-11 w-28 shrink-0 border border-border-soft bg-surface-1/40"
-      aria-hidden="true"
-    />
-  );
-}

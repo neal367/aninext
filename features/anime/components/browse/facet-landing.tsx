@@ -6,11 +6,10 @@ import {
   SourceLandingSection,
   YearLandingSection,
 } from "./media-landing";
-import { TagLandingSection } from "./tag-landing";
 
 import type { Facet } from "@/features/anime/lib/facets";
 
-/** Body for the unified `/[facet]/[value]` landing route. */
+/** Body for the unified `/[facet]/[value]` landing route (tag is composed by the route). */
 export function FacetLandingSection({ facet, param }: { facet: Facet; param: string }) {
   switch (facet) {
     case "genre":
@@ -26,6 +25,6 @@ export function FacetLandingSection({ facet, param }: { facet: Facet; param: str
     case "decade":
       return <DecadeLandingSection param={param} />;
     case "tag":
-      return <TagLandingSection param={param} />;
+      return null;
   }
 }

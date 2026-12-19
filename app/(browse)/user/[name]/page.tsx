@@ -1,6 +1,7 @@
 import { PageTransition, RevealSuspense } from "@/components/ui/crossfade";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { getUserMetadata } from "@/features/anime/anime-metadata";
+import { UserListsSection, UserListsSkeleton } from "@/features/anime/components/user/user-lists";
 import {
   UserProfileSection,
   UserProfileSkeleton,
@@ -22,7 +23,11 @@ export default function UserPage({ params, searchParams }: PageProps<"/user/[nam
       <ErrorBoundary title="Profile failed to load">
         <RevealSuspense fallback={<UserProfileSkeleton />}>
           {Promise.all([params, searchParams]).then(([{ name }, sp]) => (
-            <UserProfileSection name={name} listParams={parseUserListParams(sp)} />
+            <UserProfileSection name={name}>
+              <RevealSuspense fallback={<UserListsSkeleton />}>
+                <UserListsSection name={name} listParams={parseUserListParams(sp)} />
+              </RevealSuspense>
+            </UserProfileSection>
           ))}
         </RevealSuspense>
       </ErrorBoundary>

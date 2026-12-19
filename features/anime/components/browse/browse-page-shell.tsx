@@ -1,12 +1,8 @@
-import { Suspense } from "react";
-
-import { ErrorBoundary, InlineErrorBoundary } from "@/components/ui/error-boundary";
 import { getBrowseVocabulary, type BrowseVocabulary } from "@/features/anime/anime-queries";
 import { ActiveFilters } from "@/features/anime/components/browse/active-filters";
 import { CollectionNav } from "@/features/anime/components/browse/collection-nav";
-import { FilterPanel, FilterPanelFallback } from "@/features/anime/components/browse/filter-panel";
+import { FilterPanel } from "@/features/anime/components/browse/filter-panel";
 import { AnimeResults } from "@/features/anime/components/detail/anime-results";
-import { SearchBarFallback } from "@/features/anime/components/search/search-bar";
 import { MediaGridSkeleton } from "@/features/anime/components/shared/media-grid";
 import { getCollectionDisplayConfig } from "@/features/anime/lib/collection-config";
 import { GENRES } from "@/features/anime/lib/genres";
@@ -15,58 +11,6 @@ import { safeRead } from "@/features/anime/lib/safe-read";
 import { BrowseToolbar } from "./browse-toolbar";
 
 import type { AnimeFilters, BrowseCollection, MediaType } from "@/features/anime/types/anime";
-
-export function BrowsePageShell({
-  collection,
-  mediaType = "ANIME",
-  children,
-}: {
-  collection: BrowseCollection;
-  mediaType?: MediaType;
-  children: React.ReactNode;
-}) {
-  const config = getCollectionDisplayConfig(collection, mediaType);
-
-  return (
-    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
-      <header>
-        <h1 className="display text-[clamp(2.4rem,6vw,4rem)]">{config.pageHeading}</h1>
-        <div className="mt-5 sm:mt-6">
-          <CollectionNav activeCollection={collection} mediaType={mediaType} />
-        </div>
-      </header>
-
-      <Suspense
-        fallback={
-          <div className="header-offset sticky top-14 z-40 -mx-4 bg-background/85 backdrop-blur-2xl sm:-mx-7 lg:-mx-10">
-            <div className="mx-auto flex w-full max-w-[1760px] flex-col gap-2 px-4 py-2.5 sm:h-16 sm:flex-row sm:items-center sm:gap-3 sm:px-7 sm:py-0 lg:px-10">
-              <div className="min-w-0 flex-1">
-                <SearchBarFallback />
-              </div>
-              <div className="flex items-center gap-2 sm:contents">
-                <div className="h-11 w-36 rounded-[2px] border border-border-soft bg-surface-1/40 sm:w-28" />
-                <div className="h-11 w-24 shrink-0 rounded-[2px] border border-border-soft bg-surface-1/40" />
-              </div>
-            </div>
-          </div>
-        }
-      >
-        <BrowseToolbar
-          mediaType={mediaType}
-          filterSlot={
-            <Suspense fallback={<FilterPanelFallback />}>
-              <InlineErrorBoundary title="Filters unavailable">
-                <FilterPanelWithTags collection={collection} mediaType={mediaType} />
-              </InlineErrorBoundary>
-            </Suspense>
-          }
-        />
-      </Suspense>
-
-      <div className="mt-8 min-w-0">{children}</div>
-    </div>
-  );
-}
 
 const EMPTY_VOCABULARY: BrowseVocabulary = { tags: [], providers: [] };
 
@@ -81,25 +25,64 @@ async function getVocabulary(): Promise<BrowseVocabulary> {
   }
 }
 
-async function FilterPanelWithTags({
+/** Static collection chrome; the page supplies its own Suspense-wrapped toolbar and results. */
+export function CollectionPageShell({
   collection,
-  mediaType,
+  mediaType = "ANIME",
+  toolbar,
+  results,
 }: {
   collection: BrowseCollection;
-  mediaType: MediaType;
+  mediaType?: MediaType;
+  toolbar: React.ReactNode;
+  results: React.ReactNode;
+}) {
+  const config = getCollectionDisplayConfig(collection, mediaType);
+
+  return (
+    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
+      <header>
+        <h1 className="display text-[clamp(2.4rem,6vw,4rem)]">{config.pageHeading}</h1>
+        <div className="mt-5 sm:mt-6">
+          <CollectionNav activeCollection={collection} mediaType={mediaType} />
+        </div>
+      </header>
+
+      {toolbar}
+      <div className="mt-8 min-w-0">{results}</div>
+    </div>
+  );
+}
+
+/**
+ * Reads the optional filter vocabulary and renders the URL-driven toolbar.
+ * The page owns the Suspense/error boundary around this read.
+ */
+export async function CollectionToolbar({
+  collection,
+  mediaType = "ANIME",
+}: {
+  collection: BrowseCollection;
+  mediaType?: MediaType;
 }) {
   const { tags, providers } = await getVocabulary();
   return (
-    <FilterPanel
-      collection={collection}
-      genres={GENRES}
-      tags={tags}
-      providers={providers}
+    <BrowseToolbar
       mediaType={mediaType}
+      filterSlot={
+        <FilterPanel
+          collection={collection}
+          genres={GENRES}
+          tags={tags}
+          providers={providers}
+          mediaType={mediaType}
+        />
+      }
     />
   );
 }
 
+/** Active filters plus the result grid. The page owns the Suspense/error boundary. */
 export async function BrowsePageResults({
   collection,
   filters,
@@ -110,18 +93,31 @@ export async function BrowsePageResults({
   mediaType?: MediaType;
 }) {
   // Resolve the provider display name for its chip; the source list is a
-  // single static-cached read shared with the sidebar. A failure only costs
+  // single static-cached read shared with the toolbar. A failure only costs
   // the chip label, never the results.
   const providers = filters.provider !== undefined ? (await getVocabulary()).providers : [];
   const providerLabel = providers.find((p) => p.id === filters.provider)?.site;
   return (
     <>
       <ActiveFilters filters={filters} providerLabel={providerLabel} />
-      <ErrorBoundary title="Results failed to load">
-        <Suspense fallback={<MediaGridSkeleton count={25} />}>
-          <AnimeResults collection={collection} filters={filters} mediaType={mediaType} />
-        </Suspense>
-      </ErrorBoundary>
+      <AnimeResults collection={collection} filters={filters} mediaType={mediaType} />
     </>
+  );
+}
+
+/** Instant shell fallback for the legacy dynamic collection route. */
+export function CollectionPageShellSkeleton() {
+  return (
+    <div className="mx-auto w-full max-w-[1760px] px-4 pb-16 pt-8 sm:px-7 sm:pt-10 lg:px-10">
+      <div className="shimmer h-14 w-52 rounded-[2px]" />
+      <div className="mt-6 flex gap-6">
+        {Array.from({ length: 6 }).map((_, index) => (
+          <div key={index} className="shimmer h-4 w-16 rounded-[2px]" />
+        ))}
+      </div>
+      <div className="mt-10">
+        <MediaGridSkeleton count={25} />
+      </div>
+    </div>
   );
 }

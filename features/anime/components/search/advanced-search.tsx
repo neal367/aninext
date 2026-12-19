@@ -17,32 +17,32 @@ import { Results, resultCount } from "./advanced-results";
 
 import type { AdvancedSearchResult } from "@/features/anime/types/anime";
 
-export async function AdvancedSearchResults({ params }: { params: SearchParamsState }) {
-  const result = await safeRead(() => getAdvancedSearch(params));
+export async function AdvancedSearchResults({ state }: { state: SearchParamsState }) {
+  const result = await safeRead(() => getAdvancedSearch(state));
   if ("error" in result) return <SourceErrorPanel info={result.error} />;
 
-  return <AdvancedSearchView params={params} result={result.data} />;
+  return <AdvancedSearchView state={state} result={result.data} />;
 }
 
 function AdvancedSearchView({
-  params,
+  state,
   result,
 }: {
-  params: SearchParamsState;
+  state: SearchParamsState;
   result: AdvancedSearchResult;
 }) {
   const label = SEARCH_TYPE_TABS.find((tab) => tab.value === result.type)?.label ?? result.type;
   const count = resultCount(result);
   const hasFilters = Boolean(
-    params.genre ||
-    params.year !== undefined ||
-    params.score !== undefined ||
-    params.format ||
-    params.status ||
-    params.sort,
+    state.genre ||
+    state.year !== undefined ||
+    state.score !== undefined ||
+    state.format ||
+    state.status ||
+    state.sort,
   );
   const clearFiltersHref = searchHref({
-    ...params,
+    ...state,
     genre: undefined,
     year: undefined,
     score: undefined,
@@ -51,7 +51,7 @@ function AdvancedSearchView({
     sort: undefined,
     page: 1,
   });
-  const allTypesHref = searchHref({ query: params.query, type: "all", page: 1 });
+  const allTypesHref = searchHref({ query: state.query, type: "all", page: 1 });
 
   return (
     <div className="mt-8">
@@ -77,28 +77,28 @@ function AdvancedSearchView({
         <Results result={result} />
       )}
 
-      <SearchPagination params={params} hasNextPage={result.pageInfo.hasNextPage} />
+      <SearchPagination state={state} hasNextPage={result.pageInfo.hasNextPage} />
     </div>
   );
 }
 
 function SearchPagination({
-  params,
+  state,
   hasNextPage,
 }: {
-  params: SearchParamsState;
+  state: SearchParamsState;
   hasNextPage: boolean;
 }) {
-  if (params.page <= 1 && !hasNextPage) return null;
+  if (state.page <= 1 && !hasNextPage) return null;
 
   return (
     <nav
       aria-label="Search pages"
       className="mt-8 flex items-center justify-between pt-4 font-mono text-[0.75rem] uppercase tracking-[0.12em] text-muted-foreground"
     >
-      {params.page > 1 ? (
+      {state.page > 1 ? (
         <Link
-          href={searchHref({ ...params, page: params.page - 1 })}
+          href={searchHref({ ...state, page: state.page - 1 })}
           transitionTypes={["nav-back"]}
           className="inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring"
         >
@@ -107,10 +107,10 @@ function SearchPagination({
       ) : (
         <span />
       )}
-      <span>Page {params.page}</span>
+      <span>Page {state.page}</span>
       {hasNextPage ? (
         <Link
-          href={searchHref({ ...params, page: params.page + 1 })}
+          href={searchHref({ ...state, page: state.page + 1 })}
           transitionTypes={["nav-forward"]}
           className="inline-flex min-h-9 items-center underline-offset-4 transition-colors hover:text-signal hover:underline focus-ring"
         >

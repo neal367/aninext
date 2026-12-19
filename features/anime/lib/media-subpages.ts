@@ -1,7 +1,7 @@
 import { MEDIA_SUBPAGE_SEGMENTS } from "@/lib/slug";
 
 import type { MediaMetadataSuffix } from "../anime-metadata";
-import type { MediaType } from "../types/anime";
+import type { MediaReviewSort, MediaType } from "../types/anime";
 
 export const MEDIA_SUBPAGES = MEDIA_SUBPAGE_SEGMENTS;
 
@@ -16,6 +16,11 @@ export function parseMediaSubpage(value: string, mediaType: MediaType): MediaSub
 /** Whether the segment is reserved by any media subpage (even one invalid for this type). */
 export function isReservedMediaSubpage(value: string): boolean {
   return (MEDIA_SUBPAGES as readonly string[]).includes(value);
+}
+
+/** Parse the per-title review sort param. */
+export function parseMediaReviewSort(value: string | string[] | undefined): MediaReviewSort {
+  return value === "newest" || value === "score" ? value : "rating";
 }
 
 export function mediaSubpageSuffix(

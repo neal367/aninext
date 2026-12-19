@@ -2,7 +2,6 @@ import { ActivityIcon, CalendarIcon, ExternalLinkIcon } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { RevealSuspense } from "@/components/ui/crossfade";
 import { JsonLd } from "@/components/ui/json-ld";
 import { MediaImage } from "@/components/ui/media-image";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -13,7 +12,6 @@ import { userJsonLd } from "@/features/anime/lib/json-ld";
 import { isSafeExternalUrl, stripHtml } from "@/features/anime/lib/media-helpers";
 import { formatReviewDate } from "@/features/anime/lib/review-format";
 import { safeRead } from "@/features/anime/lib/safe-read";
-import { type UserListParams } from "@/features/anime/lib/user-profile";
 import {
   characterHref,
   staffHref,
@@ -26,7 +24,7 @@ import { DetailAnchorNav } from "../detail/detail-anchor-nav";
 import { MediaCard } from "../shared/media-card";
 import { SectionHeader } from "../shared/section-header";
 import { ProfileInsights, UserInsightsSkeleton } from "./user-insights";
-import { UserListsSection, UserListsSkeleton } from "./user-lists";
+import { UserListsSkeleton } from "./user-lists";
 
 import type {
   Media,
@@ -40,10 +38,11 @@ import type { Route } from "next";
 
 export async function UserProfileSection({
   name,
-  listParams,
+  children,
 }: {
   name: string | null;
-  listParams: UserListParams;
+  /** Page-owned slot for the asynchronously loaded media lists section. */
+  children?: React.ReactNode;
 }) {
   if (name === null) notFound();
 
@@ -51,15 +50,15 @@ export async function UserProfileSection({
   if ("error" in result) return <SourceErrorPanel info={result.error} />;
   if (!result.data) notFound();
 
-  return <UserProfile user={result.data} listParams={listParams} />;
+  return <UserProfile user={result.data}>{children}</UserProfile>;
 }
 
 export function UserProfile({
   user,
-  listParams,
+  children,
 }: {
   user: UserProfileData;
-  listParams: UserListParams;
+  children?: React.ReactNode;
 }) {
   const about = stripHtml(user.about);
   const joined = formatReviewDate(user.createdAt);
@@ -173,9 +172,7 @@ export function UserProfile({
 
       <ProfileInsights insights={user.insights} stats={user.stats} />
 
-      <RevealSuspense fallback={<UserListsSkeleton />}>
-        <UserListsSection name={user.name} params={listParams} />
-      </RevealSuspense>
+      {children}
 
       <Favourites name={user.name} favourites={user.favourites} />
     </div>

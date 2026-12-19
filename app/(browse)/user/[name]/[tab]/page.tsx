@@ -1,9 +1,22 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { getUserId } from "@/features/anime/anime-queries";
-import { UserTabSkeleton, UserTabView } from "@/features/anime/components/user/user-tab-route";
-import { parseUserTab, userTabMetadata } from "@/features/anime/lib/user-tabs";
+import { PageTransition, RevealSuspense } from "@/components/ui/crossfade";
+import { ErrorBoundary } from "@/components/ui/error-boundary";
+import { getUserTabMetadata } from "@/features/anime/anime-metadata";
+import {
+  ActivityFeedSkeleton,
+  UserActivitySection,
+} from "@/features/anime/components/community/activity-feed";
+import {
+  UserFavouritesSection,
+  UserFavouritesSkeleton,
+} from "@/features/anime/components/user/user-favourites";
+import { UserTabSkeleton } from "@/features/anime/components/user/user-tab-skeleton";
+import { parseActivityType } from "@/features/anime/lib/user-activity";
+import { parseUserTab } from "@/features/anime/lib/user-tabs";
+import { parsePageParam } from "@/lib/page-params";
+import { userActivityHref } from "@/lib/routes";
 
 import type { Metadata } from "next";
 
@@ -13,14 +26,7 @@ export async function generateMetadata({
   const { name, tab } = await params;
   const parsed = parseUserTab(tab);
   if (!parsed) notFound();
-  let exists: boolean | null = null;
-  try {
-    exists = (await getUserId(name)) !== null;
-  } catch {
-    // Upstream failures stay metadata-less; the page renders its error panel.
-  }
-  if (exists === false) notFound();
-  return userTabMetadata(name, parsed);
+  return getUserTabMetadata(name, parsed);
 }
 
 export default function UserTabPage({ params, searchParams }: PageProps<"/user/[name]/[tab]">) {
@@ -29,7 +35,33 @@ export default function UserTabPage({ params, searchParams }: PageProps<"/user/[
       {Promise.all([params, searchParams]).then(([{ name, tab }, sp]) => {
         const parsed = parseUserTab(tab);
         if (!parsed) notFound();
-        return <UserTabView name={name} tab={parsed} searchParams={sp} />;
+
+        if (parsed === "activity") {
+          return (
+            <PageTransition>
+              <ErrorBoundary title="Activity failed to load">
+                <RevealSuspense fallback={<ActivityFeedSkeleton />}>
+                  <UserActivitySection
+                    name={name}
+                    type={parseActivityType(sp["type"])}
+                    page={parsePageParam(sp["page"], 100)}
+                    hrefFor={(options) => userActivityHref(name, options)}
+                  />
+                </RevealSuspense>
+              </ErrorBoundary>
+            </PageTransition>
+          );
+        }
+
+        return (
+          <PageTransition>
+            <ErrorBoundary title="Favourites failed to load">
+              <RevealSuspense fallback={<UserFavouritesSkeleton />}>
+                <UserFavouritesSection name={name} page={parsePageParam(sp["page"], 500)} />
+              </RevealSuspense>
+            </ErrorBoundary>
+          </PageTransition>
+        );
       })}
     </Suspense>
   );

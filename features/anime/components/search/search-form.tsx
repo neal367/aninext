@@ -13,9 +13,9 @@ import { MAX_SEARCH_CHARS } from "@/features/anime/lib/filter-limits";
  * Global search input with the collection SearchBar contract: local text
  * owns the field while focused or debouncing (URL sync never rolls typed
  * characters back), edits replace the URL in a transition, facets and the
- * active type tab survive because the whole params state rides along.
+ * active type tab survive because the whole search state rides along.
  */
-export function SearchForm({ params }: { params: SearchParamsState }) {
+export function SearchForm({ state }: { state: SearchParamsState }) {
   "use memo";
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -23,13 +23,13 @@ export function SearchForm({ params }: { params: SearchParamsState }) {
   const commit = useCallback(
     (query: string) => {
       startTransition(() => {
-        router.replace(searchHref({ ...params, query, page: 1 }), { scroll: false });
+        router.replace(searchHref({ ...state, query, page: 1 }), { scroll: false });
       });
     },
-    [params, router, startTransition],
+    [state, router, startTransition],
   );
 
-  const input = useSearchInput({ committed: params.query, commit, delay: 500 });
+  const input = useSearchInput({ committed: state.query, commit, delay: 500 });
 
   return (
     <form

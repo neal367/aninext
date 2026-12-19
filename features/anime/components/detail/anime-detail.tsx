@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
 
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { JsonLd } from "@/components/ui/json-ld";
@@ -48,7 +47,7 @@ import { MediaLinks } from "./media-links";
  * Resolves the shared detail batch once and hands its sections down. The hero
  * (`AnimeHeroSection`) reads the same cached entry, so the page still costs one
  * origin call; what this buys is a single `notFound()` decision and a single
- * degraded panel for both Suspense boundaries below.
+ * degraded panel for the batch read below.
  */
 export async function AnimeDetailBot({ id }: { id: number | null }) {
   if (id === null) notFound();
@@ -134,9 +133,7 @@ function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAnimePageB
           <section aria-labelledby="characters" className={sectionPanel}>
             <SectionHeader id="characters" title="Characters and voices" />
             <ErrorBoundary title="Characters failed to load">
-              <Suspense fallback={<AnimeCharactersSkeleton />}>
-                <AnimeCharacters edges={characters} castHref={mediaCastHref(media)} />
-              </Suspense>
+              <AnimeCharacters edges={characters} castHref={mediaCastHref(media)} />
             </ErrorBoundary>
           </section>
 
@@ -155,9 +152,7 @@ function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAnimePageB
               }
             />
             <ErrorBoundary title="Reviews failed to load">
-              <Suspense fallback={<AnimeReviewsSkeleton />}>
-                <AnimeReviews reviews={reviews} />
-              </Suspense>
+              <AnimeReviews reviews={reviews} />
             </ErrorBoundary>
           </section>
 
@@ -176,9 +171,7 @@ function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAnimePageB
               }
             />
             <ErrorBoundary title="Recommendations failed to load">
-              <Suspense fallback={<AnimeRecommendationsSkeleton />}>
-                <AnimeRecommendations nodes={recommendations} />
-              </Suspense>
+              <AnimeRecommendations nodes={recommendations} />
             </ErrorBoundary>
           </section>
         </div>
@@ -187,9 +180,7 @@ function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAnimePageB
           {hasAiring && (
             <DetailSidebarSection id="schedule" title="Next episodes">
               <ErrorBoundary title="Schedule failed to load">
-                <Suspense fallback={<AnimeAiringScheduleSkeleton />}>
-                  <AnimeAiringSchedule nodes={airingSchedule} mediaId={media.id} />
-                </Suspense>
+                <AnimeAiringSchedule nodes={airingSchedule} mediaId={media.id} />
               </ErrorBoundary>
             </DetailSidebarSection>
           )}
@@ -214,17 +205,13 @@ function AnimeDetail({ batch }: { batch: Awaited<ReturnType<typeof getAnimePageB
             }
           >
             <ErrorBoundary title="Related anime failed to load">
-              <Suspense fallback={<AnimeRelationsSkeleton />}>
-                <AnimeRelations edges={relations} />
-              </Suspense>
+              <AnimeRelations edges={relations} />
             </ErrorBoundary>
           </DetailSidebarSection>
 
           <DetailSidebarSection id="staff" title="Staff">
             <ErrorBoundary title="Staff failed to load">
-              <Suspense fallback={<AnimeStaffSkeleton />}>
-                <AnimeStaff edges={staff} reservedMorphIds={voiceActorIds} />
-              </Suspense>
+              <AnimeStaff edges={staff} reservedMorphIds={voiceActorIds} />
             </ErrorBoundary>
           </DetailSidebarSection>
 

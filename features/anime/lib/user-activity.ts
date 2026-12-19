@@ -1,6 +1,12 @@
 import { addDays, calendarDayFromEpoch } from "@/lib/date";
 
-import type { UserActivityPoint } from "../types/anime";
+import type { ActivityTypeParam, UserActivityPoint } from "../types/anime";
+
+/** Parse the activity feed filter from a route search param. */
+export function parseActivityType(value: string | string[] | undefined): ActivityTypeParam {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return raw === "text" || raw === "list" ? raw : "all";
+}
 
 interface ActivityCell {
   day: string;

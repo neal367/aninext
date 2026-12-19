@@ -115,3 +115,6 @@ export interface Review {
 
 /** Sort modes for a per-title review listing; URL params stay lowercase. */
 export type MediaReviewSort = "rating" | "newest" | "score";
+
+/** Sort modes for the forum thread index; URL params stay lowercase. */
+export type ThreadSortParam = "replied" | "viewed";
