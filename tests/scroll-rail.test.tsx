@@ -18,7 +18,7 @@ afterEach(() => {
 
 function stubMatchMedia(matches = false): () => void {
   const original = window.matchMedia;
-  window.matchMedia = (() => ({
+  window.matchMedia = () => ({
     matches,
     media: "",
     onchange: null,
@@ -27,7 +27,7 @@ function stubMatchMedia(matches = false): () => void {
     addListener: () => {},
     removeListener: () => {},
     dispatchEvent: () => false,
-  })) as unknown as typeof window.matchMedia;
+  });
   return () => {
     window.matchMedia = original;
   };

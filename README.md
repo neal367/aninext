@@ -97,7 +97,7 @@ bun run audit:a11y  # Playwright + axe WCAG audit across desktop + mobile projec
 - **[Tailwind CSS v4](https://tailwindcss.com/)**
 - **[shadcn/ui](https://ui.shadcn.com/)** on **[Base UI](https://base-ui.com/)**
 - **[AniList GraphQL](https://docs.anilist.co/)** — read-only data source; no auth, no mutations
-- **[Bun](https://bun.sh/)** runtime, **[oxlint](https://oxc.rs/)** + **[oxfmt](https://oxc.rs/)** for lint and formatting
+- **[Bun 1.5](https://bun.com/blog/bun-v1.5)** runtime with its built-in linter and formatter (`bun lint`, `bun fmt`)
 
 ## Architecture
 

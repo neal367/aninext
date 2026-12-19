@@ -7,9 +7,9 @@
     "build": "next build",
     "analyze": "next build --analyze",
     "start": "next start",
-    "lint": "oxlint",
-    "format": "oxfmt",
-    "format:check": "oxfmt --check",
+    "lint": "bun lint --no-script",
+    "format": "bun fmt --no-script",
+    "format:check": "bun fmt --no-script --check",
     "typegen": "next typegen",
     "typecheck": "next typegen && tsc --noEmit -p tsconfig.json && tsc --noEmit -p tests/tsconfig.json",
     "check:ark": "ark check features/anime/lib/schemas/",
@@ -63,14 +63,11 @@
     "expect-type": "^1.4.0",
     "graphql": "^17.1.0",
     "happy-dom": "^21.0.4",
-    "oxfmt": "^0.83.0",
-    "oxlint": "^1.98.0",
-    "oxlint-tsgolint": "^7.0.2009",
     "playwright": "1.66.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2"
   },
-  "packageManager": "bun@1.4.4",
+  "packageManager": "bun@1.5.0",
   "ignoreScripts": [
     "sharp",
     "unrs-resolver"

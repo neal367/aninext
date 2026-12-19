@@ -17,7 +17,7 @@ describe("usePrefersReducedMotion", () => {
     let calls = 0;
     const listeners = new Set<() => void>();
     const original = window.matchMedia;
-    window.matchMedia = ((query: string) => {
+    window.matchMedia = (query: string) => {
       calls += 1;
       return {
         get matches() {
@@ -35,7 +35,7 @@ describe("usePrefersReducedMotion", () => {
         removeListener: () => {},
         dispatchEvent: () => false,
       } as unknown as MediaQueryList;
-    }) as typeof window.matchMedia;
+    };
 
     try {
       const { result, rerender, unmount } = rtl.renderHook(() => usePrefersReducedMotion());
