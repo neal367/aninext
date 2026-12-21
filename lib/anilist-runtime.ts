@@ -52,6 +52,8 @@ export interface AniListRuntimeState {
   lastObservedRemaining: number | null;
   /** Learned/estimated quota units consumed by each GraphQL operation. */
   operationCosts: Map<string, number>;
+  /** Static root-selection cost floor that learned observations cannot dip below. */
+  operationCostFloors: Map<string, number>;
   failureTimestamps: number[];
   circuitOpenUntil: number;
   isHalfOpen: boolean;
@@ -109,6 +111,7 @@ export function getAniListState(): AniListRuntimeState {
     quotaRemaining: null,
     lastObservedRemaining: null,
     operationCosts: new Map(),
+    operationCostFloors: new Map(),
     failureTimestamps: [],
     circuitOpenUntil: 0,
     isHalfOpen: false,

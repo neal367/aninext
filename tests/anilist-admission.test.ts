@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  MAX_OPERATION_COST,
   evaluateAdmission,
   nextOperationCost,
   reserveForLimit,
@@ -47,6 +48,13 @@ describe("admission policy — token bucket", () => {
     expect(syncTokens(5, NOW, 1, NOW).tokens).toBe(1);
   });
 
+  test("negative balances are burst debt that refills toward the capacity", () => {
+    const repaid = syncTokens(-4, NOW, 30, NOW + 4_000);
+    expect(repaid.tokens).toBeCloseTo(-2, 5);
+    const capped = syncTokens(-1, NOW, 30, NOW + 60_000);
+    expect(capped.tokens).toBe(3);
+  });
+
   test("admits a healthy request and spends one token", () => {
     const decision = evaluateAdmission(state(), candidate(), NOW);
     expect(decision).toEqual({
@@ -82,10 +90,10 @@ describe("admission policy — token bucket", () => {
     if (both.action === "wait") expect(both.waitMs).toBe(2005);
   });
 
-  test("a learned cost above bucket capacity waits for a full bucket instead of deadlocking", () => {
+  test("a heavy operation waits for a full bucket and carries the excess as debt", () => {
     const before = evaluateAdmission(
       state({ tokens: 0, tokensUpdatedAt: NOW }),
-      candidate({ cost: 6 }),
+      candidate({ cost: 7 }),
       NOW,
     );
     expect(before.action).toBe("wait");
@@ -93,11 +101,19 @@ describe("admission policy — token bucket", () => {
 
     const full = evaluateAdmission(
       state({ tokens: 3, tokensUpdatedAt: NOW }),
-      candidate({ cost: 6 }),
+      candidate({ cost: 7 }),
       NOW,
     );
     expect(full.action).toBe("admit");
-    if (full.action === "admit") expect(full.tokens).toBe(0);
+    if (full.action === "admit") expect(full.tokens).toBe(-4);
+
+    const next = evaluateAdmission(
+      state({ tokens: -4, tokensUpdatedAt: NOW }),
+      candidate({ cost: 7 }),
+      NOW,
+    );
+    expect(next.action).toBe("wait");
+    if (next.action === "wait") expect(next.waitMs).toBe(14_005);
   });
 });
 
@@ -193,6 +209,23 @@ describe("admission policy — priority reserve", () => {
     if (lowReady.action === "admit") expect(lowReady.tokens).toBe(1);
   });
 
+  test("heavy low-priority work waits for a full bucket instead of being rejected forever", () => {
+    const base = state({ quotaRemaining: 25, quotaResetAtMs: NOW + 60_000 });
+    const waiting = evaluateAdmission(
+      { ...base, tokens: 1, tokensUpdatedAt: NOW },
+      candidate({ priority: "low", cost: 6 }),
+      NOW,
+    );
+    expect(waiting.action).toBe("wait");
+
+    const admitted = evaluateAdmission(base, candidate({ priority: "low", cost: 6 }), NOW);
+    expect(admitted.action).toBe("admit");
+    if (admitted.action === "admit") {
+      expect(admitted.tokens).toBe(-3);
+      expect(admitted.quotaRemaining).toBe(19);
+    }
+  });
+
   test("rejects low-priority work immediately when the bucket cannot hold its reserve", () => {
     const decision = evaluateAdmission(
       state({ effectiveLimit: 1, tokens: 1 }),
@@ -208,14 +241,14 @@ describe("admission policy — priority reserve", () => {
 });
 
 describe("cost learning", () => {
-  test("smooths observed drops, clamps to 1..6, and converges on stable costs", () => {
+  test("smooths observed drops, clamps to 1..MAX_OPERATION_COST, and converges", () => {
     expect(nextOperationCost(1, 3)).toBe(2);
     expect(nextOperationCost(2, 3)).toBe(3);
     expect(nextOperationCost(3, 3)).toBe(3);
     expect(nextOperationCost(3, 1)).toBe(2);
     expect(nextOperationCost(2, 1)).toBe(2);
-    expect(nextOperationCost(6, 6)).toBe(6);
+    expect(nextOperationCost(MAX_OPERATION_COST, MAX_OPERATION_COST)).toBe(MAX_OPERATION_COST);
     expect(nextOperationCost(1, 0)).toBe(1);
-    expect(nextOperationCost(6, 12)).toBe(6);
+    expect(nextOperationCost(MAX_OPERATION_COST, MAX_OPERATION_COST + 10)).toBe(MAX_OPERATION_COST);
   });
 });

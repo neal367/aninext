@@ -19,11 +19,12 @@ export const MIN_START_INTERVAL_MS = 300;
 export const WINDOW_MS = 60_000;
 export const TOKEN_BURST_CAPACITY = 3;
 
-// AniList documents that complex queries can consume more than one unit of the
-// rate limit, so requests reserve an estimated cost and learn the real cost
-// from drops in `X-RateLimit-Remaining` across responses in one reset window.
+// AniList documents can consume more than one unit of the rate limit: a
+// complex query costs one unit per root field/alias (HomeFeed costs 7,
+// SitemapBuckets costs 10). Start each operation from the document's static
+// root-selection estimate, then refine it from observed response drops.
 export const DEFAULT_OPERATION_COST = 1;
-export const MAX_OPERATION_COST = 6;
+export const MAX_OPERATION_COST = 16;
 const COST_LEARNING_FACTOR = 0.5;
 
 // Longest in-line wait for a 429/quota gate; anything longer fails fast (or
@@ -39,6 +40,10 @@ export const LOW_PRIORITY_TOKEN_RESERVE = 1;
 export interface AdmissionState {
   effectiveLimit: number;
   serverLimit: number | null;
+  /**
+   * Token balance. It can go negative after an operation costs more than the
+   * burst bucket holds; the debt is repaid by refill before the next admit.
+   */
   tokens: number;
   tokensUpdatedAt: number;
   lastRequestStartMs: number;
@@ -180,9 +185,8 @@ export function evaluateAdmission(
     }
 
     const capacity = tokenCapacity(state.effectiveLimit);
-    if (cost + LOW_PRIORITY_TOKEN_RESERVE > capacity) {
-      // The bucket is too small to hold a page-read reserve alongside this
-      // speculative request; reject now instead of waiting for a timeout.
+    if (capacity <= LOW_PRIORITY_TOKEN_RESERVE) {
+      // The bucket is too small to hold even the reserve alongside any work.
       return priorityRejection();
     }
   }
@@ -194,14 +198,12 @@ export function evaluateAdmission(
   }
 
   const capacity = tokenCapacity(state.effectiveLimit);
-  // A single learned cost can exceed the ordinary burst ceiling (e.g. after a
-  // server-limit drop). Wait for a full bucket and spend it rather than
-  // deadlocking on an unreachable token count.
-  const tokenCost = Math.min(capacity, cost);
-  const requiredTokens =
-    candidate.priority === "low"
-      ? Math.min(capacity, tokenCost + LOW_PRIORITY_TOKEN_RESERVE)
-      : tokenCost;
+  const reserve = candidate.priority === "low" ? LOW_PRIORITY_TOKEN_RESERVE : 0;
+  // Wait until the whole cost plus any local reserve is available. If the cost
+  // exceeds the bucket, wait for a full bucket; the remainder is carried as a
+  // negative balance and repaid by refill instead of rejecting heavy work or
+  // silently undercounting its quota use.
+  const requiredTokens = Math.min(capacity, cost + reserve);
   if (tokens < requiredTokens) {
     const rate = state.effectiveLimit / WINDOW_MS;
     waitReasons.push(Math.max(1, Math.ceil((requiredTokens - tokens) / rate) + 5));
@@ -224,7 +226,7 @@ export function evaluateAdmission(
 
   return {
     action: "admit",
-    tokens: Math.max(0, tokens - tokenCost),
+    tokens: tokens - cost,
     tokensUpdatedAt: now,
     quotaRemaining,
   };

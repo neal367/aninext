@@ -63,6 +63,7 @@ Open [http://localhost:3000](http://localhost:3000). The homepage, six browse co
 bun run analyze     # next build --analyze: production bundle report
 bun run check:ark   # verify ArkType definitions are precompilable
 bun run check:graphql  # opt-in: validate queries against live AniList schema (network)
+bun run update:graphql-schema  # refresh tests/fixtures/anilist-schema.json from live AniList
 bun run verify      # types, lint, ArkType, layers, unit tests, format
 bun run test:coverage  # Bun test coverage report
 bun run build && bun run verify:build  # production build + shell log checks

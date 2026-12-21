@@ -303,12 +303,12 @@ describe("anilistFetch — request dedup", () => {
     expect(stub.count).toBe(1);
   });
 
-  test("sends the compiled minified document on the wire", async () => {
+  test("sends the compiled minified document and canonical variables on the wire", async () => {
     const client = await freshClient();
     let sent: string | undefined;
     globalThis.fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
       sent = String(init?.body ?? "");
-      return new Response(JSON.stringify({ data: { Media: { id: 1 } } }), {
+      return new Response(JSON.stringify({ data: { Page: { media: { id: 1 } } } }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       });
@@ -316,14 +316,16 @@ describe("anilistFetch — request dedup", () => {
 
     await settle(
       client.anilistFetch(
-        `query Minify($id: Int) {
-          Media(id: $id) { id }
+        `query Minify($page: Int, $id: Int) {
+          Page(page: $page) { media: Media(id: $id) { id } }
         }`,
-        { id: 1 },
+        { page: 2, id: 1, unused: undefined },
         0,
       ),
     );
-    expect(JSON.parse(sent ?? "{}").query).toBe("query Minify($id:Int){Media(id:$id){id}}");
+    expect(sent).toBe(
+      '{"query":"query Minify($page:Int$id:Int){Page(page:$page){media:Media(id:$id){id}}}","variables":{"id":1,"page":2}}',
+    );
   });
 });
 
@@ -731,6 +733,29 @@ describe("anilistFetch — rate limiting", () => {
     );
     expect(error.kind).toBe("rate_limited");
     expect(stub.count).toBe(4);
+  });
+
+  test("seeds multi-alias quota cost so low-priority searches keep running", async () => {
+    const client = await freshClient();
+    const query =
+      "query HeavySix { a: Page { id } b: Page { id } c: Page { id } d: Page { id } e: Page { id } f: Page { id } }";
+    const quota = (remaining: number) => ({
+      "X-RateLimit-Limit": "30",
+      "X-RateLimit-Remaining": String(remaining),
+    });
+    const stub = stubFetch([
+      withHeaders({ n: 1 }, quota(24)),
+      withHeaders({ n: 2 }, quota(18)),
+      withHeaders({ n: 3 }, quota(12)),
+    ]);
+
+    // Each low-priority call costs six units. The static root-selection seed
+    // must keep the request admitted instead of self-rejecting after the first
+    // response teaches the learned cost.
+    for (let i = 1; i <= 3; i += 1) {
+      expect(await settle(client.anilistFetch(query, { page: i }, 0, "low"))).toEqual({ n: i });
+    }
+    expect(stub.count).toBe(3);
   });
 
   test("assumes a one-minute quota window when the response has no reset header", async () => {

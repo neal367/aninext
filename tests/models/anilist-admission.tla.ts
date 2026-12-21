@@ -1,5 +1,7 @@
 import {
   LOW_PRIORITY_TOKEN_RESERVE,
+  MAX_OPERATION_COST,
+  TOKEN_BURST_CAPACITY,
   evaluateAdmission,
   reserveForLimit,
   tokenCapacity,
@@ -81,7 +83,8 @@ export const request = (priority: Priority, cost: 1 | 2 | 6) => {
 };
 
 export const tokensStayWithinCapacity = () =>
-  tokens >= 0 && tokens <= tokenCapacity(EFFECTIVE_LIMIT);
+  tokens >= -(MAX_OPERATION_COST + TOKEN_BURST_CAPACITY) &&
+  tokens <= tokenCapacity(EFFECTIVE_LIMIT);
 
 export const timestampsStayOrdered = () => tokensUpdatedAt <= now && lastRequestStart <= now;
 
@@ -89,7 +92,7 @@ export const quotaNeverGoesNegative = () => quotaRemaining === null || quotaRema
 
 export const lowPriorityKeepsReserves = () => {
   if (lastAdmitPriority !== "low") return true;
-  if (tokens < LOW_PRIORITY_TOKEN_RESERVE) return false;
+  if (tokens >= 0 && tokens < LOW_PRIORITY_TOKEN_RESERVE) return false;
   if (
     quotaRemaining !== null &&
     quotaResetAt > now &&

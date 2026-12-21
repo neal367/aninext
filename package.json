@@ -15,6 +15,7 @@
     "check:ark": "ark check features/anime/lib/schemas/",
     "check:layers": "bun scripts/check-layers.ts",
     "check:graphql": "bun scripts/check-graphql-schema.ts",
+    "update:graphql-schema": "bun scripts/check-graphql-schema.ts --update-snapshot",
     "check:build-log": "bun scripts/check-build-log.ts",
     "check:build-shell": "bun scripts/check-build-shell.ts",
     "e2e:smoke": "playwright test e2e/smoke.spec.ts",

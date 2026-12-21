@@ -208,6 +208,11 @@ export const airingDayBatchResponseSchema = type({
   p2: airingDayPage,
 });
 
+export const airingDayPairBatchResponseSchema = type({
+  p0: airingDayPage,
+  p1: airingDayPage,
+});
+
 const airingCountPage = type({
   pageInfo: type({ hasNextPage: "boolean" }),
   airingSchedules: type({

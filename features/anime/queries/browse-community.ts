@@ -8,7 +8,7 @@ import {
   recommendationsResponseSchema,
   seasonRankingsResponseSchema,
 } from "../lib/anime-schemas";
-import { seasonDateBounds, shiftSeason } from "../lib/season";
+import { SEASONS, getCurrentSeason, seasonDateBounds, shiftSeason } from "../lib/season";
 import { MEDIA_SUMMARY_FIELDS, trimCardList, readAniList } from "./shared";
 
 import type {
@@ -140,7 +140,16 @@ export async function getSeasonRankings(
   year: number,
   mediaType: MediaType = "ANIME",
 ): Promise<SeasonRankings> {
-  return getSeasonRankingsCached(season, year, mediaType === "MANGA" ? "MANGA" : "ANIME");
+  const validSeason = (SEASONS as readonly string[]).includes(season);
+  const validYear = Number.isSafeInteger(year) && year > 0;
+  let safeSeason = season;
+  let safeYear = year;
+  if (!validSeason || !validYear) {
+    const current = getCurrentSeason();
+    if (!validSeason) safeSeason = current.season;
+    if (!validYear) safeYear = current.seasonYear;
+  }
+  return getSeasonRankingsCached(safeSeason, safeYear, mediaType === "MANGA" ? "MANGA" : "ANIME");
 }
 
 async function getSeasonRankingsCached(

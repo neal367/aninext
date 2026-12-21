@@ -24,8 +24,9 @@ export function applyEffectiveLimit(limit: number) {
   // A lower server limit must shrink the burst allowance too: keep the number
   // of already-consumed burst tokens consistent with the new, smaller ceiling
   // instead of letting tokens earned under the larger ceiling overspend it.
+  // Negative balances are burst debt and are preserved across the change.
   const shrink = Math.max(0, previousCapacity - nextCapacity);
-  state.tokens = Math.max(0, Math.min(nextCapacity, synced.tokens - shrink));
+  state.tokens = Math.min(nextCapacity, synced.tokens - shrink);
   state.tokensUpdatedAt = now;
 }
 
@@ -47,11 +48,29 @@ export function operationCost(operation: string): number {
   return getAniListState().operationCosts.get(operation) ?? DEFAULT_OPERATION_COST;
 }
 
+/**
+ * Seed an operation's cost from the static root-selection count compiled with
+ * the query. Header observations can refine it upwards, while the estimate
+ * stays as a floor so noisy/smeared responses cannot undercount the request.
+ */
+export function seedOperationCost(operation: string, estimatedCost: number): void {
+  const state = getAniListState();
+  const rounded = Number.isFinite(estimatedCost)
+    ? Math.round(estimatedCost)
+    : DEFAULT_OPERATION_COST;
+  const safe = Math.min(MAX_OPERATION_COST, Math.max(DEFAULT_OPERATION_COST, rounded));
+  const previousFloor = state.operationCostFloors.get(operation) ?? DEFAULT_OPERATION_COST;
+  const floor = Math.max(previousFloor, safe);
+  state.operationCostFloors.set(operation, floor);
+  if (operationCost(operation) < floor) state.operationCosts.set(operation, floor);
+}
+
 /** Nudge an operation's cost toward the drop AniList reported for it. */
 export function learnOperationCost(operation: string, observedCost: number) {
   const state = getAniListState();
   const current = operationCost(operation);
-  const next = nextOperationCost(current, observedCost);
+  const floor = state.operationCostFloors.get(operation) ?? DEFAULT_OPERATION_COST;
+  const next = Math.max(floor, nextOperationCost(current, observedCost));
   if (next !== current) state.operationCosts.set(operation, next);
 }
 

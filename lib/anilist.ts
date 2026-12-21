@@ -7,7 +7,7 @@ import {
 } from "./anilist-circuit";
 import { AniListError } from "./anilist-errors";
 import { acquirePermit, releasePermit } from "./anilist-queue";
-import { noteQuotaHeaders, waitForRateLimitGate } from "./anilist-quota";
+import { noteQuotaHeaders, seedOperationCost, waitForRateLimitGate } from "./anilist-quota";
 import {
   circuitOpenError,
   getAniListState,
@@ -159,8 +159,13 @@ export async function anilistFetch<T>(
 ): Promise<T> {
   const state = getAniListState();
   const compiled = compileAnilistRequest(query, variables);
-  const { key, operation, queryHash } = compiled;
+  const { key, operation, queryHash, variablesJson, estimatedCost } = compiled;
   const queryText = compiled.query;
+  seedOperationCost(operation, estimatedCost);
+  // Build the wire JSON from the same canonical pieces used for the request
+  // key so equivalent calls send byte-identical bodies and retries reuse the
+  // serialized payload instead of stringifying variables again.
+  const requestBody = `{"query":${JSON.stringify(queryText)},"variables":${variablesJson}}`;
 
   // Dedup first, gate second. The circuit breaker is about spending budget on
   // *new* origin work: a request that already left the wire may still succeed
@@ -210,7 +215,7 @@ export async function anilistFetch<T>(
                   Accept: "application/json",
                   "User-Agent": USER_AGENT,
                 },
-                body: JSON.stringify({ query: queryText, variables }),
+                body: requestBody,
                 signal: AbortSignal.timeout(attemptTimeoutMs),
               });
             } finally {

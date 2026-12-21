@@ -91,6 +91,22 @@ describe("GraphQL query compilation", () => {
     expect(first.key).toBe(second.key);
   });
 
+  test("estimates quota cost from root selections and aliases", () => {
+    const multi = compileGraphqlQuery(`
+      query Multi($id: Int) {
+        a: Page { media { id } }
+        b: Media(id: $id) { id }
+        c: Page { media { id } }
+      }
+    `);
+    expect(multi.estimatedCost).toBe(3);
+    expect(compileGraphqlQuery("{ Media(id: 1) { id } }").estimatedCost).toBe(1);
+    expect(compileGraphqlQuery("query").estimatedCost).toBe(1);
+    expect(
+      compileGraphqlQuery('query Edge { a { b } c(arg: { x: 1 }) d(text: "}{, #") }').estimatedCost,
+    ).toBe(3);
+  });
+
   test("anonymous documents keep the anonymous operation label", () => {
     expect(compileGraphqlQuery("{ Media(id: 1) { id } }").operation).toBe("anonymous");
   });

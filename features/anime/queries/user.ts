@@ -28,6 +28,23 @@ import type {
   UserStats,
 } from "../types/anime";
 
+const MEDIA_LIST_STATUSES: ReadonlySet<MediaListStatus> = new Set([
+  "CURRENT",
+  "PLANNING",
+  "COMPLETED",
+  "DROPPED",
+  "PAUSED",
+  "REPEATING",
+]);
+
+const MEDIA_LIST_SORTS: ReadonlySet<MediaListSort> = new Set([
+  "UPDATED_TIME_DESC",
+  "SCORE_DESC",
+  "PROGRESS_DESC",
+  "MEDIA_TITLE_ROMAJI",
+  "MEDIA_POPULARITY_DESC",
+]);
+
 function normalizeUserName(name: string): string {
   // AniList usernames are case-insensitive. Lowercasing keeps cache keys and
   // cache tags in one entry per person instead of one per casing.
@@ -273,13 +290,15 @@ export async function getUserListBundle(
   if (!key) return empty;
   const currentPage = Number.isSafeInteger(page) && page > 0 ? page : 1;
   const currentPerPage = Number.isSafeInteger(perPage) && perPage > 0 ? Math.min(50, perPage) : 25;
+  const safeStatus: MediaListStatus = MEDIA_LIST_STATUSES.has(status) ? status : "CURRENT";
+  const safeSort: MediaListSort = MEDIA_LIST_SORTS.has(sort) ? sort : "UPDATED_TIME_DESC";
   return getUserListBundleCached(
     key,
     type === "MANGA" ? "MANGA" : "ANIME",
-    status,
+    safeStatus,
     currentPage,
     currentPerPage,
-    sort,
+    safeSort,
   );
 }
 

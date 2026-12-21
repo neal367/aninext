@@ -116,11 +116,16 @@ const PALETTE_SEARCH_QUERY = `  query PaletteSearch($search: String) {
 `;
 
 /**
- * Normalize the user-controlled search term before it becomes a cache key, so
- * padding/casing-equivalent URL spellings and palette calls share one entry.
+ * Normalize the user-controlled search term before it becomes a cache key.
+ * AniList search is case-insensitive, so padding/casing-equivalent URL
+ * spellings and palette calls share one entry.
  */
+function normalizeSearchTerm(query: string): string {
+  return query.trim().slice(0, MAX_SEARCH_CHARS).toLowerCase();
+}
+
 export async function getGlobalSearch(query: string): Promise<GlobalSearchResults> {
-  return getGlobalSearchCached(query.trim().slice(0, MAX_SEARCH_CHARS));
+  return getGlobalSearchCached(normalizeSearchTerm(query));
 }
 
 async function getGlobalSearchCached(search: string): Promise<GlobalSearchResults> {
@@ -153,7 +158,7 @@ async function getGlobalSearchCached(search: string): Promise<GlobalSearchResult
 
 /** Cached, reduced-width lookup used by the command palette type-ahead. */
 export async function getPaletteSearch(query: string): Promise<GlobalSearchResults> {
-  return getPaletteSearchCached(query.trim().slice(0, MAX_SEARCH_CHARS));
+  return getPaletteSearchCached(normalizeSearchTerm(query));
 }
 
 async function getPaletteSearchCached(search: string): Promise<GlobalSearchResults> {
@@ -268,7 +273,7 @@ const ADVANCED_STUDIO_SEARCH_QUERY = `
 export async function getAdvancedSearch(params: SearchParamsState): Promise<AdvancedSearchResult> {
   if (params.type === "all") throw new Error("Advanced search requires a concrete type");
 
-  const query = params.query.trim().slice(0, MAX_SEARCH_CHARS);
+  const query = normalizeSearchTerm(params.query);
   const page = Number.isSafeInteger(params.page) && params.page > 0 ? params.page : 1;
   return getAdvancedSearchCached(
     params.type,

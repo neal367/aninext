@@ -1,8 +1,8 @@
 import { buildClientSchema, getIntrospectionQuery, parse, validate } from "graphql";
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import https from "node:https";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import {
   extractGraphqlDocuments,
@@ -11,20 +11,20 @@ import {
 } from "../lib/graphql-documents";
 
 /**
- * Opt-in live contract check: validates every GraphQL document in
- * `features/anime/queries/` against AniList's current introspection schema.
+ * GraphQL contract validation against AniList's schema.
  *
- * Response payloads are already validated by ArkType at runtime; this catches
- * query/field/argument drift (renamed fields, removed enum values, wrong arg
- * names) before deploying instead of on the first live request. It needs
- * network access and spends no AniList quota beyond one introspection request,
- * so it is not part of `verify`.
- *
- * Usage: `bun run check:graphql` (set ANILIST_ENDPOINT to target another host).
+ * Default (`bun run check:graphql`) introspects the live endpoint and validates
+ * every document in `features/anime/queries/`. `--update-snapshot` refreshes
+ * the committed offline fixture, and `--offline` validates against that
+ * fixture without network access (the unit-test path uses the same fixture).
  */
 const ENDPOINT = process.env["ANILIST_ENDPOINT"] ?? "https://graphql.anilist.co";
 const USER_AGENT = "AniNext/0.1 (+https://ani-next.vercel.app)";
 const QUERY_DIR = join(process.cwd(), "features/anime/queries");
+const SNAPSHOT_PATH = join(process.cwd(), "tests", "fixtures", "anilist-schema.json");
+const flags = new Set(process.argv.slice(2));
+const updateSnapshot = flags.has("--update-snapshot");
+const offline = flags.has("--offline") && !updateSnapshot;
 
 const sources = readdirSync(QUERY_DIR)
   .filter((file) => file.endsWith(".ts"))
@@ -75,49 +75,74 @@ function postJson(
   });
 }
 
-let response: { status: number; body: string };
-try {
-  response = await postJson(
-    ENDPOINT,
-    {
-      query: getIntrospectionQuery({
-        // Descriptions and directive metadata are irrelevant to validating
-        // queries and make the introspection response much larger/slower.
-        descriptions: false,
-        schemaDescription: false,
-        specifiedByUrl: false,
-        directiveIsRepeatable: false,
-        inputValueDeprecation: false,
-      }),
-    },
-    45_000,
-  );
-} catch (error) {
-  console.error(
-    `GraphQL schema introspection request failed: ${
-      error instanceof Error ? error.message : String(error)
-    }`,
-  );
-  process.exit(1);
-}
-if (response.status < 200 || response.status >= 300) {
-  console.error(`GraphQL schema introspection failed: HTTP ${response.status}`);
-  process.exit(1);
-}
-const payload = JSON.parse(response.body) as {
-  data?: Parameters<typeof buildClientSchema>[0];
-  errors?: Array<{ message: string }>;
-};
-if (!payload.data) {
-  console.error(
-    `GraphQL schema introspection returned no data: ${
-      payload.errors?.map((error) => error.message).join("; ") ?? "unknown error"
-    }`,
-  );
-  process.exit(1);
+async function fetchSchemaData(): Promise<Parameters<typeof buildClientSchema>[0]> {
+  let response: { status: number; body: string };
+  try {
+    response = await postJson(
+      ENDPOINT,
+      {
+        query: getIntrospectionQuery({
+          // Descriptions and directive metadata are irrelevant to validating
+          // queries and make the introspection response much larger/slower.
+          descriptions: false,
+          schemaDescription: false,
+          specifiedByUrl: false,
+          directiveIsRepeatable: false,
+          inputValueDeprecation: false,
+        }),
+      },
+      45_000,
+    );
+  } catch (error) {
+    console.error(
+      `GraphQL schema introspection request failed: ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+    );
+    process.exit(1);
+  }
+  if (response.status < 200 || response.status >= 300) {
+    console.error(`GraphQL schema introspection failed: HTTP ${response.status}`);
+    process.exit(1);
+  }
+  const payload = JSON.parse(response.body) as {
+    data?: Parameters<typeof buildClientSchema>[0];
+    errors?: Array<{ message: string }>;
+  };
+  if (!payload.data) {
+    console.error(
+      `GraphQL schema introspection returned no data: ${
+        payload.errors?.map((error) => error.message).join("; ") ?? "unknown error"
+      }`,
+    );
+    process.exit(1);
+  }
+  return payload.data;
 }
 
-const schema = buildClientSchema(payload.data);
+function readSchemaSnapshot(): Parameters<typeof buildClientSchema>[0] {
+  try {
+    return JSON.parse(readFileSync(SNAPSHOT_PATH, "utf8")) as Parameters<
+      typeof buildClientSchema
+    >[0];
+  } catch (error) {
+    console.error(
+      `Could not read schema snapshot at ${SNAPSHOT_PATH}: ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+    );
+    process.exit(1);
+  }
+}
+
+const schemaData = offline ? readSchemaSnapshot() : await fetchSchemaData();
+if (updateSnapshot) {
+  mkdirSync(dirname(SNAPSHOT_PATH), { recursive: true });
+  writeFileSync(SNAPSHOT_PATH, `${JSON.stringify(schemaData, null, 2)}\n`);
+  console.log(`Wrote schema snapshot to ${SNAPSHOT_PATH}`);
+}
+
+const schema = buildClientSchema(schemaData);
 const failures: string[] = [];
 let count = 0;
 
@@ -144,4 +169,5 @@ if (failures.length > 0) {
   process.exit(1);
 }
 
-console.log(`GraphQL schema OK: ${count} operations validated against ${ENDPOINT}.`);
+const target = offline ? `snapshot ${SNAPSHOT_PATH}` : ENDPOINT;
+console.log(`GraphQL schema OK: ${count} operations validated against ${target}.`);

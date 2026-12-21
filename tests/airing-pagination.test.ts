@@ -6,9 +6,18 @@ interface RecordedCall {
 }
 
 let calls: RecordedCall[] = [];
-let firstPageHasNext = true;
+let totalPages = 1;
 
 const media = { id: 1, title: {}, coverImage: {}, genres: [] };
+
+function pageData(page: unknown) {
+  const pageNumber = Number(page);
+  return {
+    pageInfo: { hasNextPage: pageNumber < totalPages },
+    airingSchedules:
+      pageNumber <= totalPages ? [{ episode: pageNumber, airingAt: pageNumber * 100, media }] : [],
+  };
+}
 
 void mock.module("server-only", () => ({}));
 void mock.module("next/cache", () => ({
@@ -18,25 +27,17 @@ void mock.module("next/cache", () => ({
 void mock.module("@/lib/anilist", () => ({
   anilistFetch: async (query: string, variables: Record<string, unknown>) => {
     calls.push({ query, variables });
+    if (query.includes("query AiringDayPairBatch")) {
+      return { p0: pageData(variables["p0"]), p1: pageData(variables["p1"]) };
+    }
     if (query.includes("query AiringDayBatch")) {
       return {
-        p0: {
-          pageInfo: { hasNextPage: true },
-          airingSchedules: [{ episode: 2, airingAt: 200, media }],
-        },
-        p1: {
-          pageInfo: { hasNextPage: false },
-          airingSchedules: [{ episode: 3, airingAt: 300, media }],
-        },
-        p2: { pageInfo: { hasNextPage: false }, airingSchedules: [] },
+        p0: pageData(variables["p0"]),
+        p1: pageData(variables["p1"]),
+        p2: pageData(variables["p2"]),
       };
     }
-    return {
-      Page: {
-        pageInfo: { hasNextPage: firstPageHasNext },
-        airingSchedules: [{ episode: 1, airingAt: 100, media }],
-      },
-    };
+    return { Page: pageData(variables["page"]) };
   },
 }));
 
@@ -44,7 +45,7 @@ const { getAiringDayItems } = await import("@/features/anime/queries/airing");
 
 beforeEach(() => {
   calls = [];
-  firstPageHasNext = true;
+  totalPages = 1;
 });
 
 afterAll(() => {
@@ -53,6 +54,7 @@ afterAll(() => {
 
 describe("getAiringDayItems paging", () => {
   test("batches remaining pages on busy days into three-page requests", async () => {
+    totalPages = 3;
     const day = await getAiringDayItems(0, 86_400);
     expect(calls.map((call) => call.query.match(/query (\w+)/)?.[1])).toEqual([
       "AiringDay",
@@ -62,8 +64,20 @@ describe("getAiringDayItems paging", () => {
     expect(day.map((item) => item.episode)).toEqual([1, 2, 3]);
   });
 
+  test("uses a two-page tail batch for the day-cap remainder", async () => {
+    totalPages = 6;
+    const day = await getAiringDayItems(0, 86_400);
+    expect(calls.map((call) => call.query.match(/query (\w+)/)?.[1])).toEqual([
+      "AiringDay",
+      "AiringDayBatch",
+      "AiringDayPairBatch",
+    ]);
+    expect(calls[2]?.variables).toEqual({ start: 0, end: 86_400, p0: 5, p1: 6 });
+    expect(day.map((item) => item.episode)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
   test("keeps a single-page day to one request", async () => {
-    firstPageHasNext = false;
+    totalPages = 1;
     const day = await getAiringDayItems(0, 86_400);
     expect(calls).toHaveLength(1);
     expect(day.map((item) => item.episode)).toEqual([1]);

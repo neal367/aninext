@@ -17,6 +17,7 @@ import {
   airingCalendarBatchResponseSchema,
   airingCalendarPageResponseSchema,
   airingDayBatchResponseSchema,
+  airingDayPairBatchResponseSchema,
   airingDayResponseSchema,
   airingWeekCountsBatchResponseSchema,
   airingWeekCountsPageResponseSchema,
@@ -56,6 +57,15 @@ const AIRING_DAY_BATCH_QUERY = `
     p0: Page(page: $p0, perPage: 50) { ${AIRING_DAY_PAGE_FIELDS} }
     p1: Page(page: $p1, perPage: 50) { ${AIRING_DAY_PAGE_FIELDS} }
     p2: Page(page: $p2, perPage: 50) { ${AIRING_DAY_PAGE_FIELDS} }
+  }
+`;
+
+// Tail variant for the final two pages of the day cap: a three-page batch
+// would waste an alias when only pages 5 and 6 remain.
+const AIRING_DAY_PAIR_BATCH_QUERY = `
+  query AiringDayPairBatch($start: Int, $end: Int, $p0: Int, $p1: Int) {
+    p0: Page(page: $p0, perPage: 50) { ${AIRING_DAY_PAGE_FIELDS} }
+    p1: Page(page: $p1, perPage: 50) { ${AIRING_DAY_PAGE_FIELDS} }
   }
 `;
 
@@ -154,6 +164,25 @@ async function fetchAiringDayBatch(
   });
   const items: AiringScheduleNode[] = [];
   for (const page of [parsed.p0, parsed.p1, parsed.p2]) {
+    items.push(...compact(page.airingSchedules));
+    if (!page.pageInfo.hasNextPage) return { items, hasNextPage: false };
+  }
+  return { items, hasNextPage: true };
+}
+
+async function fetchAiringDayPairBatch(
+  start: number,
+  end: number,
+  startPage: number,
+): Promise<AiringPageData<AiringScheduleNode>> {
+  const parsed = await readAniList(airingDayPairBatchResponseSchema, AIRING_DAY_PAIR_BATCH_QUERY, {
+    start,
+    end,
+    p0: startPage,
+    p1: startPage + 1,
+  });
+  const items: AiringScheduleNode[] = [];
+  for (const page of [parsed.p0, parsed.p1]) {
     items.push(...compact(page.airingSchedules));
     if (!page.pageInfo.hasNextPage) return { items, hasNextPage: false };
   }
@@ -345,6 +374,11 @@ export async function getAiringDayItems(start: number, end: number): Promise<Air
       items.push(...data.items);
       hasNextPage = data.hasNextPage;
       page += AIRING_BATCH_PAGES;
+    } else if (remaining === 2) {
+      const data = await fetchAiringDayPairBatch(start, end, page);
+      items.push(...data.items);
+      hasNextPage = data.hasNextPage;
+      page += 2;
     } else {
       const data = await fetchAiringPage(start, end, page);
       items.push(...data.items);

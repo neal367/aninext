@@ -14,9 +14,12 @@ import { AniListError } from "@/lib/anilist-errors";
  * request, the test keeps passing; if a feature adds an N+1 fetch, it fails.
  */
 void mock.module("server-only", () => ({}));
+let cacheTags: string[] = [];
 void mock.module("next/cache", () => ({
   cacheLife: () => {},
-  cacheTag: () => {},
+  cacheTag: (...values: string[]) => {
+    cacheTags.push(values.join("|"));
+  },
 }));
 
 const pageInfo = { total: 0, hasNextPage: false };
@@ -56,6 +59,7 @@ const fixture = {
   trending: { media: [] },
   popular: { media: [] },
   upcoming: { media: [] },
+  rated: { media: [] },
   top100: { media: [] },
   mangaTrending: { media: [] },
   reviews: { reviews: [] },
@@ -295,6 +299,9 @@ describe("cold-render origin budgets", () => {
     calls = [];
     await search.getGlobalSearch("  luffy  ");
     expect(lastVariables()).toEqual({ search: "luffy" });
+    calls = [];
+    await search.getGlobalSearch("  Luffy  ");
+    expect(lastVariables()).toEqual({ search: "luffy" });
 
     calls = [];
     await community.getThread(5);
@@ -330,6 +337,76 @@ describe("cold-render origin budgets", () => {
       "ANIME",
     );
     expect(lastVariables()).toEqual(firstBrowse);
+  });
+
+  test("cache keys ignore filters that do not affect the selected browse query", async () => {
+    const lastTag = () => cacheTags.at(-1);
+
+    cacheTags = [];
+    await browse.getBrowseCollection(
+      "trending",
+      { characterId: 7, genre: ["Action"], status: ["RELEASING"] },
+      1,
+      25,
+      undefined,
+      "ANIME",
+    );
+    const characterTag = lastTag();
+    cacheTags = [];
+    await browse.getBrowseCollection("trending", { characterId: 7 }, 1, 25, undefined, "ANIME");
+    expect(lastTag()).toBe(characterTag);
+    expect(characterTag).not.toBeUndefined();
+
+    cacheTags = [];
+    await browse.getBrowseCollection(
+      "newest",
+      { season: "WINTER", format: ["TV"] },
+      1,
+      25,
+      undefined,
+      "MANGA",
+    );
+    const mangaTag = lastTag();
+    cacheTags = [];
+    await browse.getBrowseCollection(
+      "newest",
+      { season: "FALL", format: ["TV", "OVA"] },
+      1,
+      25,
+      undefined,
+      "MANGA",
+    );
+    expect(lastTag()).toBe(mangaTag);
+
+    cacheTags = [];
+    await browse.getBrowseCollection("trending", { tagRank: 50 }, 1, 25, undefined, "ANIME");
+    const untaggedRank = lastTag();
+    cacheTags = [];
+    await browse.getBrowseCollection("trending", {}, 1, 25, undefined, "ANIME");
+    expect(lastTag()).toBe(untaggedRank);
+
+    cacheTags = [];
+    await browse.getBrowseCollection("trending", { search: "Naruto" }, 1, 25, undefined, "ANIME");
+    const upperSearchTag = lastTag();
+    cacheTags = [];
+    await browse.getBrowseCollection("trending", { search: "naruto" }, 1, 25, undefined, "ANIME");
+    expect(lastTag()).toBe(upperSearchTag);
+  });
+
+  test("user list bundle normalizes status and sort before its cache boundary", async () => {
+    calls = [];
+    await user.getUserListBundle("budget", "ANIME", "CURRENT", 1);
+    const defaultVariables = calls.at(-1)?.variables;
+    calls = [];
+    await user.getUserListBundle(
+      "budget",
+      "ANIME",
+      "NOT_A_STATUS" as never,
+      1,
+      25,
+      "NOT_A_SORT" as never,
+    );
+    expect(calls.at(-1)?.variables).toEqual(defaultVariables);
   });
 
   test("missing entities become null instead of throwing a source error", async () => {

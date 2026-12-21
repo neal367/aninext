@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, jest, mock, test } from "bun:t
 
 void mock.module("server-only", () => ({}));
 
-const { noteQuotaHeaders } = await import("@/lib/anilist-quota");
+const { noteQuotaHeaders, operationCost, seedOperationCost, learnOperationCost } =
+  await import("@/lib/anilist-quota");
 const { getAniListState } = await import("@/lib/anilist-runtime");
 
 beforeEach(() => {
@@ -32,5 +33,31 @@ describe("noteQuotaHeaders", () => {
     const state = getAniListState();
     expect(state.quotaRemaining).toBe(7);
     expect(state.lastObservedRemaining).toBe(7);
+  });
+
+  test("seeds static costs as a floor and learns heavy multi-alias operations", () => {
+    seedOperationCost("HomeFeed", 7);
+    expect(operationCost("HomeFeed")).toBe(7);
+
+    // Noisy lower observations cannot reduce the static root-selection floor.
+    learnOperationCost("HomeFeed", 2);
+    expect(operationCost("HomeFeed")).toBe(7);
+
+    seedOperationCost("SitemapBuckets", 10);
+    expect(operationCost("SitemapBuckets")).toBe(10);
+    learnOperationCost("SitemapBuckets", 12);
+    expect(operationCost("SitemapBuckets")).toBe(11);
+
+    seedOperationCost("GlobalSearch", 6);
+    const headers = (remaining: string) =>
+      new Headers({
+        "X-RateLimit-Limit": "30",
+        "X-RateLimit-Remaining": remaining,
+      });
+    noteQuotaHeaders(headers("29"), "GlobalSearch");
+    noteQuotaHeaders(headers("17"), "GlobalSearch");
+    // A smeared 12-unit drop moves the smoothed estimate to 9, well above
+    // the seeded root-selection estimate but still clamped by MAX.
+    expect(operationCost("GlobalSearch")).toBe(9);
   });
 });

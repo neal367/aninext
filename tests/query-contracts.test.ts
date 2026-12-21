@@ -3,6 +3,7 @@ import { Kind, parse, visit, type OperationDefinitionNode } from "graphql";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
+import { MAX_OPERATION_COST } from "@/lib/anilist-admission";
 import {
   extractGraphqlDocuments,
   extractNamedTemplates,
@@ -26,6 +27,7 @@ const UNCACHED_HELPERS = new Set([
   "readAniList",
   "fetchAiringPage",
   "fetchAiringDayBatch",
+  "fetchAiringDayPairBatch",
   "fetchWeekCountsBatch",
   "fetchWeekCountsPage",
   "fetchCalendarBatch",
@@ -267,6 +269,44 @@ describe("GraphQL query contracts", () => {
         }
         for (const key of duplicateKeys) {
           failures.push(`${file} ${document.name}: duplicate response key "${key}"`);
+        }
+      }
+    }
+
+    expect(failures).toEqual([]);
+  });
+
+  test("root selection costs match the scheduler estimate and stay within its cap", () => {
+    const sources = allQuerySources();
+    const templates = extractNamedTemplates(sources.map(({ source }) => source));
+    const failures: string[] = [];
+
+    for (const { file, source } of sources) {
+      for (const document of extractGraphqlDocuments(source)) {
+        const text = resolveGraphqlInterpolations(document.source, templates);
+        const compiled = compileGraphqlQuery(text);
+        let operation: OperationDefinitionNode | undefined;
+        try {
+          const ast = parse(text);
+          operation = ast.definitions.find(
+            (definition): definition is OperationDefinitionNode =>
+              definition.kind === Kind.OPERATION_DEFINITION,
+          );
+        } catch {
+          continue; // Syntax failures are reported by the AST validity test.
+        }
+        if (!operation) continue;
+
+        const rootSelections = operation.selectionSet.selections.length;
+        if (compiled.estimatedCost !== rootSelections) {
+          failures.push(
+            `${file} ${document.name}: estimated cost ${compiled.estimatedCost} !== root selections ${rootSelections}`,
+          );
+        }
+        if (compiled.estimatedCost > MAX_OPERATION_COST) {
+          failures.push(
+            `${file} ${document.name}: estimated cost ${compiled.estimatedCost} > ${MAX_OPERATION_COST}`,
+          );
         }
       }
     }

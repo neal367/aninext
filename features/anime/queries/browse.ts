@@ -103,6 +103,42 @@ const BROWSE_QUERY = `
   }
 `;
 
+/**
+ * Collapse filters that cannot affect the selected request shape before they
+ * reach the remote-cache boundary. Entity catalogs only carry the id and sort;
+ * manga has no `season` filter; type-invalid formats and tag rank without tags
+ * are already dropped from the upstream variables.
+ */
+function effectiveBrowseFilters(filters: AnimeFilters, mediaType: MediaType): AnimeFilters {
+  if (filters.characterId !== undefined) {
+    return filters.sort
+      ? { characterId: filters.characterId, sort: filters.sort }
+      : { characterId: filters.characterId };
+  }
+  if (filters.studioId !== undefined) {
+    return filters.sort
+      ? { studioId: filters.studioId, sort: filters.sort }
+      : { studioId: filters.studioId };
+  }
+
+  const effective: AnimeFilters = { ...filters };
+  if (mediaType === "MANGA") delete effective.season;
+  if (!effective.tag?.length) delete effective.tagRank;
+  const formats = new Set(formatsForMediaType(mediaType));
+  if (effective.format?.length) {
+    const allowed = effective.format.filter((format) => formats.has(format));
+    if (allowed.length) effective.format = allowed;
+    else delete effective.format;
+  }
+  if (effective.formatExclude?.length) {
+    const allowed = effective.formatExclude.filter((format) => formats.has(format));
+    if (allowed.length) effective.formatExclude = allowed;
+    else delete effective.formatExclude;
+  }
+  if (effective.search) effective.search = effective.search.toLowerCase();
+  return effective;
+}
+
 function canonicalFiltersJson(filters: AnimeFilters): string {
   const canonical: Record<string, unknown> = { ...filters };
   for (const key of [
@@ -131,19 +167,23 @@ export async function getBrowseCollection(
   currentSeason?: { season: MediaSeason; seasonYear: number },
   mediaType: MediaType = "ANIME",
 ) {
+  const safeMediaType = mediaType === "MANGA" ? "MANGA" : "ANIME";
   const safeFilters = normalizeFilters(filters);
+  const effectiveFilters = effectiveBrowseFilters(safeFilters, safeMediaType);
   const safePage = Number.isSafeInteger(page) && page > 0 ? page : 1;
   const safePerPage = Number.isSafeInteger(perPage) && perPage > 0 ? Math.min(50, perPage) : 25;
-  const season = currentSeason?.season;
-  const seasonYear = currentSeason?.seasonYear;
+  // Only the popular anime collection reads the request-resolved season.
+  const usesConfigSeason = safeMediaType === "ANIME" && collection === "popular";
+  const season = usesConfigSeason ? currentSeason?.season : undefined;
+  const seasonYear = usesConfigSeason ? currentSeason?.seasonYear : undefined;
   return getBrowseCollectionCached(
     collection,
-    canonicalFiltersJson(safeFilters),
+    canonicalFiltersJson(effectiveFilters),
     safePage,
     safePerPage,
     season,
     Number.isSafeInteger(seasonYear) ? seasonYear : undefined,
-    mediaType === "MANGA" ? "MANGA" : "ANIME",
+    safeMediaType,
   );
 }
 

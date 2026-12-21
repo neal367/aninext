@@ -50,5 +50,17 @@ export function parseEnv(source: Record<string, string | undefined>): EnvConfig 
   return parsed;
 }
 
-/** Process-wide configuration, parsed once at first import. */
-export const env: EnvConfig = parseEnv(process.env);
+/**
+ * Process-wide configuration, parsed once at first import.
+ *
+ * Read each known name statically instead of passing `process.env` whole:
+ * Next.js cache-key analysis treats dynamic env access in a cached module's
+ * import graph as all-env-dependent and falls back to the build ID, which
+ * would drop every remote cache entry on each deploy.
+ */
+export const env: EnvConfig = parseEnv({
+  ANILIST_ENDPOINT: process.env["ANILIST_ENDPOINT"],
+  NEXT_PUBLIC_SITE_URL: process.env["NEXT_PUBLIC_SITE_URL"],
+  ERROR_REPORT_URL: process.env["ERROR_REPORT_URL"],
+  ERROR_REPORT_TOKEN: process.env["ERROR_REPORT_TOKEN"],
+});

@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import {
   airingCalendarBatchResponseSchema,
   airingDayBatchResponseSchema,
+  airingDayPairBatchResponseSchema,
   airingWeekCountsBatchResponseSchema,
   animePageBatchResponseSchema,
   advancedMediaSearchResponseSchema,
@@ -942,6 +943,13 @@ describe("AniList schemas", () => {
     });
     expect(dayBatch.p0.airingSchedules[0]?.episode).toBe(1);
     expect(dayBatch.p1.airingSchedules).toEqual([]);
+
+    const dayPair = parseAniList(airingDayPairBatchResponseSchema, {
+      p0: { pageInfo: { hasNextPage: true }, airingSchedules: null },
+      p1: { pageInfo: { hasNextPage: false }, airingSchedules: [] },
+    });
+    expect(dayPair.p0.airingSchedules).toEqual([]);
+    expect(dayPair.p1.pageInfo.hasNextPage).toBe(false);
 
     const collections = parseAniList(mediaListCollectionBatchResponseSchema, {
       anime: { hasNextChunk: false, lists: [] },
