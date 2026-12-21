@@ -131,6 +131,7 @@ export function PaletteResultGroups({
 }
 
 function PaletteThumb({ item }: { item: PaletteItem }) {
+  "use memo";
   const isPoster = item.kind === "anime" || item.kind === "manga";
   if (item.image) {
     return (

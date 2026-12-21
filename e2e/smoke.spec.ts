@@ -10,6 +10,10 @@ import {
   checkViewTransitionGuard,
 } from "./smoke-checks";
 
+// The multi-route client navigation flow and full-page WCAG audits routinely
+// run past Playwright's 30s default; give the shared local server headroom.
+test.describe.configure({ timeout: 120_000 });
+
 test("view transition guard @desktop", async ({ page, smokeBaseUrl }) => {
   await checkViewTransitionGuard(page, smokeBaseUrl);
 });

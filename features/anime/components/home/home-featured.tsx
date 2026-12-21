@@ -3,7 +3,11 @@ import { cookies } from "next/headers";
 
 import { SourceErrorPanel } from "@/components/ui/source-error";
 import { getHomeBucket, getHomeFeed, type HomeFeed } from "@/features/anime/anime-queries";
-import { parseAiringOffset } from "@/features/anime/lib/airing";
+import {
+  HOME_TONIGHT_LIMIT,
+  parseAiringOffset,
+  selectUpcomingSchedules,
+} from "@/features/anime/lib/airing";
 import { FILTER_ADULT_GENRES } from "@/features/anime/lib/filter-constants";
 import { GENRES } from "@/features/anime/lib/genres";
 import { safeRead } from "@/features/anime/lib/safe-read";
@@ -83,9 +87,11 @@ export async function HomeTonight() {
   if (error || !feed) return error;
   const cookieOffset = (await cookies()).get("tz_offset")?.value;
   const initialNow = Math.floor(Date.now() / 1000);
+  const schedules = selectUpcomingSchedules(feed.airingSchedules, initialNow, HOME_TONIGHT_LIMIT);
+  if (schedules.length === 0) return null;
   return (
     <AiringHomeSection
-      schedules={feed.airingSchedules}
+      schedules={schedules}
       initialNow={initialNow}
       offsetMinutes={parseAiringOffset(cookieOffset)}
     />

@@ -24,10 +24,11 @@ export function useFilterState() {
     return groups;
   }, [activeFilters]);
 
-  return {
-    state,
-    activeFilters,
-    groupedFilters,
-    facetCount: getFacetFilterCount(state),
-  };
+  const facetCount = useMemo(() => getFacetFilterCount(state), [state]);
+  return useMemo(
+    () => ({ state, activeFilters, groupedFilters, facetCount }),
+    [state, activeFilters, groupedFilters, facetCount],
+  );
 }
+
+export type FilterStateResult = ReturnType<typeof useFilterState>;

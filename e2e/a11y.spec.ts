@@ -4,6 +4,8 @@ import { expect, test } from "./fixtures";
 
 import type { Page } from "@playwright/test";
 
+test.describe.configure({ timeout: 120_000 });
+
 const today = new Date().toISOString().slice(0, 10);
 
 const DESKTOP_ROUTES = [

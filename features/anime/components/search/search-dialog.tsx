@@ -30,6 +30,12 @@ import type { Route } from "next";
 
 const EMPTY_PALETTE_ITEMS: PaletteItem[] = [];
 
+async function searchPaletteItems(value: string): Promise<PaletteItem[]> {
+  const response = await searchPalette(value);
+  if (!response.ok) throw new Error("Search unavailable");
+  return response.items;
+}
+
 export function SearchDialog({
   open,
   onOpenChange,
@@ -49,11 +55,7 @@ export function SearchDialog({
     result,
     status,
   } = useAsyncSearch<PaletteItem[]>({
-    search: async (value) => {
-      const response = await searchPalette(value);
-      if (!response.ok) throw new Error("Search unavailable");
-      return response.items;
-    },
+    search: searchPaletteItems,
     delay: 450,
     minLength: 2,
     cacheSize: 25,

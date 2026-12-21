@@ -5,6 +5,8 @@ import { useCallback, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
+import { useHydrated } from "./use-hydrated";
+
 const EDGE_THRESHOLD = 4;
 const AUTO_SCROLL_SPEED = 24; // px per second
 const LOOP_RESUME_DELAY = 700;
@@ -31,6 +33,7 @@ export function AutoScrollList({
   className?: string | undefined;
 }) {
   "use memo";
+  const hydrated = useHydrated();
   const trackRef = useRef<HTMLDivElement>(null);
   const [overflowing, setOverflowing] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -43,6 +46,7 @@ export function AutoScrollList({
   const loopHeightRef = useRef(0);
   const loopAnimationRef = useRef<Animation | null>(null);
   const updateLoopRef = useRef<(() => void) | null>(null);
+  const resyncLoopRef = useRef<(() => void) | null>(null);
   const cooldownUntilRef = useRef(0);
   const resumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -56,6 +60,23 @@ export function AutoScrollList({
     }, ms + 40);
   }, []);
 
+  // Clone markup is mounted only after hydration, so its ref callback runs
+  // separately from the viewport setup and re-measures the transform track.
+  const attachClone = useCallback((node: HTMLOListElement | null) => {
+    if (!node) return;
+    // Clone rows stay mouse/touch clickable but leave the tab order and
+    // accessibility tree; the original group remains fully reachable.
+    for (const element of node.querySelectorAll<HTMLElement>(
+      "a[href], button, input, select, textarea, [tabindex]",
+    )) {
+      element.tabIndex = -1;
+    }
+    node
+      .closest<HTMLElement>("[data-list-viewport]")
+      ?.setAttribute("data-scroll-rail-loop", "ready");
+    resyncLoopRef.current?.();
+  }, []);
+
   const attachTrack = useCallback(
     (node: HTMLDivElement | null) => {
       if (!node) return;
@@ -63,18 +84,6 @@ export function AutoScrollList({
 
       const track = node.querySelector<HTMLElement>("[data-list-track]");
       const primary = node.querySelector<HTMLElement>('[data-list-group="primary"]');
-      const clone = node.querySelector<HTMLElement>('[data-list-group="clone"]');
-
-      if (clone) {
-        // Clone rows stay mouse/touch clickable but leave the tab order and
-        // accessibility tree; the original group remains fully reachable.
-        for (const element of clone.querySelectorAll<HTMLElement>(
-          "a[href], button, input, select, textarea, [tabindex]",
-        )) {
-          element.tabIndex = -1;
-        }
-        node.setAttribute("data-scroll-rail-loop", "ready");
-      }
 
       const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -187,6 +196,7 @@ export function AutoScrollList({
           sync();
         });
       };
+      resyncLoopRef.current = schedule;
 
       const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
       observer?.observe(node);
@@ -242,6 +252,7 @@ export function AutoScrollList({
         }
         cancelAnimation();
         updateLoopRef.current = null;
+        if (resyncLoopRef.current === schedule) resyncLoopRef.current = null;
         loopHeightRef.current = 0;
         if (trackRef.current === node) trackRef.current = null;
         node.removeAttribute("data-scroll-rail-loop");
@@ -299,6 +310,7 @@ export function AutoScrollList({
     <div data-slot="auto-scroll-list" className={cn("relative min-h-0", className)}>
       <div
         ref={attachTrack}
+        data-list-viewport=""
         className="no-scrollbar h-full overflow-hidden overscroll-y-contain motion-reduce:overflow-y-auto"
         {...pauseHandlers}
       >
@@ -310,13 +322,16 @@ export function AutoScrollList({
           >
             {children}
           </ol>
-          <ol
-            data-list-group="clone"
-            aria-hidden="true"
-            className="scroll-rail-clone flex shrink-0 flex-col gap-0.5 pb-0.5"
-          >
-            {children}
-          </ol>
+          {hydrated && (
+            <ol
+              ref={attachClone}
+              data-list-group="clone"
+              aria-hidden="true"
+              className="scroll-rail-clone flex shrink-0 flex-col gap-0.5 pb-0.5"
+            >
+              {children}
+            </ol>
+          )}
         </div>
       </div>
       {overflowing && (

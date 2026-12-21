@@ -97,6 +97,25 @@ export function parseAiringParams(sp: { [key: string]: string | string[] | undef
   return { day, offsetMinutes };
 }
 
+/** The Tonight shelf shows six rows; ship a small buffer for episodes passing. */
+export const HOME_TONIGHT_LIMIT = 12;
+
+/**
+ * Slice the hourly home schedule feed down to entries the Tonight section can
+ * still display. The client only renders the next six upcoming rows, so the
+ * rest of the 24-hour feed should not travel in the RSC payload.
+ */
+export function selectUpcomingSchedules<T extends { airingAt: number }>(
+  schedules: readonly T[],
+  nowSeconds: number,
+  limit: number,
+): T[] {
+  return schedules
+    .filter((schedule) => schedule.airingAt > nowSeconds)
+    .sort((a, b) => a.airingAt - b.airingAt)
+    .slice(0, limit);
+}
+
 export const AIRING_FORMAT_FILTERS = [
   "ALL",
   "TV",

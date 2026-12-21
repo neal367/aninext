@@ -3,12 +3,14 @@ import { describe, expect, test } from "bun:test";
 import {
   createAiringContext,
   getAiringDayBounds,
+  HOME_TONIGHT_LIMIT,
   isAdultAiringGenres,
   isAiringDayWithinWindow,
   parseAiringFormat,
   parseAiringOffset,
   parseAiringParams,
   parseDayParam,
+  selectUpcomingSchedules,
 } from "@/features/anime/lib/airing";
 
 const BANGKOK = 420;
@@ -114,6 +116,26 @@ describe("parseDayParam", () => {
     expect(parseDayParam("2026-09-13")).toBe("2026-09-13");
     expect(parseDayParam("2026-02-30")).toBeUndefined();
     expect(parseDayParam(undefined)).toBeUndefined();
+  });
+});
+
+describe("selectUpcomingSchedules", () => {
+  test("filters past entries, orders by airtime, and bounds the payload", () => {
+    const schedules = [
+      { id: 5, airingAt: 300 },
+      { id: 1, airingAt: 100 },
+      { id: 4, airingAt: 250 },
+      { id: 2, airingAt: 200 },
+      { id: 3, airingAt: 200 },
+    ];
+
+    expect(selectUpcomingSchedules(schedules, 150, 3)).toEqual([
+      { id: 2, airingAt: 200 },
+      { id: 3, airingAt: 200 },
+      { id: 4, airingAt: 250 },
+    ]);
+    expect(selectUpcomingSchedules(schedules, 300, 3)).toEqual([]);
+    expect(selectUpcomingSchedules(schedules, 0, HOME_TONIGHT_LIMIT)).toHaveLength(5);
   });
 });
 

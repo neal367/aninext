@@ -385,6 +385,12 @@
     contain-intrinsic-size: auto 460px;
   }
 
+  /* Long airing days can stack dozens of schedule rows below the fold. */
+  .cv-row {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 88px;
+  }
+
   .mask-fade-b {
     mask-image: linear-gradient(to bottom, transparent 0%, black 52%, black 100%);
     -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 52%, black 100%);

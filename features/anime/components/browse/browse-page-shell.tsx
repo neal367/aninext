@@ -1,11 +1,9 @@
 import { getBrowseVocabulary, type BrowseVocabulary } from "@/features/anime/anime-queries";
 import { ActiveFilters } from "@/features/anime/components/browse/active-filters";
 import { CollectionNav } from "@/features/anime/components/browse/collection-nav";
-import { FilterPanel } from "@/features/anime/components/browse/filter-panel";
 import { AnimeResults } from "@/features/anime/components/detail/anime-results";
 import { MediaGridSkeleton } from "@/features/anime/components/shared/media-grid";
 import { getCollectionDisplayConfig } from "@/features/anime/lib/collection-config";
-import { GENRES } from "@/features/anime/lib/genres";
 import { safeRead } from "@/features/anime/lib/safe-read";
 
 import { BrowseToolbar } from "./browse-toolbar";
@@ -25,7 +23,7 @@ async function getVocabulary(): Promise<BrowseVocabulary> {
   }
 }
 
-/** Static collection chrome; the page supplies its own Suspense-wrapped toolbar and results. */
+/** Static collection chrome; the page supplies its own Suspense-wrapped results. */
 export function CollectionPageShell({
   collection,
   mediaType = "ANIME",
@@ -55,31 +53,18 @@ export function CollectionPageShell({
 }
 
 /**
- * Reads the optional filter vocabulary and renders the URL-driven toolbar.
- * The page owns the Suspense/error boundary around this read.
+ * Owns the URL-driven toolbar. The filter panel loads its optional tag and
+ * provider vocabulary only when it opens, so this no longer resolves the
+ * vocabulary during the initial browse render.
  */
-export async function CollectionToolbar({
+export function CollectionToolbar({
   collection,
   mediaType = "ANIME",
 }: {
   collection: BrowseCollection;
   mediaType?: MediaType;
 }) {
-  const { tags, providers } = await getVocabulary();
-  return (
-    <BrowseToolbar
-      mediaType={mediaType}
-      filterSlot={
-        <FilterPanel
-          collection={collection}
-          genres={GENRES}
-          tags={tags}
-          providers={providers}
-          mediaType={mediaType}
-        />
-      }
-    />
-  );
+  return <BrowseToolbar collection={collection} mediaType={mediaType} />;
 }
 
 /** Active filters plus the result grid. The page owns the Suspense/error boundary. */

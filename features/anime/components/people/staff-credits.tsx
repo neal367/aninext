@@ -2,7 +2,7 @@
 
 import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import Link from "next/link";
-import { useState, useTransition, ViewTransition } from "react";
+import { useMemo, useState, useTransition, ViewTransition } from "react";
 
 import { Crossfade } from "@/components/ui/crossfade";
 import { MediaImage } from "@/components/ui/media-image";
@@ -18,6 +18,13 @@ import type { EntityMedia, StaffRoleEdge, StaffVoiceEdge } from "@/features/anim
 const INITIAL_CREDITS = 10;
 
 type CreditTab = "voice" | "production";
+
+/** First row to claim a shared morph target owns its view-transition name. */
+function claimMorphName(claimed: Set<number>, id: number): boolean {
+  if (claimed.has(id)) return false;
+  claimed.add(id);
+  return true;
+}
 
 /**
  * Staff credit browser. Voice and production credits are long lists; tabs plus
@@ -39,8 +46,6 @@ export function StaffCredits({
   const [expandedTab, setExpandedTab] = useState<CreditTab | null>(null);
   const [, startTransition] = useTransition();
 
-  if (!hasVoice && !hasProduction) return null;
-
   const effectiveTab: CreditTab =
     tab === "voice" ? (hasVoice ? "voice" : "production") : hasProduction ? "production" : "voice";
   const expanded = expandedTab === effectiveTab;
@@ -50,36 +55,29 @@ export function StaffCredits({
 
   // Only the first rendered row for a media/character can own its shared
   // morph name; duplicate edges otherwise emit duplicate view-transition names.
-  const claimedMedia = new Set<number>();
-  const claimMedia = (id: number) => {
-    if (claimedMedia.has(id)) return false;
-    claimedMedia.add(id);
-    return true;
-  };
-  const claimedCharacters = new Set<number>();
-  const claimCharacter = (id: number) => {
-    if (claimedCharacters.has(id)) return false;
-    claimedCharacters.add(id);
-    return true;
-  };
-  const visibleVoice =
-    effectiveTab === "voice"
-      ? voice.slice(0, visibleLimit).map((edge) => ({
-          edge,
-          morphCover: claimMedia(edge.node.id),
-          characters: edge.characters.slice(0, 3).map((character) => ({
-            character,
-            morphImage: claimCharacter(character.id),
-          })),
-        }))
-      : [];
-  const visibleProduction =
-    effectiveTab === "production"
-      ? production.slice(0, visibleLimit).map((edge) => ({
-          edge,
-          morphCover: claimMedia(edge.node.id),
-        }))
-      : [];
+  const visibleVoice = useMemo(() => {
+    if (effectiveTab !== "voice") return [];
+    const claimedMedia = new Set<number>();
+    const claimedCharacters = new Set<number>();
+    return voice.slice(0, visibleLimit).map((edge) => ({
+      edge,
+      morphCover: claimMorphName(claimedMedia, edge.node.id),
+      characters: edge.characters.slice(0, 3).map((character) => ({
+        character,
+        morphImage: claimMorphName(claimedCharacters, character.id),
+      })),
+    }));
+  }, [effectiveTab, visibleLimit, voice]);
+  const visibleProduction = useMemo(() => {
+    if (effectiveTab !== "production") return [];
+    const claimedMedia = new Set<number>();
+    return production.slice(0, visibleLimit).map((edge) => ({
+      edge,
+      morphCover: claimMorphName(claimedMedia, edge.node.id),
+    }));
+  }, [effectiveTab, production, visibleLimit]);
+
+  if (!hasVoice && !hasProduction) return null;
 
   function select(next: CreditTab) {
     if (next === effectiveTab) return;

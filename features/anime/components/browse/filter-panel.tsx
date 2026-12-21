@@ -2,7 +2,7 @@
 
 import { SlidersHorizontalIcon, XIcon } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -14,15 +14,23 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 
-import { useFilterActions } from "../../hooks/use-filter-actions";
-import { useFilterState } from "../../hooks/use-filter-state";
+import { loadBrowseVocabularyAction } from "./filter-vocabulary-action";
 
+import type { FilterActions } from "../../hooks/use-filter-actions";
+import type { FilterStateResult } from "../../hooks/use-filter-state";
 import type {
   BrowseCollection,
   ExternalLinkSourceOption,
   MediaType,
   TagOption,
 } from "@/features/anime/types/anime";
+
+type FilterVocabulary = {
+  tags: TagOption[];
+  providers: ExternalLinkSourceOption[];
+};
+
+const EMPTY_VOCABULARY: FilterVocabulary = { tags: [], providers: [] };
 
 // The facet body (entity pickers, tag search, option grids) is sizeable and
 // only useful after the dialog opens. Keep the closed-dialog markup out of the
@@ -48,25 +56,36 @@ const FilterPanelContent = dynamic(
  * commit. Replaces the old sidebar + mobile drawer pair.
  */
 export function FilterPanel({
-  genres,
-  tags,
-  providers = [],
   collection,
   mediaType = "ANIME",
+  state,
+  actions,
 }: {
-  genres: readonly string[];
-  tags: TagOption[];
-  providers?: readonly ExternalLinkSourceOption[];
   collection: BrowseCollection;
-  mediaType?: MediaType;
+  mediaType?: MediaType | undefined;
+  state: FilterStateResult;
+  actions: FilterActions;
 }) {
   "use memo";
   const [open, setOpen] = useState(false);
   const [panelRequested, setPanelRequested] = useState(false);
-  const state = useFilterState();
-  const actions = useFilterActions();
+  const [vocabulary, setVocabulary] = useState<FilterVocabulary | null>(null);
+  const [vocabularyLoading, setVocabularyLoading] = useState(false);
+  const vocabularyRequestRef = useRef<Promise<void> | null>(null);
   const { facetCount } = state;
   const { clearAll } = actions;
+
+  // Tags and streaming providers are optional facets and only needed once the
+  // panel opens; load them lazily so closed browse pages do not serialize the
+  // whole vocabulary into the RSC payload. Hover/focus warms the same request.
+  const ensureVocabulary = useCallback(() => {
+    if (vocabulary || vocabularyRequestRef.current) return;
+    setVocabularyLoading(true);
+    vocabularyRequestRef.current = loadBrowseVocabularyAction()
+      .then((next) => setVocabulary(next))
+      .catch(() => setVocabulary(EMPTY_VOCABULARY))
+      .finally(() => setVocabularyLoading(false));
+  }, [vocabulary]);
 
   // Picking a studio or character switches the whole result set to a catalog;
   // close the panel so the updated results are visible immediately. Clearing
@@ -81,13 +100,17 @@ export function FilterPanel({
   }
 
   function handleOpenChange(next: boolean) {
-    if (next) setPanelRequested(true);
+    if (next) {
+      setPanelRequested(true);
+      ensureVocabulary();
+    }
     setOpen(next);
   }
 
-  // Warm the lazy facet chunk on hover/focus so the first open renders real
-  // controls instead of flashing the loading skeleton.
+  // Warm the lazy facet chunk and vocabulary on hover/focus so the first open
+  // renders real controls instead of flashing the loading skeleton.
   const preloadContent = () => {
+    ensureVocabulary();
     void import("./filter-panel-content");
   };
 
@@ -142,9 +165,9 @@ export function FilterPanel({
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-signal/60">
           {panelRequested ? (
             <FilterPanelContent
-              genres={genres}
-              tags={tags}
-              providers={providers}
+              tags={vocabulary?.tags ?? EMPTY_VOCABULARY.tags}
+              providers={vocabulary?.providers ?? EMPTY_VOCABULARY.providers}
+              vocabularyLoading={vocabularyLoading}
               collection={collection}
               mediaType={mediaType}
               state={state}

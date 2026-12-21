@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { preload } from "react-dom";
 
 import { usePrefersReducedMotion } from "../../hooks/use-reduced-motion";
+import { getMediaTitle } from "../../lib/media-helpers";
 import { HeroInfo } from "./hero-info";
 
 import type { Media } from "@/features/anime/types/anime";
@@ -92,6 +93,122 @@ function HeroVisual({
         </div>
       </div>
     </>
+  );
+}
+
+/**
+ * Interactive controls stay separate from the visual shell so the retained
+ * outgoing-slide timer and visual state updates do not re-render the control
+ * bar, and hover/focus pause only touches the progress state it needs.
+ */
+function HeroControls({
+  items,
+  activeIndex,
+  len,
+  playing,
+  effectivePlaying,
+  reducedMotion,
+  next,
+  prevSlide,
+  goTo,
+  preloadSlide,
+  onTogglePlay,
+}: {
+  items: Media[];
+  activeIndex: number;
+  len: number;
+  playing: boolean;
+  effectivePlaying: boolean;
+  reducedMotion: boolean;
+  next: () => void;
+  prevSlide: () => void;
+  goTo: (index: number) => void;
+  preloadSlide: (index: number) => void;
+  onTogglePlay: () => void;
+}) {
+  "use memo";
+  return (
+    <div className="absolute inset-x-0 bottom-5 z-30 sm:bottom-7">
+      <div className="mx-auto flex w-full max-w-[1760px] items-center gap-5 px-4 sm:px-7 lg:px-10">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onTogglePlay}
+            className="flex size-10 items-center justify-center rounded-full border border-white/20 text-white/80 transition-colors hover:border-white/50 hover:text-white focus-ring"
+            aria-label={playing ? "Pause slideshow" : "Play slideshow"}
+            aria-pressed={playing}
+          >
+            {playing ? (
+              <PauseIcon aria-hidden="true" className="size-3 fill-current" />
+            ) : (
+              <PlayIcon aria-hidden="true" className="ml-0.5 size-3 fill-current" />
+            )}
+          </button>
+          {len > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={prevSlide}
+                className="flex size-10 items-center justify-center rounded-full border border-white/20 text-white/80 transition-colors hover:border-white/50 hover:text-white focus-ring"
+                aria-label="Previous slide"
+              >
+                <ChevronLeftIcon aria-hidden="true" className="size-4" strokeWidth={1.5} />
+              </button>
+              <button
+                type="button"
+                onClick={next}
+                className="flex size-10 items-center justify-center rounded-full border border-white/20 text-white/80 transition-colors hover:border-white/50 hover:text-white focus-ring"
+                aria-label="Next slide"
+              >
+                <ChevronRightIcon aria-hidden="true" className="size-4" strokeWidth={1.5} />
+              </button>
+            </>
+          )}
+          <span className="font-mono text-[0.8125rem] tabular-nums tracking-[0.12em] text-white/75">
+            {String(activeIndex + 1).padStart(2, "0")} / {String(len).padStart(2, "0")}
+          </span>
+        </div>
+
+        <div role="group" aria-label="Slides" className="flex flex-1 items-center gap-1.5">
+          {items.map((item, index) => {
+            const isActive = index === activeIndex;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => goTo(index)}
+                onPointerEnter={() => preloadSlide(index)}
+                onFocus={() => preloadSlide(index)}
+                aria-label={`Go to slide ${index + 1}`}
+                aria-current={isActive ? "true" : undefined}
+                className="group relative h-11 flex-1 max-w-24 cursor-pointer"
+              >
+                <span className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-white/25 transition-colors group-hover:bg-white/60" />
+                {isActive && (
+                  <span
+                    // Restart the bar whenever the slide or play state changes,
+                    // matching the timer that was just (re)scheduled. Hover
+                    // pause/resume keeps this node and pauses the animation.
+                    key={`${activeIndex}:${playing}`}
+                    className={`absolute left-0 top-1/2 h-px -translate-y-1/2 bg-signal ${
+                      reducedMotion ? "" : "animate-carousel-progress"
+                    }`}
+                    style={
+                      reducedMotion
+                        ? { width: "100%" }
+                        : {
+                            animationDuration: `${AUTOPLAY_INTERVAL}ms`,
+                            animationPlayState: effectivePlaying ? "running" : "paused",
+                          }
+                    }
+                  />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -212,6 +329,16 @@ export function HeroCarousel({ items }: { items: Media[] }) {
     [items, len],
   );
 
+  const togglePlay = useCallback(() => {
+    if (!playing) {
+      // An explicit Play wins over the passive hover/focus pause still in
+      // effect while the pointer or keyboard focus stays on this control bar.
+      setHoverPaused(false);
+      setFocusPaused(false);
+    }
+    setPlaying((value) => !value);
+  }, [playing]);
+
   const handleKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
     if (event.key === "ArrowLeft") {
       event.preventDefault();
@@ -219,6 +346,12 @@ export function HeroCarousel({ items }: { items: Media[] }) {
     } else if (event.key === "ArrowRight") {
       event.preventDefault();
       next();
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      goTo(0);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      goTo(len - 1);
     }
   };
 
@@ -293,96 +426,28 @@ export function HeroCarousel({ items }: { items: Media[] }) {
         media={media}
       />
 
-      <div className="absolute inset-x-0 bottom-5 z-30 sm:bottom-7">
-        <div className="mx-auto flex w-full max-w-[1760px] items-center gap-5 px-4 sm:px-7 lg:px-10">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                if (!playing) {
-                  // An explicit Play wins over the passive hover/focus pause
-                  // still in effect while the pointer or keyboard focus stays
-                  // on this control bar.
-                  setHoverPaused(false);
-                  setFocusPaused(false);
-                }
-                setPlaying((value) => !value);
-              }}
-              className="flex size-10 items-center justify-center rounded-full border border-white/20 text-white/80 transition-colors hover:border-white/50 hover:text-white focus-ring"
-              aria-label={playing ? "Pause slideshow" : "Play slideshow"}
-              aria-pressed={playing}
-            >
-              {playing ? (
-                <PauseIcon className="size-3 fill-current" />
-              ) : (
-                <PlayIcon className="ml-0.5 size-3 fill-current" />
-              )}
-            </button>
-            {len > 1 && (
-              <>
-                <button
-                  type="button"
-                  onClick={prevSlide}
-                  className="flex size-10 items-center justify-center rounded-full border border-white/20 text-white/80 transition-colors hover:border-white/50 hover:text-white focus-ring"
-                  aria-label="Previous slide"
-                >
-                  <ChevronLeftIcon aria-hidden="true" className="size-4" strokeWidth={1.5} />
-                </button>
-                <button
-                  type="button"
-                  onClick={next}
-                  className="flex size-10 items-center justify-center rounded-full border border-white/20 text-white/80 transition-colors hover:border-white/50 hover:text-white focus-ring"
-                  aria-label="Next slide"
-                >
-                  <ChevronRightIcon aria-hidden="true" className="size-4" strokeWidth={1.5} />
-                </button>
-              </>
-            )}
-            <span className="font-mono text-[0.8125rem] tabular-nums tracking-[0.12em] text-white/75">
-              {String(activeIndex + 1).padStart(2, "0")} / {String(len).padStart(2, "0")}
-            </span>
-          </div>
+      <HeroControls
+        items={items}
+        activeIndex={activeIndex}
+        len={len}
+        playing={playing}
+        effectivePlaying={effectivePlaying}
+        reducedMotion={reducedMotion}
+        next={next}
+        prevSlide={prevSlide}
+        goTo={goTo}
+        preloadSlide={preloadSlide}
+        onTogglePlay={togglePlay}
+      />
 
-          <div className="flex flex-1 items-center gap-1.5">
-            {items.map((item, index) => {
-              const isActive = index === activeIndex;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => goTo(index)}
-                  onPointerEnter={() => preloadSlide(index)}
-                  onFocus={() => preloadSlide(index)}
-                  aria-label={`Go to slide ${index + 1}`}
-                  aria-current={isActive ? "true" : undefined}
-                  className="group relative h-11 flex-1 max-w-24 cursor-pointer"
-                >
-                  <span className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-white/25 transition-colors group-hover:bg-white/60" />
-                  {isActive && (
-                    <span
-                      // Restart the bar whenever the slide or play state changes,
-                      // matching the timer that was just (re)scheduled. Hover
-                      // pause/resume keeps this node and pauses the animation.
-                      key={`${activeIndex}:${playing}`}
-                      className={`absolute left-0 top-1/2 h-px -translate-y-1/2 bg-signal ${
-                        reducedMotion ? "" : "animate-carousel-progress"
-                      }`}
-                      style={
-                        reducedMotion
-                          ? { width: "100%" }
-                          : {
-                              animationDuration: `${AUTOPLAY_INTERVAL}ms`,
-                              animationPlayState: effectivePlaying ? "running" : "paused",
-                            }
-                      }
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
+      <p
+        role="status"
+        aria-live={effectivePlaying ? "off" : "polite"}
+        aria-atomic="true"
+        className="sr-only"
+      >
+        Slide {activeIndex + 1} of {len}: {getMediaTitle(media)}
+      </p>
     </section>
   );
 }

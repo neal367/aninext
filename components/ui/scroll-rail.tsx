@@ -5,6 +5,8 @@ import { useCallback, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
+import { useHydrated } from "./use-hydrated";
+
 const EDGE_THRESHOLD = 4;
 const AUTO_SCROLL_SPEED = 28; // px per second
 const LOOP_RESUME_DELAY = 700;
@@ -44,6 +46,7 @@ export function ScrollRail({
   className?: string | undefined;
 }) {
   "use memo";
+  const hydrated = useHydrated();
   const trackRef = useRef<HTMLDivElement>(null);
   const thumbRef = useRef<HTMLSpanElement>(null);
   const [canPrev, setCanPrev] = useState(false);
@@ -60,6 +63,7 @@ export function ScrollRail({
   const loopWidthRef = useRef(0);
   const loopAnimationRef = useRef<Animation | null>(null);
   const updateLoopRef = useRef<(() => void) | null>(null);
+  const resyncLoopRef = useRef<(() => void) | null>(null);
   const cooldownUntilRef = useRef(0);
   const resumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dragRef = useRef<{
@@ -95,6 +99,23 @@ export function ScrollRail({
     return true;
   }, []);
 
+  // Clone markup is mounted only after hydration, so its ref callback runs
+  // separately from the viewport setup and re-measures the transform track.
+  const attachClone = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
+    // Clone links stay mouse/touch clickable but leave the tab order and
+    // accessibility tree; the original group remains fully reachable.
+    for (const element of node.querySelectorAll<HTMLElement>(
+      "a[href], button, input, select, textarea, [tabindex]",
+    )) {
+      element.tabIndex = -1;
+    }
+    node
+      .closest<HTMLElement>("[data-rail-viewport]")
+      ?.setAttribute("data-scroll-rail-loop", "ready");
+    resyncLoopRef.current?.();
+  }, []);
+
   const attachTrack = useCallback(
     (node: HTMLDivElement | null) => {
       if (!node) return;
@@ -104,18 +125,6 @@ export function ScrollRail({
       const primary = autoLoop
         ? node.querySelector<HTMLElement>('[data-rail-group="primary"]')
         : null;
-      const clone = autoLoop ? node.querySelector<HTMLElement>('[data-rail-group="clone"]') : null;
-
-      if (clone) {
-        // Clone links stay mouse/touch clickable but leave the tab order and
-        // accessibility tree; the original group remains fully reachable.
-        for (const element of clone.querySelectorAll<HTMLElement>(
-          "a[href], button, input, select, textarea, [tabindex]",
-        )) {
-          element.tabIndex = -1;
-        }
-        node.setAttribute("data-scroll-rail-loop", "ready");
-      }
 
       const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
       setMotionReduced(motionQuery.matches);
@@ -257,6 +266,7 @@ export function ScrollRail({
         if (syncFrame) return;
         syncFrame = requestAnimationFrame(update);
       };
+      resyncLoopRef.current = schedule;
 
       const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
       observer?.observe(node);
@@ -338,6 +348,7 @@ export function ScrollRail({
         }
         cancelAnimation();
         updateLoopRef.current = null;
+        if (resyncLoopRef.current === schedule) resyncLoopRef.current = null;
         if (trackRef.current === node) trackRef.current = null;
         if (autoLoop) {
           loopWidthRef.current = 0;
@@ -494,13 +505,16 @@ export function ScrollRail({
       <div data-rail-group="primary" className="flex shrink-0 gap-4 pr-4 sm:gap-5 sm:pr-5">
         {children}
       </div>
-      <div
-        data-rail-group="clone"
-        aria-hidden="true"
-        className="scroll-rail-clone flex shrink-0 gap-4 pr-4 sm:gap-5 sm:pr-5"
-      >
-        {children}
-      </div>
+      {hydrated && (
+        <div
+          ref={attachClone}
+          data-rail-group="clone"
+          aria-hidden="true"
+          className="scroll-rail-clone flex shrink-0 gap-4 pr-4 sm:gap-5 sm:pr-5"
+        >
+          {children}
+        </div>
+      )}
     </div>
   ) : (
     children
@@ -511,6 +525,7 @@ export function ScrollRail({
       <div className="relative">
         <div
           ref={attachTrack}
+          data-rail-viewport=""
           role="region"
           aria-label={label}
           tabIndex={0}

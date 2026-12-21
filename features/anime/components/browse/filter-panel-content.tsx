@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDownIcon, SearchIcon, XIcon } from "lucide-react";
-import { useDeferredValue, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useMemo, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -11,13 +11,14 @@ import {
   prepareFilterSections,
   type FilterSectionDef,
 } from "../../lib/filter-sections";
+import { GENRES } from "../../lib/genres";
 import { EntityPicker } from "../search/entity-picker";
 import { AdultContentFilter } from "./adult-content-filter";
 import { FilterChip, FilterOptionGrid } from "./filter-button";
 import { TagFilter } from "./tag-filter";
 
-import type { useFilterActions } from "../../hooks/use-filter-actions";
-import type { useFilterState } from "../../hooks/use-filter-state";
+import type { FilterActions } from "../../hooks/use-filter-actions";
+import type { FilterStateResult } from "../../hooks/use-filter-state";
 import type {
   BrowseCollection,
   ExternalLinkSourceOption,
@@ -28,21 +29,21 @@ import type {
 const NO_PROVIDERS: readonly ExternalLinkSourceOption[] = [];
 
 export function FilterPanelContent({
-  genres,
   tags,
   providers = NO_PROVIDERS,
+  vocabularyLoading = false,
   collection,
   mediaType = "ANIME",
   state,
   actions,
 }: {
-  genres: readonly string[];
   tags: TagOption[];
   providers?: readonly ExternalLinkSourceOption[];
+  vocabularyLoading?: boolean;
   collection: BrowseCollection;
   mediaType?: MediaType;
-  state: ReturnType<typeof useFilterState>;
-  actions: ReturnType<typeof useFilterActions>;
+  state: FilterStateResult;
+  actions: FilterActions;
 }) {
   "use memo";
   const { state: filterState } = state;
@@ -60,20 +61,24 @@ export function FilterPanelContent({
   const providerLabel = providers.find(
     (provider) => String(provider.id) === filterState.provider,
   )?.site;
-  const summaryFilters = state.activeFilters.map((item) =>
-    item.key === "provider" && providerLabel ? { ...item, label: providerLabel } : item,
+  const summaryFilters = useMemo(
+    () =>
+      state.activeFilters.map((item) =>
+        item.key === "provider" && providerLabel ? { ...item, label: providerLabel } : item,
+      ),
+    [providerLabel, state.activeFilters],
   );
 
   const { essentials, refine } = useMemo(
     () =>
       buildFilterSections({
-        genres,
+        genres: GENRES,
         providers,
         collection,
         mediaType,
         filterState,
       }),
-    [collection, filterState, genres, mediaType, providers],
+    [collection, filterState, mediaType, providers],
   );
 
   const countOf = (section: FilterSectionDef) =>
@@ -96,12 +101,14 @@ export function FilterPanelContent({
     );
   }, [normalizedQuery, tags]);
   const tagsVisible =
-    tags.length > 0 &&
-    (!normalizedQuery ||
-      matchesQuery("Tags") ||
-      matchesQuery("Exclude tags") ||
-      matchingTags.length > 0);
+    vocabularyLoading ||
+    (tags.length > 0 &&
+      (!normalizedQuery ||
+        matchesQuery("Tags") ||
+        matchesQuery("Exclude tags") ||
+        matchingTags.length > 0));
   const excludeTagsVisible =
+    !vocabularyLoading &&
     tags.length > 0 &&
     (!normalizedQuery ||
       matchesQuery("Exclude tags") ||
@@ -147,40 +154,19 @@ export function FilterPanelContent({
     return openGroups[title] ?? (title === "Essentials" || count > 0);
   };
 
-  const toggleGroup = (title: string, count: number) => {
-    if (normalizedQuery) return;
-    setOpenGroups((previous) => ({
-      ...previous,
-      [title]: !(previous[title] ?? (title === "Essentials" || count > 0)),
-    }));
-  };
-
-  const toggleFor = (section: FilterSectionDef) => (value: string) => {
-    if (facetsDisabled) return;
-    if (!isMultiFilter(section.key)) {
-      updateFilter(section.key, value || undefined);
-      return;
-    }
-    const next = section.selected.includes(value)
-      ? section.selected.filter((item) => item !== value)
-      : [...section.selected, value];
-    updateFilter(section.key, next.length ? next : undefined);
-  };
-
-  const renderFacet = (section: FilterSectionDef) => (
-    <FacetBlock key={section.key} label={section.label} count={countOf(section)}>
-      <FilterOptionGrid
-        options={section.options}
-        selected={section.selected}
-        onToggle={toggleFor(section)}
-        scroll={section.scroll}
-        disabled={facetsDisabled}
-        {...(section.selectionLimit !== undefined
-          ? { selectionLimit: section.selectionLimit }
-          : {})}
-      />
-    </FacetBlock>
+  const toggleGroup = useCallback(
+    (title: string, count: number) => {
+      if (normalizedQuery) return;
+      setOpenGroups((previous) => ({
+        ...previous,
+        [title]: !(previous[title] ?? (title === "Essentials" || count > 0)),
+      }));
+    },
+    [normalizedQuery],
   );
+
+  const clearStudio = useCallback(() => removeFilter("studio"), [removeFilter]);
+  const clearCharacter = useCallback(() => removeFilter("character"), [removeFilter]);
 
   return (
     <div className="px-4 pb-4">
@@ -218,11 +204,11 @@ export function FilterPanelContent({
             className="mt-2.5 flex flex-wrap items-center gap-1.5"
           >
             {summaryFilters.map((item, index) => (
-              <FilterChip
+              <SelectedFilterChip
                 key={`${item.key}-${item.value ?? index}`}
-                label={item.label}
+                item={item}
                 disabled={isPending}
-                onRemove={() => removeFilter(item.key, item.value)}
+                removeFilter={removeFilter}
               />
             ))}
             <button
@@ -248,9 +234,16 @@ export function FilterPanelContent({
               title="Essentials"
               count={essentialsCount}
               open={isGroupOpen("Essentials", essentialsCount)}
-              onToggle={() => toggleGroup("Essentials", essentialsCount)}
+              onToggle={toggleGroup}
             >
-              {preparedEssentials.map(renderFacet)}
+              {preparedEssentials.map((section) => (
+                <OptionFacet
+                  key={section.key}
+                  section={section}
+                  disabled={facetsDisabled}
+                  updateFilter={updateFilter}
+                />
+              ))}
             </PanelGroup>
           )}
           {preparedRefine.length > 0 && (
@@ -258,9 +251,16 @@ export function FilterPanelContent({
               title="Refine"
               count={refineCount}
               open={isGroupOpen("Refine", refineCount)}
-              onToggle={() => toggleGroup("Refine", refineCount)}
+              onToggle={toggleGroup}
             >
-              {preparedRefine.map(renderFacet)}
+              {preparedRefine.map((section) => (
+                <OptionFacet
+                  key={section.key}
+                  section={section}
+                  disabled={facetsDisabled}
+                  updateFilter={updateFilter}
+                />
+              ))}
             </PanelGroup>
           )}
           {catalogVisible && (
@@ -268,7 +268,7 @@ export function FilterPanelContent({
               title="Catalog & tags"
               count={catalogCount}
               open={isGroupOpen("Catalog & tags", catalogCount)}
-              onToggle={() => toggleGroup("Catalog & tags", catalogCount)}
+              onToggle={toggleGroup}
             >
               {studioVisible && (
                 <FacetBlock label="Studio" count={filterState.studio ? 1 : 0}>
@@ -277,7 +277,7 @@ export function FilterPanelContent({
                     label="Studio"
                     selectedId={filterState.studio}
                     disabled={isPending}
-                    onClear={() => removeFilter("studio")}
+                    onClear={clearStudio}
                   />
                 </FacetBlock>
               )}
@@ -288,7 +288,7 @@ export function FilterPanelContent({
                     label="Character"
                     selectedId={filterState.character}
                     disabled={isPending}
-                    onClear={() => removeFilter("character")}
+                    onClear={clearCharacter}
                   />
                 </FacetBlock>
               )}
@@ -297,45 +297,51 @@ export function FilterPanelContent({
                   Showing one catalog — other filters pause. Sort still applies.
                 </p>
               )}
-              {tagsVisible && (
-                <FacetBlock label="Tags" count={filterState.tag.length}>
-                  <TagFilter
-                    tags={tags}
-                    query={tagQuery}
-                    selected={filterState.tag}
-                    disabled={facetsDisabled}
-                    onChange={(next) => updateFilter("tag", next.length ? next : undefined)}
-                  />
+              {vocabularyLoading && (
+                <FacetBlock label="Tags" count={0}>
+                  <div aria-hidden="true" className="space-y-1.5">
+                    {Array.from({ length: 3 }, (_, index) => (
+                      <div key={index} className="shimmer h-8 w-full rounded-[2px]" />
+                    ))}
+                  </div>
                 </FacetBlock>
+              )}
+              {!vocabularyLoading && tagsVisible && (
+                <TagFacet
+                  filterKey="tag"
+                  label="Tags"
+                  tags={tags}
+                  query={tagQuery}
+                  selected={filterState.tag}
+                  disabled={facetsDisabled}
+                  updateFilter={updateFilter}
+                />
               )}
               {excludeTagsVisible && (
-                <FacetBlock label="Exclude tags" count={filterState.tagExclude.length}>
-                  <TagFilter
-                    tags={tags}
-                    query={tagQuery}
-                    selected={filterState.tagExclude}
-                    disabled={facetsDisabled}
-                    onChange={(next) => updateFilter("tagExclude", next.length ? next : undefined)}
-                  />
-                </FacetBlock>
+                <TagFacet
+                  filterKey="tagExclude"
+                  label="Exclude tags"
+                  tags={tags}
+                  query={tagQuery}
+                  selected={filterState.tagExclude}
+                  disabled={facetsDisabled}
+                  updateFilter={updateFilter}
+                />
               )}
               {tagRankVisible && (
-                <FacetBlock label="Tag relevance" count={filterState.tagRank ? 1 : 0}>
-                  <FilterOptionGrid
-                    options={TAG_RANK_OPTIONS}
-                    selected={[filterState.tagRank]}
-                    disabled={facetsDisabled}
-                    onToggle={(value) => updateFilter("tagRank", value ? value : undefined)}
-                  />
-                </FacetBlock>
+                <TagRankFacet
+                  selected={filterState.tagRank}
+                  disabled={facetsDisabled}
+                  updateFilter={updateFilter}
+                />
               )}
               {adultVisible && (
-                <AdultContentFilter
+                <AdultFacet
                   enabled={filterState.isAdult}
                   open={adultOpen}
                   disabled={facetsDisabled}
                   onOpenChange={setAdultOpen}
-                  onChange={(enabled) => updateFilter("isAdult", enabled ? "true" : undefined)}
+                  updateFilter={updateFilter}
                 />
               )}
             </PanelGroup>
@@ -343,6 +349,156 @@ export function FilterPanelContent({
         </>
       )}
     </div>
+  );
+}
+
+function SelectedFilterChip({
+  item,
+  disabled,
+  removeFilter,
+}: {
+  item: FilterStateResult["activeFilters"][number];
+  disabled: boolean;
+  removeFilter: FilterActions["removeFilter"];
+}) {
+  "use memo";
+  const onRemove = useCallback(
+    () => removeFilter(item.key, item.value),
+    [item.key, item.value, removeFilter],
+  );
+  return <FilterChip label={item.label} disabled={disabled} onRemove={onRemove} />;
+}
+
+function OptionFacet({
+  section,
+  disabled,
+  updateFilter,
+}: {
+  section: FilterSectionDef;
+  disabled: boolean;
+  updateFilter: FilterActions["updateFilter"];
+}) {
+  "use memo";
+  const toggle = useCallback(
+    (value: string) => {
+      if (disabled) return;
+      if (!isMultiFilter(section.key)) {
+        updateFilter(section.key, value || undefined);
+        return;
+      }
+      const next = section.selected.includes(value)
+        ? section.selected.filter((item) => item !== value)
+        : [...section.selected, value];
+      updateFilter(section.key, next.length ? next : undefined);
+    },
+    [disabled, section.key, section.selected, updateFilter],
+  );
+  const count = isMultiFilter(section.key)
+    ? section.selected.length
+    : Number(Boolean(section.selected[0]));
+  return (
+    <FacetBlock label={section.label} count={count}>
+      <FilterOptionGrid
+        options={section.options}
+        selected={section.selected}
+        onToggle={toggle}
+        scroll={section.scroll}
+        disabled={disabled}
+        {...(section.selectionLimit !== undefined
+          ? { selectionLimit: section.selectionLimit }
+          : {})}
+      />
+    </FacetBlock>
+  );
+}
+
+function TagFacet({
+  filterKey,
+  label,
+  tags,
+  query,
+  selected,
+  disabled,
+  updateFilter,
+}: {
+  filterKey: "tag" | "tagExclude";
+  label: string;
+  tags: TagOption[];
+  query: string;
+  selected: readonly string[];
+  disabled: boolean;
+  updateFilter: FilterActions["updateFilter"];
+}) {
+  "use memo";
+  const onChange = useCallback(
+    (next: string[]) => updateFilter(filterKey, next.length ? next : undefined),
+    [filterKey, updateFilter],
+  );
+  return (
+    <FacetBlock label={label} count={selected.length}>
+      <TagFilter
+        tags={tags}
+        query={query}
+        selected={selected}
+        disabled={disabled}
+        onChange={onChange}
+      />
+    </FacetBlock>
+  );
+}
+
+function TagRankFacet({
+  selected,
+  disabled,
+  updateFilter,
+}: {
+  selected: string;
+  disabled: boolean;
+  updateFilter: FilterActions["updateFilter"];
+}) {
+  "use memo";
+  const onToggle = useCallback(
+    (value: string) => updateFilter("tagRank", value ? value : undefined),
+    [updateFilter],
+  );
+  return (
+    <FacetBlock label="Tag relevance" count={selected ? 1 : 0}>
+      <FilterOptionGrid
+        options={TAG_RANK_OPTIONS}
+        selected={[selected]}
+        disabled={disabled}
+        onToggle={onToggle}
+      />
+    </FacetBlock>
+  );
+}
+
+function AdultFacet({
+  enabled,
+  open,
+  disabled,
+  onOpenChange,
+  updateFilter,
+}: {
+  enabled: boolean;
+  open: boolean;
+  disabled: boolean;
+  onOpenChange: (open: boolean) => void;
+  updateFilter: FilterActions["updateFilter"];
+}) {
+  "use memo";
+  const onChange = useCallback(
+    (next: boolean) => updateFilter("isAdult", next ? "true" : undefined),
+    [updateFilter],
+  );
+  return (
+    <AdultContentFilter
+      enabled={enabled}
+      open={open}
+      disabled={disabled}
+      onOpenChange={onOpenChange}
+      onChange={onChange}
+    />
   );
 }
 
@@ -356,7 +512,7 @@ function PanelGroup({
   title: string;
   count: number;
   open: boolean;
-  onToggle: () => void;
+  onToggle: (title: string, count: number) => void;
   children: React.ReactNode;
 }) {
   "use memo";
@@ -365,7 +521,7 @@ function PanelGroup({
       <h3 className="font-mono text-[0.6875rem] uppercase tracking-[0.18em] text-muted-foreground">
         <button
           type="button"
-          onClick={onToggle}
+          onClick={() => onToggle(title, count)}
           aria-expanded={open}
           className="flex min-h-11 w-full items-center justify-between gap-3 rounded-[2px] text-left focus-ring"
         >

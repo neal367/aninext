@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, describe, expect, test } from "bun:test";
+import { renderToString } from "react-dom/server";
 
 import { AutoScrollList } from "@/components/ui/auto-scroll-list";
 import { ScrollRail } from "@/components/ui/scroll-rail";
@@ -217,6 +218,26 @@ describe("ScrollRail", () => {
     }
   });
 
+  test("server HTML omits the marquee clone until hydration", () => {
+    const railHtml = renderToString(
+      <ScrollRail label="Loop rail" autoLoop>
+        <button type="button">one</button>
+      </ScrollRail>,
+    );
+    expect(railHtml).not.toContain('data-rail-group="clone"');
+    expect(railHtml).toContain('data-rail-group="primary"');
+    expect(railHtml.match(/<button/g)).toHaveLength(1);
+
+    const listHtml = renderToString(
+      <AutoScrollList label="Ledger" className="h-64">
+        <li>row one</li>
+      </AutoScrollList>,
+    );
+    expect(listHtml).not.toContain('data-list-group="clone"');
+    expect(listHtml).toContain('data-list-group="primary"');
+    expect(listHtml.match(/<li>/g)).toHaveLength(1);
+  });
+
   test("auto-loop falls back to manual arrows when reduced motion disables the transform", async () => {
     const restoreMatchMedia = stubMatchMedia(true);
     const env = stubLoopLayout(true);
@@ -291,6 +312,29 @@ describe("AutoScrollList", () => {
       expect(clone?.getAttribute("aria-hidden")).toBe("true");
       expect(clone?.querySelector("button")?.tabIndex).toBe(-1);
     } finally {
+      restoreMatchMedia();
+    }
+  });
+
+  test("vertical loop skips the transform animation under reduced motion", async () => {
+    const restoreMatchMedia = stubMatchMedia(true);
+    const env = stubLoopLayout(false);
+    try {
+      const { container } = rtl.render(
+        <AutoScrollList label="Ledger" className="h-64">
+          <li>
+            <button type="button">row one</button>
+          </li>
+        </AutoScrollList>,
+      );
+      await rtl.waitFor(() => {
+        expect(container.querySelector("[data-list-group='clone']")).toBeTruthy();
+      });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(container.querySelector("[data-scroll-rail-mode]")).toBeNull();
+      expect(env.animations).toHaveLength(0);
+    } finally {
+      env.restore();
       restoreMatchMedia();
     }
   });

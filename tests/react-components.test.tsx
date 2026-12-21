@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { ErrorBoundary, InlineErrorBoundary } from "@/components/ui/error-boundary";
+import { LocalTime } from "@/components/ui/local-time";
 import { Sheet, SheetTrigger } from "@/components/ui/sheet";
 import { AdultContentFilter } from "@/features/anime/components/browse/adult-content-filter";
 import { CollectionNav } from "@/features/anime/components/browse/collection-nav";
@@ -33,6 +34,14 @@ beforeAll(async () => {
 
 afterEach(() => {
   rtl.cleanup();
+});
+
+describe("LocalTime", () => {
+  test("resolves an unknown timezone from the browser without a Suspense fallback", () => {
+    const { container } = rtl.render(<LocalTime timestamp={0} />);
+    expect(container.textContent).toMatch(/^\d{2}:\d{2}$/);
+    expect(container.textContent).not.toBe("--:--");
+  });
 });
 
 describe("CollectionNav", () => {
@@ -97,6 +106,41 @@ describe("AnimeCharacters", () => {
       rtl.fireEvent.click(getByRole("button", { name: "English" }));
     });
     expect(await findByText("Colleen Clinkenbeard")).toBeTruthy();
+  });
+
+  test("does not leave duplicate staff morph names after a language switch", async () => {
+    const originalError = console.error;
+    const errors: string[] = [];
+    console.error = (...args: unknown[]) => {
+      errors.push(args.map(String).join(" "));
+    };
+    try {
+      const edge: CharacterEdge = {
+        role: "MAIN",
+        node: { id: 40, name: { full: "Monkey D. Luffy" }, image: { medium: "" } },
+        voiceActorsByLanguage: {
+          JAPANESE: [{ id: 1, name: { full: "Mayumi Tanaka" }, image: { medium: "" } }],
+          ENGLISH: [{ id: 2, name: { full: "Colleen Clinkenbeard" }, image: { medium: "" } }],
+        },
+      };
+      const first = rtl.render(<AnimeCharacters edges={[edge]} defaultExpanded />);
+      expect(await first.findByText("Mayumi Tanaka")).toBeTruthy();
+      await rtl.act(async () => {
+        rtl.fireEvent.click(first.getByRole("button", { name: "English" }));
+      });
+      expect(await first.findByText("Colleen Clinkenbeard")).toBeTruthy();
+      first.unmount();
+
+      const second = rtl.render(<AnimeCharacters edges={[edge]} defaultExpanded />);
+      expect(await second.findByText("Mayumi Tanaka")).toBeTruthy();
+      expect(
+        errors.filter(
+          (message) => message.includes("ViewTransition") || message.includes("same name"),
+        ),
+      ).toEqual([]);
+    } finally {
+      console.error = originalError;
+    }
   });
 
   test("uses the large portrait tier for the 64px cast frame and medium for the 48px voice actor", () => {
@@ -418,6 +462,46 @@ describe("card image preload hints", () => {
     } finally {
       window.matchMedia = originalMatchMedia;
       jest.useRealTimers();
+    }
+  });
+
+  test("HeroCarousel supports Home/End navigation and announces the active slide when paused", () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = () =>
+      ({
+        matches: false,
+        media: "",
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      }) as MediaQueryList;
+    try {
+      const second: Media = { ...media, id: 22, title: { english: "Second title" } };
+      const third: Media = { ...media, id: 23, title: { english: "Third title" } };
+      const { getByRole } = rtl.render(<HeroCarousel items={[media, second, third]} />);
+      const carousel = getByRole("region", { name: "Featured anime" });
+      const status = getByRole("status");
+      expect(status.textContent).toContain("Slide 1 of 3: One Piece");
+      expect(status.getAttribute("aria-live")).toBe("off");
+
+      rtl.fireEvent.focus(carousel);
+      expect(status.getAttribute("aria-live")).toBe("polite");
+
+      rtl.fireEvent.keyDown(carousel, { key: "End" });
+      expect(getByRole("button", { name: "Go to slide 3" }).getAttribute("aria-current")).toBe(
+        "true",
+      );
+      expect(status.textContent).toContain("Slide 3 of 3: Third title");
+
+      rtl.fireEvent.keyDown(carousel, { key: "Home" });
+      expect(getByRole("button", { name: "Go to slide 1" }).getAttribute("aria-current")).toBe(
+        "true",
+      );
+    } finally {
+      window.matchMedia = originalMatchMedia;
     }
   });
 

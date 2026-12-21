@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useTransition } from "react";
+import { useCallback, useMemo, useTransition } from "react";
 
 import { filterParamValue, isSameFilterParam } from "../lib/filter-core";
 import { currentSearch, rememberSearch } from "../lib/pending-search";
@@ -62,5 +62,10 @@ export function useFilterActions() {
     navigate(new URLSearchParams());
   }, [navigate]);
 
-  return { updateFilter, removeFilter, clearAll, isPending };
+  return useMemo(
+    () => ({ updateFilter, removeFilter, clearAll, isPending }),
+    [updateFilter, removeFilter, clearAll, isPending],
+  );
 }
+
+export type FilterActions = ReturnType<typeof useFilterActions>;

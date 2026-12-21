@@ -1,10 +1,10 @@
 "use client";
 
-import { Suspense, use } from "react";
-import { browser } from "react-dom";
+import { useSyncExternalStore } from "react";
 
 import { normalizeOffset, shiftEpochSecondsToOffset } from "@/lib/date";
 import { getDateTimeFormat } from "@/lib/intl-formatters";
+import { resolveClientOffsetMinutes } from "@/lib/timezone-cookie";
 import { cn } from "@/lib/utils";
 
 type Format = "time" | "date-time";
@@ -24,6 +24,30 @@ const DATE_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
   hour12: false,
   hourCycle: "h23",
 };
+
+const subscribeToTimezone = () => () => {};
+
+let cachedClientOffset: number | undefined;
+let resolvedClientOffset = false;
+
+/**
+ * One browser timezone snapshot shared by every LocalTime on the page. The
+ * offset only changes if the device zone changes mid-session, so there is no
+ * event to subscribe to; reading it lazily keeps the server module free of
+ * browser-only clock access.
+ */
+function getClientOffset(): number | undefined {
+  if (!resolvedClientOffset) {
+    resolvedClientOffset = true;
+    cachedClientOffset = normalizeOffset(resolveClientOffsetMinutes());
+  }
+  return cachedClientOffset;
+}
+
+// Server and hydration renders must match the deterministic placeholder.
+function getServerOffset(): undefined {
+  return undefined;
+}
 
 function formatLabel(timestamp: number, format: Format, offsetMinutes?: number): string {
   const options = format === "time" ? TIME_OPTIONS : DATE_TIME_OPTIONS;
@@ -58,7 +82,7 @@ function TimeElement({
   );
 }
 
-function BrowserTime({
+function PlaceholderTime({
   timestamp,
   format,
   className,
@@ -67,17 +91,37 @@ function BrowserTime({
   format: Format;
   className?: string | undefined;
 }) {
-  // The local timezone and live clock do not exist on the server. Suspending
-  // during server rendering keeps the shell deterministic and lets the browser
-  // paint the real time on its first render — no Effect, no post-hydration
-  // state update.
-  use(browser("Timestamps are formatted in the visitor's timezone."));
+  return (
+    <TimeElement timestamp={timestamp} format={format} className={className}>
+      {/* Match the real label's width per format so the hydration swap does
+          not shift neighbouring metadata. */}
+      {format === "date-time" ? "-- ---, --:--" : "--:--"}
+    </TimeElement>
+  );
+}
 
+function BrowserLocalTime({
+  timestamp,
+  format,
+  className,
+}: {
+  timestamp: number;
+  format: Format;
+  className?: string | undefined;
+}) {
+  // The local timezone and live clock do not exist on the server. The shared
+  // external-store snapshot renders the server placeholder during SSR and
+  // hydration, then resolves the real browser time in one post-hydration
+  // update — no per-instance Suspense boundary or browser() suspension.
+  const offset = useSyncExternalStore(subscribeToTimezone, getClientOffset, getServerOffset);
+  if (offset === undefined) {
+    return <PlaceholderTime timestamp={timestamp} format={format} className={className} />;
+  }
   return (
     <TimeElement
       timestamp={timestamp}
       format={format}
-      offsetMinutes={undefined}
+      offsetMinutes={offset}
       className={className}
     />
   );
@@ -98,9 +142,8 @@ export function LocalTime({
   const offset = normalizeOffset(offsetMinutes);
   if (offset !== undefined) {
     // A known offset (the tz_offset cookie) makes the wall-clock deterministic
-    // on both server and client, so render it inline. The previous browser-only
-    // path suspended to a "--:--" placeholder and swapped it after hydration,
-    // flashing and shifting the airing rows on every repeat visit.
+    // on both server and client, so render it inline without touching the
+    // browser timezone snapshot.
     return (
       <TimeElement
         timestamp={timestamp}
@@ -110,17 +153,5 @@ export function LocalTime({
       />
     );
   }
-  return (
-    <Suspense
-      fallback={
-        <TimeElement timestamp={timestamp} format={format} className={className}>
-          {/* Match the real label's width per format so the hydration swap does
-              not shift neighbouring metadata. */}
-          {format === "date-time" ? "-- ---, --:--" : "--:--"}
-        </TimeElement>
-      }
-    >
-      <BrowserTime timestamp={timestamp} format={format} className={className} />
-    </Suspense>
-  );
+  return <BrowserLocalTime timestamp={timestamp} format={format} className={className} />;
 }

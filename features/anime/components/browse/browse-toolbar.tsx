@@ -4,21 +4,30 @@ import { ChevronDownIcon } from "lucide-react";
 
 import { SearchBar, SearchBarFallback } from "@/features/anime/components/search/search-bar";
 
-import { useFilterActions } from "../../hooks/use-filter-actions";
-import { useFilterState } from "../../hooks/use-filter-state";
+import { useFilterActions, type FilterActions } from "../../hooks/use-filter-actions";
+import { useFilterState, type FilterStateResult } from "../../hooks/use-filter-state";
 import { sortOptionsForMediaType } from "../../lib/filter-constants";
+import { FilterPanel } from "./filter-panel";
 
-import type { MediaType } from "@/features/anime/types/anime";
+import type { BrowseCollection, MediaType } from "@/features/anime/types/anime";
 
-function SortSelect({ mediaType }: { mediaType: MediaType }) {
-  const { state } = useFilterState();
-  const { updateFilter, isPending } = useFilterActions();
+function SortSelect({
+  mediaType,
+  state,
+  actions,
+}: {
+  mediaType: MediaType;
+  state: FilterStateResult;
+  actions: FilterActions;
+}) {
+  "use memo";
+  const { updateFilter, isPending } = actions;
   return (
     <label className="relative min-w-0 flex-1 sm:flex-none">
       <span className="sr-only">Sort results</span>
       <select
         aria-label="Sort results"
-        value={state.sort ?? ""}
+        value={state.state.sort ?? ""}
         disabled={isPending}
         onChange={(event) => updateFilter("sort", event.target.value || undefined)}
         className="h-11 w-full appearance-none truncate rounded-[2px] border border-border-soft bg-surface-1 pl-3 pr-8 font-mono text-[0.75rem] uppercase tracking-[0.08em] text-foreground focus-ring disabled:opacity-50 sm:w-auto sm:max-w-56"
@@ -43,14 +52,21 @@ function SortSelect({ mediaType }: { mediaType: MediaType }) {
  * filter trigger. Single row on sm+ (h-16) so the active-filter stick offset
  * (56px site header + 64px toolbar) is deterministic; stacked on phones so the
  * search field keeps a usable width.
+ *
+ * Filter URL state and actions are derived once here and passed down to sort
+ * and the filter panel, instead of each control mounting its own search-param
+ * subscription and pending-query listener.
  */
 export function BrowseToolbar({
+  collection,
   mediaType,
-  filterSlot,
 }: {
+  collection: BrowseCollection;
   mediaType: MediaType;
-  filterSlot?: React.ReactNode;
 }) {
+  "use memo";
+  const state = useFilterState();
+  const actions = useFilterActions();
   return (
     <div className="header-offset sticky top-14 z-40 -mx-4 bg-background/85 backdrop-blur-2xl sm:-mx-7 lg:-mx-10">
       <div className="mx-auto flex w-full max-w-[1760px] flex-col gap-2 px-4 py-2.5 sm:h-16 sm:flex-row sm:items-center sm:gap-3 sm:px-7 sm:py-0 lg:px-10">
@@ -58,8 +74,13 @@ export function BrowseToolbar({
           <SearchBar mediaType={mediaType} />
         </div>
         <div className="flex items-center gap-2 sm:contents">
-          <SortSelect mediaType={mediaType} />
-          {filterSlot}
+          <SortSelect mediaType={mediaType} state={state} actions={actions} />
+          <FilterPanel
+            collection={collection}
+            mediaType={mediaType}
+            state={state}
+            actions={actions}
+          />
         </div>
       </div>
     </div>

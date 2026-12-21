@@ -58,7 +58,7 @@ export function ScheduleRow({
     return (
       <Link
         href={animeHref(media.id, title)}
-        className="group flex items-center gap-3 border-b border-border-soft/30 px-4 py-2 opacity-65 transition-colors last:border-b-0 hover:bg-surface-1/40 hover:opacity-100"
+        className="cv-row group flex items-center gap-3 border-b border-border-soft/30 px-4 py-2 opacity-65 transition-colors last:border-b-0 hover:bg-surface-1/40 hover:opacity-100"
       >
         <span className="w-12 shrink-0 font-mono text-[0.8125rem] tabular-nums text-muted-foreground">
           <LocalTime timestamp={item.airingAt} offsetMinutes={offsetMinutes} />
@@ -88,7 +88,7 @@ export function ScheduleRow({
   return (
     <div
       className={cn(
-        "border-b border-border-soft/30 transition-colors last:border-b-0 hover:bg-surface-1/40",
+        "cv-row border-b border-border-soft/30 transition-colors last:border-b-0 hover:bg-surface-1/40",
         isLive && "bg-signal/[0.055] shadow-[inset_2px_0_0_var(--signal)]",
       )}
     >
