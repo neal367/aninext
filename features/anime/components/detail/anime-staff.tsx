@@ -13,10 +13,11 @@ import { EmptyState } from "../shared/empty-state";
 import type { StaffEdge } from "@/features/anime/types/anime";
 
 const INITIAL_ROWS = 8;
+const NO_RESERVED_IDS: readonly number[] = [];
 
 export function AnimeStaff({
   edges,
-  reservedMorphIds = [],
+  reservedMorphIds = NO_RESERVED_IDS,
 }: {
   edges: StaffEdge[];
   /** Staff ids already claiming `staff-image-${id}` in the characters section. */

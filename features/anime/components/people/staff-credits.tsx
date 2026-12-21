@@ -188,6 +188,7 @@ export function StaffCredits({
 }
 
 function CreditCover({ media, morph }: { media: EntityMedia; morph: boolean }) {
+  "use memo";
   const title = getTitle(media.title);
   const cover = getCover(media.coverImage, "medium");
   const link = (
@@ -239,6 +240,7 @@ function VoiceCreditRow({
   }[];
   morphCover: boolean;
 }) {
+  "use memo";
   const title = getTitle(edge.node.title);
   return (
     <div className="group flex items-center gap-3 rounded-[3px] border border-border-soft/50 bg-background/30 p-3 transition-colors hover:border-border hover:bg-surface-1/35">
@@ -303,6 +305,7 @@ function VoiceCreditRow({
 }
 
 function ProductionCreditRow({ edge, morphCover }: { edge: StaffRoleEdge; morphCover: boolean }) {
+  "use memo";
   const title = getTitle(edge.node.title);
   return (
     <div className="group flex items-center gap-3 rounded-[3px] border border-border-soft/50 bg-background/30 p-3 transition-colors hover:border-border hover:bg-surface-1/35">

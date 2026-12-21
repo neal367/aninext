@@ -2,7 +2,7 @@
 
 import { ArrowUpIcon } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Suspense, use } from "react";
 import { browser } from "react-dom";
 
@@ -23,9 +23,11 @@ export function ScrollToTopButton() {
 }
 
 function ScrollToTopButtonContent() {
+  "use memo";
   use(browser("Button visibility depends on the browser's current route."));
   const pathname = usePathname();
   const [visible, setVisible] = useState(false);
+  const visibleRef = useRef(false);
 
   // Visibility subscription via ref callback (React 19 cleanup) — no effect.
   // The button is permanently mounted, so this attaches exactly once. Update
@@ -36,6 +38,8 @@ function ScrollToTopButtonContent() {
     const button = _node;
     const update = () => {
       const nextVisible = window.scrollY > SHOW_AFTER_PX;
+      if (nextVisible === visibleRef.current) return;
+      visibleRef.current = nextVisible;
       // Hiding must never leave keyboard focus on an aria-hidden control.
       if (!nextVisible && document.activeElement === button) button.blur();
       setVisible(nextVisible);

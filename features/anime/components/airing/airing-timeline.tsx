@@ -18,7 +18,7 @@ import { calendarDayNow, calendarDayToUtc, hourInOffset } from "@/lib/date";
 import { getDateTimeFormat } from "@/lib/intl-formatters";
 import { cn } from "@/lib/utils";
 
-import { useNow } from "../../hooks/use-now";
+import { useNowSelector } from "../../hooks/use-now";
 import { EmptyState } from "../shared/empty-state";
 import { AiringAutoScroll } from "./airing-autoscroll";
 import { ScheduleRow, getPhase } from "./airing-schedule-row";
@@ -34,6 +34,120 @@ import type { Route } from "next";
  * of shipping the schedule to a client filter. First-visit band labels use
  * the server offset until the tz cookie lands, then self-correct.
  */
+interface TimelineBand {
+  hour: number;
+  items: VisibleAiringSchedule[];
+  maxAiringAt: number;
+  previousMaxAiringAt: number;
+}
+
+function AiringLiveCount({
+  sorted,
+  initialNow,
+}: {
+  sorted: readonly VisibleAiringSchedule[];
+  initialNow: number;
+}) {
+  "use memo";
+  const liveCount = useNowSelector((now) => {
+    let count = 0;
+    for (const schedule of sorted) {
+      if (getPhase(schedule.airingAt, now) === "live") count += 1;
+    }
+    return count;
+  }, initialNow);
+  return liveCount > 0 ? <span className="text-signal"> · {liveCount} live</span> : null;
+}
+
+function AiringNowMarker({
+  initialNow,
+  offsetMinutes,
+}: {
+  initialNow: number;
+  offsetMinutes: number;
+}) {
+  "use memo";
+  const minute = useNowSelector((now) => Math.floor(now / 60), initialNow);
+  return (
+    <div
+      id="now-indicator"
+      className="flex items-center gap-3 py-1"
+      role="separator"
+      aria-label="Current time"
+    >
+      <span className="relative flex size-2 items-center justify-center">
+        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-signal opacity-60" />
+        <span className="relative inline-flex size-1 rounded-full bg-signal" />
+      </span>
+      <LocalTime
+        timestamp={minute * 60}
+        offsetMinutes={offsetMinutes}
+        className="font-mono text-[0.8125rem] tabular-nums text-signal"
+      />
+      <span className="h-px flex-1 bg-signal/20" />
+      <span className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-muted-foreground">
+        Now
+      </span>
+    </div>
+  );
+}
+
+function AiringBand({
+  band,
+  isToday,
+  initialNow,
+  offsetMinutes,
+}: {
+  band: TimelineBand;
+  isToday: boolean;
+  initialNow: number;
+  offsetMinutes: number;
+}) {
+  "use memo";
+  const status = useNowSelector((now) => {
+    const hasLive = band.items.some((item) => getPhase(item.airingAt, now) === "live");
+    const isNext = isToday && band.maxAiringAt > now && band.previousMaxAiringAt <= now;
+    return `${hasLive ? "1" : "0"}${isNext ? "1" : "0"}`;
+  }, initialNow);
+  const hasLive = status[0] === "1";
+  const isNext = status[1] === "1";
+
+  return (
+    <div className="space-y-2">
+      {isNext && <AiringNowMarker initialNow={initialNow} offsetMinutes={offsetMinutes} />}
+
+      <div
+        id={`band-${band.hour}`}
+        className="flex scroll-mt-40 items-center gap-3 rounded-[3px] border border-border-soft/50 bg-surface-1/25 px-4 py-2.5"
+      >
+        <span
+          className={cn(
+            "font-mono text-sm tabular-nums tracking-tight",
+            hasLive ? "text-signal" : "text-foreground",
+          )}
+        >
+          {String(band.hour).padStart(2, "0")}:00
+        </span>
+        <span className="h-px flex-1 bg-border-soft" />
+        <span className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-muted-foreground">
+          {band.items.length} {band.items.length === 1 ? "episode" : "episodes"}
+        </span>
+      </div>
+
+      <div className="overflow-hidden rounded-[3px] border border-border-soft/50 bg-surface-1/10">
+        {band.items.map((item) => (
+          <ScheduleRow
+            key={`${item.media.id}-${item.episode}`}
+            item={item}
+            initialNow={initialNow}
+            offsetMinutes={offsetMinutes}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function AiringTimeline({
   day,
   schedules,
@@ -49,8 +163,7 @@ export function AiringTimeline({
 }) {
   "use memo";
   const offset = context.offset;
-  const now = useNow(nowSeconds);
-  const isToday = day === calendarDayNow(offset, new Date(now * 1000));
+  const isToday = day === calendarDayNow(offset, new Date(nowSeconds * 1000));
   const timezone = getTimezoneLabel(offset);
 
   const visible = getVisibleAiringSchedules(schedules, "ALL");
@@ -64,13 +177,21 @@ export function AiringTimeline({
     list.push(schedule);
     bandMap.set(hour, list);
   }
-  const bands = [...bandMap.entries()]
-    .sort((a, b) => a[0] - b[0])
-    .map(([hour, items]) => ({ hour, items }));
+  const bands: TimelineBand[] = [];
+  let previousMaxAiringAt = Number.NEGATIVE_INFINITY;
+  for (const [hour, items] of [...bandMap.entries()].sort((a, b) => a[0] - b[0])) {
+    const maxAiringAt = items.reduce(
+      (max, item) => Math.max(max, item.airingAt),
+      Number.NEGATIVE_INFINITY,
+    );
+    bands.push({ hour, items, maxAiringAt, previousMaxAiringAt });
+    previousMaxAiringAt = Math.max(previousMaxAiringAt, maxAiringAt);
+  }
 
-  const liveCount = sorted.filter((schedule) => getPhase(schedule.airingAt, now) === "live").length;
+  // Capture the mount-time auto-scroll target once; AiringAutoScroll ignores
+  // later target changes on purpose so a reader mid-list is never moved.
   const firstUpcoming = bands.find((band) =>
-    band.items.some((schedule) => getPhase(schedule.airingAt, now) === "upcoming"),
+    band.items.some((schedule) => getPhase(schedule.airingAt, nowSeconds) === "upcoming"),
   );
   const lastBand = bands.at(-1);
   const autoScrollTarget = isToday
@@ -100,7 +221,7 @@ export function AiringTimeline({
           </h2>
           <p className="mt-2 font-mono text-[0.8125rem] uppercase tracking-[0.12em] text-muted-foreground">
             {sorted.length} {sorted.length === 1 ? "episode" : "episodes"}
-            {liveCount > 0 && <span className="text-signal"> · {liveCount} live</span>}
+            <AiringLiveCount sorted={sorted} initialNow={nowSeconds} />
             <span className="text-muted-foreground"> · {timezone}</span>
           </p>
         </div>
@@ -149,76 +270,15 @@ export function AiringTimeline({
           />
         ) : (
           <div className="space-y-6">
-            {bands.map((band, index) => {
-              const phases = band.items.map((schedule) => getPhase(schedule.airingAt, now));
-              const hasUpcoming = phases.includes("upcoming");
-              const hasLive = phases.includes("live");
-              const isNext =
-                hasUpcoming &&
-                !bands
-                  .slice(0, index)
-                  .some((previous) =>
-                    previous.items.some(
-                      (schedule) => getPhase(schedule.airingAt, now) === "upcoming",
-                    ),
-                  );
-
-              return (
-                <div key={band.hour} className="space-y-2">
-                  {isToday && isNext && (
-                    <div
-                      id="now-indicator"
-                      className="flex items-center gap-3 py-1"
-                      role="separator"
-                      aria-label="Current time"
-                    >
-                      <span className="relative flex size-2 items-center justify-center">
-                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-signal opacity-60" />
-                        <span className="relative inline-flex size-1 rounded-full bg-signal" />
-                      </span>
-                      <LocalTime
-                        timestamp={now}
-                        offsetMinutes={offset}
-                        className="font-mono text-[0.8125rem] tabular-nums text-signal"
-                      />
-                      <span className="h-px flex-1 bg-signal/20" />
-                      <span className="font-mono text-[0.75rem] uppercase tracking-[0.16em] text-muted-foreground">
-                        Now
-                      </span>
-                    </div>
-                  )}
-
-                  <div
-                    id={`band-${band.hour}`}
-                    className="flex scroll-mt-40 items-center gap-3 rounded-[3px] border border-border-soft/50 bg-surface-1/25 px-4 py-2.5"
-                  >
-                    <span
-                      className={cn(
-                        "font-mono text-sm tabular-nums tracking-tight",
-                        hasLive ? "text-signal" : "text-foreground",
-                      )}
-                    >
-                      {String(band.hour).padStart(2, "0")}:00
-                    </span>
-                    <span className="h-px flex-1 bg-border-soft" />
-                    <span className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-muted-foreground">
-                      {band.items.length} {band.items.length === 1 ? "episode" : "episodes"}
-                    </span>
-                  </div>
-
-                  <div className="overflow-hidden rounded-[3px] border border-border-soft/50 bg-surface-1/10">
-                    {band.items.map((item) => (
-                      <ScheduleRow
-                        key={`${item.media.id}-${item.episode}`}
-                        item={item}
-                        now={now}
-                        offsetMinutes={offset}
-                      />
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
+            {bands.map((band) => (
+              <AiringBand
+                key={band.hour}
+                band={band}
+                isToday={isToday}
+                initialNow={nowSeconds}
+                offsetMinutes={offset}
+              />
+            ))}
           </div>
         )}
       </Crossfade>

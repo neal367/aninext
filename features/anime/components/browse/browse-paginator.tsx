@@ -216,6 +216,7 @@ function BrowsePaginatorContent({
 }
 
 function PageContent({ page }: { page: Promise<BrowsePage> }) {
+  "use memo";
   const result = use(page);
   return <>{result.node}</>;
 }

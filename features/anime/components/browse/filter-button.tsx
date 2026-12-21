@@ -19,6 +19,7 @@ export function FilterButton({
   className?: string | undefined;
   disabled?: boolean | undefined;
 }) {
+  "use memo";
   return (
     <button
       type="button"
@@ -55,6 +56,7 @@ export function FilterOptionGrid({
   /** Maximum selected values for a multi-select section. */
   selectionLimit?: number | undefined;
 }) {
+  "use memo";
   // A single-select grid carries its "Any" placeholder as an empty value, so
   // `selected.includes("")` was true on a pristine page and the clear option
   // rendered pressed. "Nothing picked" is only "Any" when a selection exists.

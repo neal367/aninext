@@ -2,7 +2,7 @@
 
 import { ArrowRightIcon, SearchIcon, XIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, type ReactNode } from "react";
 
 import {
   Command,
@@ -27,6 +27,8 @@ import { searchPalette } from "./search-palette-action";
 
 import type { PaletteItem } from "./search-palette-types";
 import type { Route } from "next";
+
+const EMPTY_PALETTE_ITEMS: PaletteItem[] = [];
 
 export function SearchDialog({
   open,
@@ -57,7 +59,7 @@ export function SearchDialog({
     cacheSize: 25,
     cooldownMs: 15_000,
   });
-  const items = result ?? [];
+  const items = result ?? EMPTY_PALETTE_ITEMS;
 
   // The parent can close the dialog without going through `handleOpenChange`
   // (Ctrl/Cmd+K toggle). Clear any half-typed query so the next open is fresh.
@@ -65,37 +67,37 @@ export function SearchDialog({
     if (!open) reset();
   }, [open, reset]);
 
-  function handleOpenChange(next: boolean) {
-    onOpenChange(next);
-    if (!next) reset();
-  }
+  const handleOpenChange = useCallback(
+    (next: boolean) => {
+      onOpenChange(next);
+      if (!next) reset();
+    },
+    [onOpenChange, reset],
+  );
 
-  function searchAll() {
+  const navigateTo = useCallback(
+    (path: Route) => {
+      router.push(path, { transitionTypes: ["nav-forward"] });
+      handleOpenChange(false);
+    },
+    [router, handleOpenChange],
+  );
+
+  const searchAll = useCallback(() => {
     const value = query.trim();
     if (!value) return;
     router.push(`/search?q=${encodeURIComponent(value)}` as Route, {
       transitionTypes: ["nav-forward"],
     });
     handleOpenChange(false);
-  }
-
-  function navigateTo(path: Route) {
-    router.push(path, { transitionTypes: ["nav-forward"] });
-    handleOpenChange(false);
-  }
+  }, [query, router, handleOpenChange]);
 
   const trimmedQuery = query.trim();
-  const groupedResults = groupPaletteResults(items);
-  const paletteKey =
-    trimmedQuery === ""
-      ? "quick"
-      : status === "ready"
-        ? `results:${trimmedQuery}:${groupedResults.length}`
-        : status === "error"
-          ? `error:${trimmedQuery}`
-          : status === "loading"
-            ? "searching"
-            : `prompt:${trimmedQuery}`;
+  const groupedResults = useMemo(() => groupPaletteResults(items), [items]);
+  // Keep the result subtree mounted while typing; only the idle/search mode
+  // boundary remounts. Per-keystroke remounts threw away DOM and focus state
+  // for every status transition.
+  const paletteMode = trimmedQuery === "" ? "quick" : "search";
 
   let inputTrailing: ReactNode = null;
   if (status === "loading") {
@@ -134,7 +136,7 @@ export function SearchDialog({
           trailing={inputTrailing}
         />
         <CommandList>
-          <Crossfade key={paletteKey} name="search-palette">
+          <Crossfade key={paletteMode} name="search-palette">
             {trimmedQuery === "" ? (
               <QuickPaletteGroups onSelect={navigateTo} />
             ) : (

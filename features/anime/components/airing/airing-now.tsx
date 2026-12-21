@@ -18,7 +18,7 @@ import {
 import { animeHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
-import { useNow } from "../../hooks/use-now";
+import { useNowSelector } from "../../hooks/use-now";
 import { EpisodeProgress } from "../detail/episode-progress";
 import { getPhase, isAdultContent } from "./airing-schedule-row";
 
@@ -32,6 +32,38 @@ function formatAgo(airingAt: number, now: number): string {
   return `${Math.floor(hours / 24)}d ago`;
 }
 
+function AiringHeroStatus({
+  airingAt,
+  phase,
+  initialNow,
+}: {
+  airingAt: number;
+  phase: "aired" | "live" | "upcoming";
+  initialNow: number;
+}) {
+  "use memo";
+  const label = useNowSelector((now) => {
+    if (phase === "live") return `Started ${formatAgo(airingAt, now)}`;
+    if (phase === "upcoming") {
+      const countdown = formatCountdown(airingAt, now);
+      return countdown ? `In ${countdown}` : "";
+    }
+    return `Aired ${formatAgo(airingAt, now)}`;
+  }, initialNow);
+  return <>{label}</>;
+}
+
+function UpNextCountdown({ airingAt, initialNow }: { airingAt: number; initialNow: number }) {
+  "use memo";
+  const label = useNowSelector((now) => formatCountdown(airingAt, now), initialNow);
+  if (!label) return null;
+  return (
+    <span className="shrink-0 text-right font-mono text-[0.75rem] tabular-nums text-signal">
+      in {label}
+    </span>
+  );
+}
+
 export function AiringNow({
   schedules,
   offsetMinutes,
@@ -42,8 +74,6 @@ export function AiringNow({
   initialNow: number;
 }) {
   "use memo";
-  const now = useNow(initialNow);
-
   const items = useMemo(
     () =>
       schedules.filter(
@@ -54,17 +84,34 @@ export function AiringNow({
   );
   const sorted = useMemo(() => [...items].sort((a, b) => a.airingAt - b.airingAt), [items]);
 
-  const live = sorted.filter((schedule) => getPhase(schedule.airingAt, now) === "live");
-  const upcoming = sorted.filter((schedule) => getPhase(schedule.airingAt, now) === "upcoming");
-  const featured = live[0] ?? upcoming[0] ?? sorted[0];
-  const upNext = upcoming.filter((schedule) => schedule !== featured).slice(0, 3);
+  // Re-render the hero only when the featured entry changes or its phase
+  // flips. Countdown/ago text lives in small selector subscribers below.
+  const structureKey = useNowSelector((now) => {
+    const live = sorted.filter((schedule) => getPhase(schedule.airingAt, now) === "live");
+    const upcoming = sorted.filter((schedule) => getPhase(schedule.airingAt, now) === "upcoming");
+    const featured = live[0] ?? upcoming[0] ?? sorted[0];
+    if (!featured) return "";
+    const featuredIndex = sorted.indexOf(featured);
+    const upNext = upcoming
+      .filter((schedule) => schedule !== featured)
+      .slice(0, 3)
+      .map((schedule) => sorted.indexOf(schedule))
+      .join(",");
+    return `${featuredIndex}|${getPhase(featured.airingAt, now)}|${upNext}`;
+  }, initialNow);
 
+  if (!structureKey) return null;
+  const [featuredIndexRaw, phaseRaw, upNextRaw] = structureKey.split("|");
+  const featured = sorted[Number(featuredIndexRaw)];
   if (!featured) return null;
+  const phase: "aired" | "live" | "upcoming" =
+    phaseRaw === "live" || phaseRaw === "upcoming" ? phaseRaw : "aired";
+  const upNext = (upNextRaw ? upNextRaw.split(",") : [])
+    .map((index) => sorted[Number(index)])
+    .filter((schedule): schedule is VisibleAiringSchedule => schedule !== undefined);
 
   const media = featured.media;
   const title = getTitle(media.title);
-  const phase = getPhase(featured.airingAt, now);
-  const countdown = phase === "upcoming" ? formatCountdown(featured.airingAt, now) : "";
   const streamingLinks = getStreamingLinks(media.externalLinks);
   const banner = media.bannerImage;
   const cover = media.coverImage.extraLarge ?? media.coverImage.large;
@@ -155,12 +202,11 @@ export function AiringNow({
             </Link>
 
             <p className="mt-2 font-mono text-[0.8125rem] uppercase tracking-[0.1em] text-muted-foreground">
-              {/* `now` comes from useNow's server snapshot during hydration, so
-                  this time-derived copy renders identically on both passes and
-                  needs no placeholder swap. */}
-              {phase === "live" && `Started ${formatAgo(featured.airingAt, now)}`}
-              {phase === "upcoming" && countdown && `In ${countdown}`}
-              {phase === "aired" && `Aired ${formatAgo(featured.airingAt, now)}`}
+              <AiringHeroStatus
+                airingAt={featured.airingAt}
+                phase={phase}
+                initialNow={initialNow}
+              />
             </p>
 
             <div className="mt-3 max-w-md">
@@ -228,7 +274,6 @@ export function AiringNow({
             {upNext.map((item) => {
               const itemMedia = item.media;
               const itemTitle = getTitle(itemMedia.title);
-              const itemCountdown = formatCountdown(item.airingAt, now);
               return (
                 <Link
                   key={`${itemMedia.id}-${item.episode}`}
@@ -248,11 +293,7 @@ export function AiringNow({
                   <span className="line-clamp-2 min-w-0 flex-1 font-serif text-sm leading-snug text-foreground transition-colors group-hover:text-signal sm:line-clamp-1">
                     {itemTitle}
                   </span>
-                  {itemCountdown && (
-                    <span className="shrink-0 text-right font-mono text-[0.75rem] tabular-nums text-signal">
-                      in {itemCountdown}
-                    </span>
-                  )}
+                  <UpNextCountdown airingAt={item.airingAt} initialNow={initialNow} />
                 </Link>
               );
             })}

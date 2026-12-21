@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDownIcon, SearchIcon, XIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -50,8 +50,9 @@ export function FilterPanelContent({
   const entityActive = Boolean(filterState.studio || filterState.character);
   const [adultOpen, setAdultOpen] = useState(true);
   const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
-  const normalizedQuery = query.trim().toLowerCase();
+  const normalizedQuery = deferredQuery.trim().toLowerCase();
   const facetsDisabled = isPending || entityActive;
 
   const matchesQuery = (label: string) => label.toLowerCase().includes(normalizedQuery);
@@ -78,14 +79,22 @@ export function FilterPanelContent({
   const countOf = (section: FilterSectionDef) =>
     isMultiFilter(section.key) ? section.selected.length : Number(Boolean(section.selected[0]));
 
-  const preparedEssentials = prepareFilterSections(essentials, normalizedQuery);
-  const preparedRefine = prepareFilterSections(refine, normalizedQuery);
+  const preparedEssentials = useMemo(
+    () => prepareFilterSections(essentials, normalizedQuery),
+    [essentials, normalizedQuery],
+  );
+  const preparedRefine = useMemo(
+    () => prepareFilterSections(refine, normalizedQuery),
+    [refine, normalizedQuery],
+  );
 
-  const tagMatches = (tag: TagOption) =>
-    !normalizedQuery ||
-    matchesQuery(tag.name) ||
-    (tag.category ? matchesQuery(tag.category) : false);
-  const matchingTags = normalizedQuery ? tags.filter(tagMatches) : tags;
+  const matchingTags = useMemo(() => {
+    if (!normalizedQuery) return tags;
+    const matches = (label: string) => label.toLowerCase().includes(normalizedQuery);
+    return tags.filter(
+      (tag) => matches(tag.name) || (tag.category ? matches(tag.category) : false),
+    );
+  }, [normalizedQuery, tags]);
   const tagsVisible =
     tags.length > 0 &&
     (!normalizedQuery ||
@@ -99,7 +108,7 @@ export function FilterPanelContent({
       matchesQuery("Tags") ||
       matchingTags.length > 0);
   const tagQuery =
-    normalizedQuery && (matchesQuery("Tags") || matchesQuery("Exclude tags")) ? "" : query;
+    normalizedQuery && (matchesQuery("Tags") || matchesQuery("Exclude tags")) ? "" : deferredQuery;
   const studioVisible = !normalizedQuery || matchesQuery("Studio");
   const characterVisible = !normalizedQuery || matchesQuery("Character");
   const tagRankVisible =
@@ -350,6 +359,7 @@ function PanelGroup({
   onToggle: () => void;
   children: React.ReactNode;
 }) {
+  "use memo";
   return (
     <section className="border-b border-border-soft/60 last:border-b-0">
       <h3 className="font-mono text-[0.6875rem] uppercase tracking-[0.18em] text-muted-foreground">
@@ -390,6 +400,7 @@ function FacetBlock({
   count: number;
   children: React.ReactNode;
 }) {
+  "use memo";
   return (
     <div>
       <p className="mb-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-foreground">

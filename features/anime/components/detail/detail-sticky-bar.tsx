@@ -37,6 +37,8 @@ export function DetailStickyBar({
   const sentinelRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const visibleRef = useRef(false);
+  const activeIdRef = useRef<string | null>(null);
 
   // Layout timing keeps a restored deep scroll from painting the bar hidden
   // and fading it in a frame later.
@@ -44,8 +46,30 @@ export function DetailStickyBar({
     const el = sentinelRef.current;
     if (!el) return;
 
+    let sentinelTop = 0;
+    let sectionTops: { id: string; top: number }[] = [];
+    let layoutDirty = true;
+
+    const measure = () => {
+      const y = window.scrollY;
+      sentinelTop = el.getBoundingClientRect().top + y;
+      sectionTops = items.flatMap((item) => {
+        const section = document.getElementById(item.id);
+        if (!section) return [];
+        return [{ id: item.id, top: section.getBoundingClientRect().top + y }];
+      });
+      layoutDirty = false;
+    };
+
     const check = () => {
-      setVisible(el.getBoundingClientRect().top < 56);
+      if (layoutDirty) measure();
+      const y = window.scrollY;
+
+      const nextVisible = sentinelTop - y < 56;
+      if (nextVisible !== visibleRef.current) {
+        visibleRef.current = nextVisible;
+        setVisible(nextVisible);
+      }
 
       // The section whose top has crossed just below the two sticky bars
       // (56px site header + 56px bar) is the one being read. Main and sidebar
@@ -56,23 +80,38 @@ export function DetailStickyBar({
       const activeLine = 176;
       let current: string | null = null;
       let closestTop = Number.NEGATIVE_INFINITY;
-      for (const item of items) {
-        const section = document.getElementById(item.id);
-        if (!section) continue;
-        const top = section.getBoundingClientRect().top;
+      for (const section of sectionTops) {
+        const top = section.top - y;
         if (top <= activeLine && top > closestTop) {
           closestTop = top;
-          current = item.id;
+          current = section.id;
         }
       }
-      setActiveId(current);
+      if (current !== activeIdRef.current) {
+        activeIdRef.current = current;
+        setActiveId(current);
+      }
+    };
+
+    const invalidate = () => {
+      layoutDirty = true;
+      check();
     };
     const unsubscribeScroll = subscribeWindowScroll(check);
-    window.addEventListener("resize", check);
+    window.addEventListener("resize", invalidate);
+    const resizeObserver =
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(() => {
+            layoutDirty = true;
+            check();
+          });
+    resizeObserver?.observe(document.body);
     check();
     return () => {
       unsubscribeScroll();
-      window.removeEventListener("resize", check);
+      window.removeEventListener("resize", invalidate);
+      resizeObserver?.disconnect();
     };
   }, [items]);
 

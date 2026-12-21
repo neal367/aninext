@@ -55,6 +55,8 @@ export function useAsyncSearch<T>({
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cacheRef = useRef(new Map<string, T>());
   const cooldownUntilRef = useRef(0);
+  const searchRef = useRef(search);
+  searchRef.current = search;
 
   const clearTimer = useCallback(() => {
     if (timerRef.current !== null) {
@@ -118,7 +120,7 @@ export function useAsyncSearch<T>({
         timerRef.current = null;
         void (async () => {
           try {
-            const value = await search(trimmed);
+            const value = await searchRef.current(trimmed);
             if (requestIdRef.current !== requestId) return;
             cooldownUntilRef.current = 0;
             if (cacheSize > 0) {
@@ -144,7 +146,7 @@ export function useAsyncSearch<T>({
         })();
       }, delay);
     },
-    [cacheScope, cacheSize, clearTimer, clearWhileLoading, cooldownMs, delay, minLength, search],
+    [cacheScope, cacheSize, clearTimer, clearWhileLoading, cooldownMs, delay, minLength],
   );
 
   return { query, result, status, setQuery, reset };

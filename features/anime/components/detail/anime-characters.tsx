@@ -84,7 +84,7 @@ export function AnimeCharacters({
         )}
       </div>
 
-      <Crossfade key={effectiveLanguage} name="anime-characters">
+      <Crossfade name="anime-characters">
         <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
           {visible.map((edge, index) => {
             const voiceActors = edge.voiceActorsByLanguage[effectiveLanguage] ?? [];

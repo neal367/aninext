@@ -57,28 +57,32 @@ export function useActivePage(
       { rootMargin: `-${PAGINATION_HEADER_OFFSET + 1}px 0px 0px 0px`, threshold: 0 },
     );
 
-    let raf = 0;
-    const observeAll = () => {
-      raf = 0;
-      observer.disconnect();
-      visible.clear();
-      el.querySelectorAll("[data-page]").forEach((card) => observer.observe(card));
+    const observeCard = (card: Element) => {
+      if (card instanceof HTMLElement && Number.isSafeInteger(Number(card.dataset["page"]))) {
+        observer.observe(card);
+      }
     };
-    observeAll();
+    el.querySelectorAll("[data-page]").forEach(observeCard);
 
-    const mo = new MutationObserver(() => {
-      if (!raf) raf = requestAnimationFrame(observeAll);
+    // Only observe newly added cards (infinite-scroll pages and Suspense
+    // skeleton swaps) instead of tearing down and re-observing the whole grid
+    // every time `pages` changes.
+    const mutationObserver = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (!(node instanceof HTMLElement)) continue;
+          if (node.matches("[data-page]")) observeCard(node);
+          node.querySelectorAll("[data-page]").forEach(observeCard);
+        }
+      }
     });
-    mo.observe(el, { childList: true, subtree: true });
+    mutationObserver.observe(el, { childList: true, subtree: true });
 
     return () => {
-      mo.disconnect();
+      mutationObserver.disconnect();
       observer.disconnect();
-      if (raf) cancelAnimationFrame(raf);
     };
-    // pages identity (not just length): backfill swaps replace skeleton nodes
-    // with real cards, which must be (re-)observed to keep the highlight live.
-  }, [containerRef, pages]);
+  }, [containerRef]);
 
   return pageCount === 0 ? 1 : Math.min(active, pageCount);
 }

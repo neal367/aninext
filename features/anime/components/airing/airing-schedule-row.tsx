@@ -13,25 +13,41 @@ import {
 import { animeHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
+import { useNowSelector } from "../../hooks/use-now";
 import { isAdultAiringGenres } from "../../lib/airing";
 
 import type { AiringScheduleNode, VisibleAiringSchedule } from "@/features/anime/types/anime";
 
 export function ScheduleRow({
   item,
-  now,
+  initialNow,
   offsetMinutes,
 }: {
   item: VisibleAiringSchedule;
-  now: number;
+  initialNow: number;
   offsetMinutes?: number | undefined;
 }) {
+  "use memo";
   const media = item.media;
   const title = getTitle(media.title);
-  const phase = getPhase(item.airingAt, now);
+  // Snapshot only the values this row actually displays. The shared clock can
+  // tick twice a minute without re-rendering rows whose phase and label text
+  // did not change.
+  const status = useNowSelector((now) => {
+    const phase = getPhase(item.airingAt, now);
+    if (phase === "aired") return `aired:${formatAgo(item.airingAt, now)}`;
+    if (phase === "upcoming") return `upcoming:${formatCountdown(item.airingAt, now)}`;
+    return "live";
+  }, initialNow);
+  const separator = status.indexOf(":");
+  const phase = (separator === -1 ? status : status.slice(0, separator)) as
+    | "aired"
+    | "live"
+    | "upcoming";
+  const label = separator === -1 ? "" : status.slice(separator + 1);
   const isLive = phase === "live";
   const isUpcoming = phase === "upcoming";
-  const countdown = isUpcoming ? formatCountdown(item.airingAt, now) : "";
+  const countdown = isUpcoming ? label : "";
   const streamingLinks = getStreamingLinks(media.externalLinks);
   const progress =
     media.episodes != null
@@ -63,7 +79,7 @@ export function ScheduleRow({
           {title}
         </span>
         <span className="shrink-0 font-mono text-[0.75rem] text-muted-foreground">
-          Ep {item.episode} · {formatAgo(item.airingAt, now)} ago
+          Ep {item.episode} · {label} ago
         </span>
       </Link>
     );
