@@ -161,8 +161,20 @@ export async function getMediaCast(
   edges: CharacterEdge[];
   pageInfo: { total: number; hasNextPage: boolean };
 }> {
-  "use cache: remote";
   const currentPage = Number.isSafeInteger(page) && page > 0 ? page : 1;
+  return getMediaCastCached(id, mediaType === "MANGA" ? "MANGA" : "ANIME", currentPage);
+}
+
+async function getMediaCastCached(
+  id: number,
+  mediaType: MediaType,
+  currentPage: number,
+): Promise<{
+  media: Media | null;
+  edges: CharacterEdge[];
+  pageInfo: { total: number; hasNextPage: boolean };
+}> {
+  "use cache: remote";
   cacheTag(
     ANIME_CACHE.all,
     ANIME_CACHE.detail(id),
@@ -532,6 +544,10 @@ export async function getMediaHeader(
   id: number,
   mediaType: MediaType = "ANIME",
 ): Promise<Media | null> {
+  return getMediaHeaderCached(id, mediaType === "MANGA" ? "MANGA" : "ANIME");
+}
+
+async function getMediaHeaderCached(id: number, mediaType: MediaType): Promise<Media | null> {
   "use cache: remote";
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.detail(id));
 

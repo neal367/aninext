@@ -108,13 +108,23 @@ export async function getHomeFeed(
   // season that was current when the entry was first filled.
   currentSeason: { season: MediaSeason; seasonYear: number },
 ): Promise<HomeFeed> {
+  // Flatten the object into primitive cache-key arguments so equivalent callers
+  // (different object identity/key order) share one remote-cache entry.
+  return getHomeFeedCached(bucket, currentSeason.season, currentSeason.seasonYear);
+}
+
+async function getHomeFeedCached(
+  bucket: number,
+  season: MediaSeason,
+  seasonYear: number,
+): Promise<HomeFeed> {
   "use cache: remote";
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.homeFeed);
   cacheLife("home");
 
   const parsed = await readAniList(homeFeedResponseSchema, HOME_FEED_QUERY, {
-    season: currentSeason.season,
-    seasonYear: currentSeason.seasonYear,
+    season,
+    seasonYear,
     airingStart: bucket,
     // Cover the bucket offset plus a full day so the client can still show the
     // next five upcoming airings near the end of an hourly window.

@@ -61,6 +61,10 @@ export interface Franchise {
 }
 
 export async function getFranchise(id: number, mediaType: MediaType = "ANIME"): Promise<Franchise> {
+  return getFranchiseCached(id, mediaType === "MANGA" ? "MANGA" : "ANIME");
+}
+
+async function getFranchiseCached(id: number, mediaType: MediaType): Promise<Franchise> {
   "use cache: remote";
   cacheTag(
     ANIME_CACHE.all,
@@ -145,6 +149,18 @@ export async function getFranchiseGraph(
   id: number,
   mediaType: MediaType = "ANIME",
   includeAll = false,
+): Promise<FranchiseGraph> {
+  return getFranchiseGraphCached(
+    id,
+    mediaType === "MANGA" ? "MANGA" : "ANIME",
+    includeAll === true,
+  );
+}
+
+async function getFranchiseGraphCached(
+  id: number,
+  mediaType: MediaType,
+  includeAll: boolean,
 ): Promise<FranchiseGraph> {
   "use cache: remote";
   cacheTag(

@@ -1,8 +1,14 @@
 import { describe, expect, test } from "bun:test";
+import { Kind, parse, visit, type OperationDefinitionNode } from "graphql";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { extractGraphqlDocuments } from "@/lib/graphql-documents";
+import {
+  extractGraphqlDocuments,
+  extractNamedTemplates,
+  resolveGraphqlInterpolations,
+} from "@/lib/graphql-documents";
+import { compileGraphqlQuery } from "@/lib/graphql-query";
 
 /**
  * Static guardrails for the query layer. They complement the runtime origin
@@ -19,6 +25,7 @@ const files = readdirSync(QUERY_DIR)
 const UNCACHED_HELPERS = new Set([
   "readAniList",
   "fetchAiringPage",
+  "fetchAiringDayBatch",
   "fetchWeekCountsBatch",
   "fetchWeekCountsPage",
   "fetchCalendarBatch",
@@ -150,6 +157,39 @@ describe("GraphQL query contracts", () => {
     expect(violations).toEqual([]);
   });
 
+  test("cached query functions take normalized primitive cache-key arguments", () => {
+    const violations: string[] = [];
+    const directive = /^\s*"use cache: remote";\s*$/gm;
+    for (const { file, source } of allQuerySources()) {
+      const starts = functionStarts(source);
+      for (const match of source.matchAll(directive)) {
+        const index = match.index ?? 0;
+        const owner = nearestFunctionBefore(starts, index);
+        if (!owner) continue;
+        const openParen = source.indexOf("(", owner.index);
+        let depth = 0;
+        let closeParen = openParen;
+        for (let cursor = openParen; cursor < source.length; cursor += 1) {
+          if (source[cursor] === "(") depth += 1;
+          else if (source[cursor] === ")") {
+            depth -= 1;
+            if (depth === 0) {
+              closeParen = cursor;
+              break;
+            }
+          }
+        }
+        const params = source.slice(openParen + 1, closeParen).replace(/\s+/g, " ");
+        // Defaults and object-shaped arguments produce different cache keys for
+        // equivalent calls; cache boundaries must receive normalized primitives.
+        if (params.includes("=") || params.includes("{")) {
+          violations.push(`${file}: ${owner.name} takes non-canonical cache args (${params})`);
+        }
+      }
+    }
+    expect(violations).toEqual([]);
+  });
+
   test("airing pagination loops stay bounded", () => {
     const source = readFileSync(join(QUERY_DIR, "airing.ts"), "utf8");
     const maxWeek = Number(/const MAX_AIRING_PAGES = (\d+)/.exec(source)?.[1]);
@@ -158,5 +198,131 @@ describe("GraphQL query contracts", () => {
     expect(maxWeek).toBeLessThanOrEqual(12);
     expect(maxDay).toBeGreaterThan(0);
     expect(maxDay).toBeLessThanOrEqual(12);
+  });
+
+  test("every operation is syntactically valid, read-only, and has no dead variables or duplicate keys", () => {
+    const sources = allQuerySources();
+    const templates = extractNamedTemplates(sources.map(({ source }) => source));
+    const failures: string[] = [];
+
+    for (const { file, source } of sources) {
+      for (const document of extractGraphqlDocuments(source)) {
+        const text = resolveGraphqlInterpolations(document.source, templates);
+        const compiled = compileGraphqlQuery(text);
+        let operation: OperationDefinitionNode | undefined;
+
+        try {
+          const ast = parse(text);
+          // The compiled wire form must stay syntactically identical to the
+          // source authoring form.
+          parse(compiled.query);
+          operation = ast.definitions.find(
+            (definition): definition is OperationDefinitionNode =>
+              definition.kind === Kind.OPERATION_DEFINITION,
+          );
+        } catch (error) {
+          failures.push(`${file} ${document.name}: ${(error as Error).message}`);
+          continue;
+        }
+        if (!operation) {
+          failures.push(`${file} ${document.name}: no operation definition`);
+          continue;
+        }
+        if (operation.operation !== "query") {
+          failures.push(
+            `${file} ${document.name}: ${operation.operation} is not allowed (read-only app)`,
+          );
+        }
+        if (!compiled.query.includes("query")) {
+          failures.push(`${file} ${document.name}: compiler lost operation keyword`);
+        }
+
+        const declared = new Set(
+          (operation.variableDefinitions ?? []).map((definition) => definition.variable.name.value),
+        );
+        const used = new Set<string>();
+        const duplicateKeys: string[] = [];
+
+        visit(operation, {
+          Variable(node) {
+            used.add(node.name.value);
+          },
+          SelectionSet(node) {
+            const keys = new Set<string>();
+            for (const selection of node.selections) {
+              if (selection.kind !== Kind.FIELD) continue;
+              const responseKey = selection.alias?.value ?? selection.name.value;
+              if (keys.has(responseKey)) duplicateKeys.push(responseKey);
+              keys.add(responseKey);
+            }
+          },
+        });
+
+        for (const name of declared) {
+          if (!used.has(name)) failures.push(`${file} ${document.name}: unused variable $${name}`);
+        }
+        for (const name of used) {
+          if (!declared.has(name))
+            failures.push(`${file} ${document.name}: undefined variable $${name}`);
+        }
+        for (const key of duplicateKeys) {
+          failures.push(`${file} ${document.name}: duplicate response key "${key}"`);
+        }
+      }
+    }
+
+    expect(failures).toEqual([]);
+  });
+
+  test("static selection budgets stay bounded for every operation", () => {
+    const sources = allQuerySources();
+    const templates = extractNamedTemplates(sources.map(({ source }) => source));
+    const MAX_FIELDS_PER_OPERATION = 240;
+    const MAX_SELECTION_DEPTH = 8;
+    const violations: string[] = [];
+
+    for (const { file, source } of sources) {
+      for (const document of extractGraphqlDocuments(source)) {
+        const text = resolveGraphqlInterpolations(document.source, templates);
+        let operation: OperationDefinitionNode | undefined;
+        try {
+          const ast = parse(text);
+          operation = ast.definitions.find(
+            (definition): definition is OperationDefinitionNode =>
+              definition.kind === Kind.OPERATION_DEFINITION,
+          );
+        } catch {
+          continue; // Syntax failures are reported by the previous test.
+        }
+        if (!operation) continue;
+
+        let fields = 0;
+        let depth = 0;
+        visit(operation, {
+          Field: {
+            enter(_node, _key, _parent, _path, ancestors) {
+              fields += 1;
+              const selectionAncestors = ancestors.filter(
+                (ancestor) =>
+                  ancestor && "kind" in ancestor && ancestor.kind === Kind.SELECTION_SET,
+              );
+              depth = Math.max(depth, selectionAncestors.length);
+            },
+          },
+        });
+        if (fields > MAX_FIELDS_PER_OPERATION) {
+          violations.push(
+            `${file} ${document.name}: ${fields} field selections > ${MAX_FIELDS_PER_OPERATION}`,
+          );
+        }
+        if (depth > MAX_SELECTION_DEPTH) {
+          violations.push(
+            `${file} ${document.name}: selection depth ${depth} > ${MAX_SELECTION_DEPTH}`,
+          );
+        }
+      }
+    }
+
+    expect(violations).toEqual([]);
   });
 });

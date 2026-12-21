@@ -69,8 +69,14 @@ const REVIEW_QUERY = `
 export async function getReviewsIndex(
   page: number,
 ): Promise<{ items: Review[]; pageInfo: { total: number; hasNextPage: boolean } }> {
-  "use cache: remote";
   const currentPage = Number.isSafeInteger(page) && page > 0 ? page : 1;
+  return getReviewsIndexCached(currentPage);
+}
+
+async function getReviewsIndexCached(
+  currentPage: number,
+): Promise<{ items: Review[]; pageInfo: { total: number; hasNextPage: boolean } }> {
+  "use cache: remote";
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.reviewsIndex(currentPage));
   cacheLife("home");
 
@@ -138,8 +144,27 @@ export async function getMediaReviews(
   items: Review[];
   pageInfo: { total: number; hasNextPage: boolean };
 }> {
-  "use cache: remote";
   const currentPage = Number.isSafeInteger(page) && page > 0 ? page : 1;
+  const safeSort: MediaReviewSort = sort === "newest" || sort === "score" ? sort : "rating";
+  return getMediaReviewsCached(
+    mediaId,
+    mediaType === "MANGA" ? "MANGA" : "ANIME",
+    safeSort,
+    currentPage,
+  );
+}
+
+async function getMediaReviewsCached(
+  mediaId: number,
+  mediaType: MediaType,
+  sort: MediaReviewSort,
+  currentPage: number,
+): Promise<{
+  media: Media | null;
+  items: Review[];
+  pageInfo: { total: number; hasNextPage: boolean };
+}> {
+  "use cache: remote";
   cacheTag(
     ANIME_CACHE.all,
     ANIME_CACHE.detail(mediaId),
@@ -226,11 +251,24 @@ export async function getActivityFeed(options: {
   type?: ActivityTypeParam | undefined;
   page?: number | undefined;
 }): Promise<{ items: ActivityItem[]; pageInfo: { total: number; hasNextPage: boolean } }> {
-  "use cache: remote";
-  const type = options.type ?? "all";
+  const type: ActivityTypeParam =
+    options.type === "text" || options.type === "list" ? options.type : "all";
   const page =
     Number.isSafeInteger(options.page) && (options.page ?? 0) > 0 ? (options.page as number) : 1;
-  const scope = options.userId === undefined ? "global" : `user-${options.userId}`;
+  const userId =
+    typeof options.userId === "number" && Number.isSafeInteger(options.userId) && options.userId > 0
+      ? options.userId
+      : undefined;
+  return getActivityFeedCached(type, page, userId);
+}
+
+async function getActivityFeedCached(
+  type: ActivityTypeParam,
+  page: number,
+  userId: number | undefined,
+): Promise<{ items: ActivityItem[]; pageInfo: { total: number; hasNextPage: boolean } }> {
+  "use cache: remote";
+  const scope = userId === undefined ? "global" : `user-${userId}`;
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.activityFeed(scope, type, page));
   cacheLife("trending");
 
@@ -239,7 +277,7 @@ export async function getActivityFeed(options: {
     perPage: 25,
     typeIn: ACTIVITY_TYPE_IN[type],
   };
-  if (options.userId !== undefined) variables["userId"] = options.userId;
+  if (userId !== undefined) variables["userId"] = userId;
 
   const parsed = await readAniList(activityFeedResponseSchema, ACTIVITY_FEED_QUERY, variables);
 
@@ -295,8 +333,16 @@ export async function getThreads(
   sort: ThreadSortParam = "replied",
   page = 1,
 ): Promise<{ items: ThreadSummary[]; pageInfo: { total: number; hasNextPage: boolean } }> {
-  "use cache: remote";
+  const safeSort: ThreadSortParam = sort === "viewed" ? "viewed" : "replied";
   const currentPage = Number.isSafeInteger(page) && page > 0 ? page : 1;
+  return getThreadsCached(safeSort, currentPage);
+}
+
+async function getThreadsCached(
+  sort: ThreadSortParam,
+  currentPage: number,
+): Promise<{ items: ThreadSummary[]; pageInfo: { total: number; hasNextPage: boolean } }> {
+  "use cache: remote";
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.threads(sort, currentPage));
   cacheLife("home");
 
@@ -338,8 +384,19 @@ export async function getThread(
   comments: ThreadCommentItem[];
   pageInfo: { total: number; hasNextPage: boolean };
 } | null> {
-  "use cache: remote";
   const currentPage = Number.isSafeInteger(page) && page > 0 ? page : 1;
+  return getThreadCached(id, currentPage);
+}
+
+async function getThreadCached(
+  id: number,
+  currentPage: number,
+): Promise<{
+  thread: ThreadDetail;
+  comments: ThreadCommentItem[];
+  pageInfo: { total: number; hasNextPage: boolean };
+} | null> {
+  "use cache: remote";
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.thread(id), ANIME_CACHE.threadComments(id, currentPage));
   cacheLife("home");
 

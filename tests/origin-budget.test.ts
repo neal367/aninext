@@ -282,6 +282,56 @@ describe("cold-render origin budgets", () => {
     expect(call?.variables?.["name"]).toBe("mixedcase");
   });
 
+  test("query wrappers normalize equivalent arguments before the cache boundary", async () => {
+    const lastVariables = () => calls.at(-1)?.variables;
+
+    calls = [];
+    await people.getStudioProfile(1);
+    const defaultStudio = lastVariables();
+    calls = [];
+    await people.getStudioProfile(1, { sort: "popular", page: 1, all: false });
+    expect(lastVariables()).toEqual(defaultStudio);
+
+    calls = [];
+    await search.getGlobalSearch("  luffy  ");
+    expect(lastVariables()).toEqual({ search: "luffy" });
+
+    calls = [];
+    await community.getThread(5);
+    const defaultThread = lastVariables();
+    calls = [];
+    await community.getThread(5, 1);
+    expect(lastVariables()).toEqual(defaultThread);
+
+    calls = [];
+    await community.getMediaReviews(5, "ANIME");
+    const defaultReviews = lastVariables();
+    calls = [];
+    await community.getMediaReviews(5, "ANIME", "rating", 1);
+    expect(lastVariables()).toEqual(defaultReviews);
+
+    calls = [];
+    await browse.getBrowseCollection(
+      "trending",
+      { genre: ["Action", "Comedy"], sort: "SCORE_DESC" },
+      1,
+      25,
+      undefined,
+      "ANIME",
+    );
+    const firstBrowse = lastVariables();
+    calls = [];
+    await browse.getBrowseCollection(
+      "trending",
+      { sort: "SCORE_DESC", genre: ["Comedy", "Action"] },
+      1,
+      25,
+      undefined,
+      "ANIME",
+    );
+    expect(lastVariables()).toEqual(firstBrowse);
+  });
+
   test("missing entities become null instead of throwing a source error", async () => {
     const notFound = () => new AniListError("Not Found", "network", undefined, 404);
     nextError = notFound();

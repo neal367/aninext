@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import {
   airingCalendarBatchResponseSchema,
+  airingDayBatchResponseSchema,
   airingWeekCountsBatchResponseSchema,
   animePageBatchResponseSchema,
   advancedMediaSearchResponseSchema,
@@ -930,6 +931,17 @@ describe("AniList schemas", () => {
     expect(calendar.p0.airingSchedules[0]?.media?.id).toBe(21);
     expect(calendar.p0.airingSchedules[0]?.media?.genres).toEqual(["Action"]);
     expect(calendar.p0.airingSchedules[1]?.media).toBeUndefined();
+
+    const dayBatch = parseAniList(airingDayBatchResponseSchema, {
+      p0: {
+        pageInfo: { hasNextPage: true },
+        airingSchedules: [{ episode: 1, airingAt: 1_700_000_000, media: null }],
+      },
+      p1: { pageInfo: { hasNextPage: false }, airingSchedules: null },
+      p2: { pageInfo: { hasNextPage: false }, airingSchedules: [] },
+    });
+    expect(dayBatch.p0.airingSchedules[0]?.episode).toBe(1);
+    expect(dayBatch.p1.airingSchedules).toEqual([]);
 
     const collections = parseAniList(mediaListCollectionBatchResponseSchema, {
       anime: { hasNextChunk: false, lists: [] },

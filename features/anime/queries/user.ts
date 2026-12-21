@@ -271,7 +271,16 @@ export async function getUserListBundle(
     customLists: { anime: [], manga: [] },
   };
   if (!key) return empty;
-  return getUserListBundleCached(key, type, status, page, perPage, sort);
+  const currentPage = Number.isSafeInteger(page) && page > 0 ? page : 1;
+  const currentPerPage = Number.isSafeInteger(perPage) && perPage > 0 ? Math.min(50, perPage) : 25;
+  return getUserListBundleCached(
+    key,
+    type === "MANGA" ? "MANGA" : "ANIME",
+    status,
+    currentPage,
+    currentPerPage,
+    sort,
+  );
 }
 
 async function getUserListBundleCached(

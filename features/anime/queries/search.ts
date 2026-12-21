@@ -115,13 +115,19 @@ const PALETTE_SEARCH_QUERY = `  query PaletteSearch($search: String) {
   }
 `;
 
-/** One cached request fans out to anime, characters, staff, and studios. */
+/**
+ * Normalize the user-controlled search term before it becomes a cache key, so
+ * padding/casing-equivalent URL spellings and palette calls share one entry.
+ */
 export async function getGlobalSearch(query: string): Promise<GlobalSearchResults> {
+  return getGlobalSearchCached(query.trim().slice(0, MAX_SEARCH_CHARS));
+}
+
+async function getGlobalSearchCached(search: string): Promise<GlobalSearchResults> {
   "use cache: remote";
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.search);
   cacheLife("static");
 
-  const search = query.trim().slice(0, MAX_SEARCH_CHARS);
   if (!search) {
     return { anime: [], manga: [], characters: [], staff: [], studios: [], users: [] };
   }
@@ -147,11 +153,14 @@ export async function getGlobalSearch(query: string): Promise<GlobalSearchResult
 
 /** Cached, reduced-width lookup used by the command palette type-ahead. */
 export async function getPaletteSearch(query: string): Promise<GlobalSearchResults> {
+  return getPaletteSearchCached(query.trim().slice(0, MAX_SEARCH_CHARS));
+}
+
+async function getPaletteSearchCached(search: string): Promise<GlobalSearchResults> {
   "use cache: remote";
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.search);
   cacheLife("static");
 
-  const search = query.trim().slice(0, MAX_SEARCH_CHARS);
   if (search.length < 2) {
     return { anime: [], manga: [], characters: [], staff: [], studios: [], users: [] };
   }
@@ -257,8 +266,38 @@ const ADVANCED_STUDIO_SEARCH_QUERY = `
 `;
 
 export async function getAdvancedSearch(params: SearchParamsState): Promise<AdvancedSearchResult> {
-  "use cache: remote";
   if (params.type === "all") throw new Error("Advanced search requires a concrete type");
+
+  const query = params.query.trim().slice(0, MAX_SEARCH_CHARS);
+  const page = Number.isSafeInteger(params.page) && params.page > 0 ? params.page : 1;
+  return getAdvancedSearchCached(
+    params.type,
+    query,
+    page,
+    params.year,
+    params.score,
+    params.genre,
+    params.format,
+    params.status,
+    params.sort,
+  );
+}
+
+type ConcreteSearchType = Exclude<SearchParamsState["type"], "all">;
+
+async function getAdvancedSearchCached(
+  type: ConcreteSearchType,
+  query: string,
+  page: number,
+  year: number | undefined,
+  score: number | undefined,
+  genre: string | undefined,
+  format: SearchParamsState["format"],
+  status: SearchParamsState["status"],
+  sort: SearchParamsState["sort"],
+): Promise<AdvancedSearchResult> {
+  "use cache: remote";
+  const params: SearchParamsState = { query, type, page, year, score, genre, format, status, sort };
 
   const hash = [
     params.type,

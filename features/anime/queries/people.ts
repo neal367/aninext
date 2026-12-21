@@ -59,7 +59,15 @@ export interface PopularPeople {
   pageInfo: { total: number; hasNextPage: boolean };
 }
 
+function normalizePage(page: number): number {
+  return Number.isSafeInteger(page) && page > 0 ? page : 1;
+}
+
 export async function getPopularCharacters(page = 1): Promise<PopularPeople> {
+  return getPopularCharactersCached(normalizePage(page));
+}
+
+async function getPopularCharactersCached(page: number): Promise<PopularPeople> {
   "use cache: remote";
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.popularPeople("characters", page));
   cacheLife("home");
@@ -71,6 +79,10 @@ export async function getPopularCharacters(page = 1): Promise<PopularPeople> {
 }
 
 export async function getPopularStaff(page = 1): Promise<PopularPeople> {
+  return getPopularStaffCached(normalizePage(page));
+}
+
+async function getPopularStaffCached(page: number): Promise<PopularPeople> {
   "use cache: remote";
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.popularPeople("staff", page));
   cacheLife("home");
@@ -99,6 +111,10 @@ export interface PopularStudios {
 }
 
 export async function getPopularStudios(page = 1): Promise<PopularStudios> {
+  return getPopularStudiosCached(normalizePage(page));
+}
+
+async function getPopularStudiosCached(page: number): Promise<PopularStudios> {
   "use cache: remote";
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.popularPeople("studios", page));
   cacheLife("home");
@@ -251,20 +267,34 @@ export async function getStudioProfile(
   id: number,
   params: StudioParams = { sort: "popular", page: 1, all: false },
 ): Promise<StudioProfile | null> {
+  const sort: StudioParams["sort"] =
+    params.sort === "score" || params.sort === "newest" || params.sort === "oldest"
+      ? params.sort
+      : "popular";
+  const page = Number.isSafeInteger(params.page) && params.page > 0 ? params.page : 1;
+  return getStudioProfileCached(id, sort, page, params.all === true);
+}
+
+async function getStudioProfileCached(
+  id: number,
+  sort: StudioParams["sort"],
+  page: number,
+  all: boolean,
+): Promise<StudioProfile | null> {
   "use cache: remote";
   cacheTag(
     ANIME_CACHE.all,
     ANIME_CACHE.studioProfile(id),
-    ANIME_CACHE.studioMedia(id, params.sort, params.page, params.all),
+    ANIME_CACHE.studioMedia(id, sort, page, all),
   );
   cacheLife("detail");
 
   try {
     const parsed = await readAniList(studioProfileResponseSchema, STUDIO_PROFILE_QUERY, {
       id,
-      page: params.page,
-      sort: [studioSortToApi(params.sort)],
-      isMain: params.all ? undefined : true,
+      page,
+      sort: [studioSortToApi(sort)],
+      isMain: all ? undefined : true,
     });
     const studio = parsed.Studio;
     if (!studio) return null;

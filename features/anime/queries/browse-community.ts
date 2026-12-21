@@ -48,8 +48,17 @@ export async function getRecommendations(
   mediaId: number | null,
   page = 1,
 ): Promise<{ items: RecommendationPair[]; pageInfo: { total: number; hasNextPage: boolean } }> {
-  "use cache: remote";
+  const safeMediaId =
+    typeof mediaId === "number" && Number.isSafeInteger(mediaId) && mediaId > 0 ? mediaId : null;
   const currentPage = Number.isSafeInteger(page) && page > 0 ? page : 1;
+  return getRecommendationsCached(safeMediaId, currentPage);
+}
+
+async function getRecommendationsCached(
+  mediaId: number | null,
+  currentPage: number,
+): Promise<{ items: RecommendationPair[]; pageInfo: { total: number; hasNextPage: boolean } }> {
+  "use cache: remote";
   cacheTag(
     ANIME_CACHE.all,
     ANIME_CACHE.recommendations(mediaId, currentPage),
@@ -130,6 +139,14 @@ export async function getSeasonRankings(
   season: MediaSeason,
   year: number,
   mediaType: MediaType = "ANIME",
+): Promise<SeasonRankings> {
+  return getSeasonRankingsCached(season, year, mediaType === "MANGA" ? "MANGA" : "ANIME");
+}
+
+async function getSeasonRankingsCached(
+  season: MediaSeason,
+  year: number,
+  mediaType: MediaType,
 ): Promise<SeasonRankings> {
   "use cache: remote";
   cacheTag(ANIME_CACHE.all, ANIME_CACHE.rankings(season, year, mediaType));

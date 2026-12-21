@@ -16,6 +16,7 @@ import { compact } from "../lib/anime-nodes";
 import {
   airingCalendarBatchResponseSchema,
   airingCalendarPageResponseSchema,
+  airingDayBatchResponseSchema,
   airingDayResponseSchema,
   airingWeekCountsBatchResponseSchema,
   airingWeekCountsPageResponseSchema,
@@ -44,6 +45,17 @@ const AIRING_DAY_QUERY = `
     Page(page: $page, perPage: 50) {
       ${AIRING_DAY_PAGE_FIELDS}
     }
+  }
+`;
+
+// Busy days exceed one 50-row page. The first page stays a single request
+// (most days fit), then remaining pages batch three at a time just like the
+// week queries so a 3-page day costs one round trip instead of three.
+const AIRING_DAY_BATCH_QUERY = `
+  query AiringDayBatch($start: Int, $end: Int, $p0: Int, $p1: Int, $p2: Int) {
+    p0: Page(page: $p0, perPage: 50) { ${AIRING_DAY_PAGE_FIELDS} }
+    p1: Page(page: $p1, perPage: 50) { ${AIRING_DAY_PAGE_FIELDS} }
+    p2: Page(page: $p2, perPage: 50) { ${AIRING_DAY_PAGE_FIELDS} }
   }
 `;
 
@@ -126,6 +138,26 @@ async function fetchAiringPage(
     items: compact(parsed.Page.airingSchedules),
     hasNextPage: parsed.Page.pageInfo.hasNextPage,
   };
+}
+
+async function fetchAiringDayBatch(
+  start: number,
+  end: number,
+  startPage: number,
+): Promise<AiringPageData<AiringScheduleNode>> {
+  const parsed = await readAniList(airingDayBatchResponseSchema, AIRING_DAY_BATCH_QUERY, {
+    start,
+    end,
+    p0: startPage,
+    p1: startPage + 1,
+    p2: startPage + 2,
+  });
+  const items: AiringScheduleNode[] = [];
+  for (const page of [parsed.p0, parsed.p1, parsed.p2]) {
+    items.push(...compact(page.airingSchedules));
+    if (!page.pageInfo.hasNextPage) return { items, hasNextPage: false };
+  }
+  return { items, hasNextPage: true };
 }
 
 async function fetchWeekCountsBatch(
@@ -301,14 +333,24 @@ export async function getAiringDayItems(start: number, end: number): Promise<Air
   cacheLife("airing");
 
   const items: AiringScheduleNode[] = [];
-  let page = 1;
-  let hasNextPage = true;
+  const first = await fetchAiringPage(start, end, 1);
+  items.push(...first.items);
+  let hasNextPage = first.hasNextPage;
+  let page = 2;
 
   while (hasNextPage && page <= MAX_AIRING_DAY_PAGES) {
-    const data = await fetchAiringPage(start, end, page);
-    items.push(...data.items);
-    hasNextPage = data.hasNextPage;
-    page += 1;
+    const remaining = MAX_AIRING_DAY_PAGES - page + 1;
+    if (remaining >= AIRING_BATCH_PAGES) {
+      const data = await fetchAiringDayBatch(start, end, page);
+      items.push(...data.items);
+      hasNextPage = data.hasNextPage;
+      page += AIRING_BATCH_PAGES;
+    } else {
+      const data = await fetchAiringPage(start, end, page);
+      items.push(...data.items);
+      hasNextPage = data.hasNextPage;
+      page += 1;
+    }
   }
 
   if (hasNextPage) {
@@ -335,6 +377,17 @@ export async function getAiringWeek(
   // `'use cache'` body may not read the clock, and a default parameter would
   // read it at call time anyway (and feed the cache key), so a cached week
   // could keep anchoring on the day it was first computed.
+  today: string,
+): Promise<{
+  days: { day: string; count: number }[];
+  schedules: Record<string, AiringScheduleNode[]>;
+}> {
+  return getAiringWeekCached(day, normalizeOffset(offsetMinutes), today);
+}
+
+async function getAiringWeekCached(
+  day: string,
+  offsetMinutes: number | undefined,
   today: string,
 ): Promise<{
   days: { day: string; count: number }[];

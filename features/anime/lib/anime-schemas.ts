@@ -18,6 +18,7 @@ export {
 export {
   airingCalendarBatchResponseSchema,
   airingCalendarPageResponseSchema,
+  airingDayBatchResponseSchema,
   airingDayResponseSchema,
   airingWeekCountsBatchResponseSchema,
   airingWeekCountsPageResponseSchema,

@@ -202,6 +202,12 @@ export const airingDayResponseSchema = type({
   Page: airingDayPage,
 });
 
+export const airingDayBatchResponseSchema = type({
+  p0: airingDayPage,
+  p1: airingDayPage,
+  p2: airingDayPage,
+});
+
 const airingCountPage = type({
   pageInfo: type({ hasNextPage: "boolean" }),
   airingSchedules: type({

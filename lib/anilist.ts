@@ -14,7 +14,6 @@ import {
   jitter,
   maybeEmitOriginSummary,
   noteLatency,
-  operationName,
   trackOriginEvent,
   wait,
 } from "./anilist-runtime";
@@ -23,6 +22,7 @@ import { recoverStaleResponse, rememberSuccessfulResponse } from "./anilist-stal
 import { isAniListTracingEnabled, withAniListSpan } from "./anilist-tracing";
 import { runInBackground } from "./background";
 import { env } from "./env";
+import { compileAnilistRequest } from "./graphql-query";
 
 import type { RequestPriority } from "./anilist-admission";
 
@@ -73,9 +73,11 @@ async function track<T>(
   run: () => Promise<T>,
   operation: string,
   priority: RequestPriority = "high",
+  queryHash?: string,
 ): Promise<T> {
   const queuedAt = Date.now();
   let queueWaitMs = 0;
+  const queryAttributes = queryHash ? { "aninext.query_hash": queryHash } : {};
   if (!isAniListTracingEnabled()) {
     await acquirePermit(priority, operation);
     const startedAt = Date.now();
@@ -94,7 +96,11 @@ async function track<T>(
 
   await withAniListSpan(
     "anilist.queue",
-    { "aninext.operation": operation, "aninext.priority": priority },
+    {
+      "aninext.operation": operation,
+      "aninext.priority": priority,
+      ...queryAttributes,
+    },
     async (span) => {
       await acquirePermit(priority, operation);
       queueWaitMs = Date.now() - queuedAt;
@@ -118,6 +124,7 @@ async function track<T>(
         "aninext.operation": operation,
         "aninext.priority": priority,
         "aninext.queue_wait_ms": queueWaitMs,
+        ...queryAttributes,
       },
       () => run(),
     );
@@ -130,11 +137,12 @@ async function recoverStale(
   key: string,
   error: unknown,
   operation: string,
+  queryHash?: string,
 ): Promise<unknown | undefined> {
   if (!isAniListTracingEnabled()) return recoverStaleResponse(key, error, operation);
   return withAniListSpan(
     "anilist.stale_fallback",
-    { "aninext.operation": operation },
+    { "aninext.operation": operation, ...(queryHash ? { "aninext.query_hash": queryHash } : {}) },
     async (span) => {
       const stale = await recoverStaleResponse(key, error, operation);
       if (stale !== undefined) span.setAttribute("aninext.stale_hit", true);
@@ -150,8 +158,9 @@ export async function anilistFetch<T>(
   priority: RequestPriority = "high",
 ): Promise<T> {
   const state = getAniListState();
-  const key = `${query}:${JSON.stringify(variables)}`;
-  const operation = operationName(query);
+  const compiled = compileAnilistRequest(query, variables);
+  const { key, operation, queryHash } = compiled;
+  const queryText = compiled.query;
 
   // Dedup first, gate second. The circuit breaker is about spending budget on
   // *new* origin work: a request that already left the wire may still succeed
@@ -168,7 +177,7 @@ export async function anilistFetch<T>(
   try {
     isProbe = checkCircuitBreaker();
   } catch (error) {
-    const stale = await recoverStale(key, error, operation);
+    const stale = await recoverStale(key, error, operation, queryHash);
     if (stale !== undefined) {
       maybeEmitOriginSummary();
       return stale as T;
@@ -201,7 +210,7 @@ export async function anilistFetch<T>(
                   Accept: "application/json",
                   "User-Agent": USER_AGENT,
                 },
-                body: JSON.stringify({ query, variables }),
+                body: JSON.stringify({ query: queryText, variables }),
                 signal: AbortSignal.timeout(attemptTimeoutMs),
               });
             } finally {
@@ -212,6 +221,7 @@ export async function anilistFetch<T>(
           },
           operation,
           priority,
+          queryHash,
         );
       } catch (error) {
         fetchError = error;
@@ -366,7 +376,7 @@ export async function anilistFetch<T>(
     // The wall-clock race is gone: it fired while requests were still queued.
     // Each attempt is bounded by what is left of the network budget instead.
     return attempt(retries).catch(async (error: unknown) => {
-      const stale = await recoverStale(key, error, operation);
+      const stale = await recoverStale(key, error, operation, queryHash);
       if (stale === undefined) throw error;
       return stale as T;
     });

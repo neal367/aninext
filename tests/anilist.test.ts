@@ -282,6 +282,49 @@ describe("anilistFetch — request dedup", () => {
 
     expect(stub.count).toBe(2);
   });
+
+  test("deduplicates equivalent queries across formatting and variable key order", async () => {
+    const client = await freshClient();
+    const stub = stubFetch([ok({ shared: true })], { delayMs: 500 });
+    const query = `query Diff($id: Int, $page: Int) {
+      Page(page: $page) { media: Media(id: $id) { id } }
+    }`;
+
+    const [first, second] = await settleAll([
+      client.anilistFetch(query, { id: 1, page: 2 }, 0),
+      client.anilistFetch(
+        "query Diff($id:Int,$page:Int){Page(page:$page){media:Media(id:$id){id}}}",
+        { page: 2, id: 1 },
+        0,
+      ),
+    ]);
+
+    expect(first).toEqual(second);
+    expect(stub.count).toBe(1);
+  });
+
+  test("sends the compiled minified document on the wire", async () => {
+    const client = await freshClient();
+    let sent: string | undefined;
+    globalThis.fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+      sent = String(init?.body ?? "");
+      return new Response(JSON.stringify({ data: { Media: { id: 1 } } }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as unknown as typeof fetch;
+
+    await settle(
+      client.anilistFetch(
+        `query Minify($id: Int) {
+          Media(id: $id) { id }
+        }`,
+        { id: 1 },
+        0,
+      ),
+    );
+    expect(JSON.parse(sent ?? "{}").query).toBe("query Minify($id:Int){Media(id:$id){id}}");
+  });
 });
 
 describe("anilistFetch — stale fallback", () => {
