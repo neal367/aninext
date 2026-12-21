@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useRef, useSyncExternalStore } from "react";
 
 let now = Date.now() / 1000;
 let listeners: Array<() => void> = [];
@@ -38,6 +38,10 @@ function getSnapshot() {
   return now;
 }
 
+function getCurrentNow(): number {
+  return now;
+}
+
 /**
  * The clock used for "live / next / aired" labels and countdowns.
  *
@@ -51,4 +55,18 @@ function getSnapshot() {
 export function useNow(initialNow: number) {
   const getServerSnapshot = useCallback(() => initialNow, [initialNow]);
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+}
+
+/**
+ * Subscribe to the shared clock but only re-render when a selected primitive
+ * changes. Countdowns tick every minute, phases flip on boundaries; without a
+ * selector every 30 s clock tick re-renders whole lists and cards even when no
+ * visible label changed.
+ */
+export function useNowSelector<T>(select: (now: number) => T, initialNow: number): T {
+  const selectRef = useRef(select);
+  selectRef.current = select;
+  const getSelectedSnapshot = useCallback(() => selectRef.current(getCurrentNow()), []);
+  const getServerSnapshot = useCallback(() => selectRef.current(initialNow), [initialNow]);
+  return useSyncExternalStore(subscribe, getSelectedSnapshot, getServerSnapshot);
 }

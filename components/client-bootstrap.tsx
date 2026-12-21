@@ -39,15 +39,22 @@ export function ClientBootstrap() {
   const router = useRouter();
 
   useEffect(() => {
+    const now = new Date();
     // getTimezoneOffset() reports minutes *behind* UTC; the app stores minutes
     // east of it, which the sign convention every reader expects.
-    const offsetMinutes = resolveClientOffsetMinutes();
-    const current = readCookieValue(document.cookie, TZ_COOKIE);
-    if (!timezoneCookieNeedsSync(current, offsetMinutes)) return;
+    const offsetMinutes = resolveClientOffsetMinutes(now);
+    const previousCookie = readCookieValue(document.cookie, TZ_COOKIE);
+    if (!timezoneCookieNeedsSync(previousCookie, offsetMinutes)) return;
 
     document.cookie = `${TZ_COOKIE}=${offsetMinutes}; path=/; max-age=${TZ_COOKIE_MAX_AGE_SECONDS}; SameSite=Lax`;
 
-    if (shouldRefreshForTimezone(window.location.pathname)) {
+    if (
+      shouldRefreshForTimezone(window.location.pathname, {
+        offsetMinutes,
+        previousCookie,
+        now,
+      })
+    ) {
       router.refresh();
     }
   }, [router]);

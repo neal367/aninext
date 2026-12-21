@@ -18,6 +18,83 @@ function slideImage(item: Media): string | undefined {
   return item.bannerImage ?? item.coverImage.extraLarge;
 }
 
+/**
+ * Static slide artwork and title panel. Kept separate from the interactive
+ * shell so hover/focus pause changes do not re-render every full-bleed image
+ * wrapper while the active slide has not changed.
+ */
+function HeroVisual({
+  items,
+  activeIndex,
+  mountedSlides,
+  reducedMotion,
+  media,
+}: {
+  items: Media[];
+  activeIndex: number;
+  mountedSlides: ReadonlySet<number>;
+  reducedMotion: boolean;
+  media: Media;
+}) {
+  "use memo";
+  const imageIndexes = new Set(mountedSlides);
+  imageIndexes.add(activeIndex);
+  return (
+    <>
+      <div className="pointer-events-none absolute inset-0">
+        {items.map((item, i) => {
+          const image = slideImage(item);
+          const isCurrent = i === activeIndex;
+          // Next/Image rejects `preload` combined with `loading="lazy"`. Keep
+          // the LCP preload only while the first slide is current; after a
+          // transition the retained slide falls back to a normal lazy image.
+          const shouldPreload = i === 0 && isCurrent;
+
+          // Every slide wrapper stays mounted so any dot jump crossfades
+          // through CSS opacity; only the current/outgoing images exist.
+          return (
+            <div
+              key={item.id}
+              aria-hidden={!isCurrent}
+              className="absolute inset-0 transition-opacity duration-[1400ms] ease-out"
+              style={{ opacity: isCurrent ? 1 : 0 }}
+            >
+              {image && imageIndexes.has(i) && (
+                <div
+                  className={`relative h-full w-full ${
+                    isCurrent && !reducedMotion ? "animate-cinematic-scale" : ""
+                  }`}
+                >
+                  <Image
+                    src={image}
+                    alt=""
+                    fill
+                    {...(shouldPreload
+                      ? { preload: true }
+                      : { loading: isCurrent ? ("eager" as const) : ("lazy" as const) })}
+                    fetchPriority={isCurrent ? "high" : "auto"}
+                    sizes="100vw"
+                    className="object-cover object-[50%_28%]"
+                  />
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-background via-background/55 to-background/5" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-background/75 via-transparent to-transparent" />
+
+      <div className="absolute inset-x-0 bottom-0 z-20 pb-16 sm:pb-20 lg:pb-24">
+        <div className="mx-auto w-full max-w-[1760px] px-4 sm:px-7 lg:px-10">
+          <HeroInfo key={media.id} media={media} />
+        </div>
+      </div>
+    </>
+  );
+}
+
 export function HeroCarousel({ items }: { items: Media[] }) {
   "use memo";
   const [current, setCurrent] = useState(0);
@@ -180,11 +257,6 @@ export function HeroCarousel({ items }: { items: Media[] }) {
 
   if (!media) return null;
 
-  // The newly active slide must render its image on the same pass it becomes
-  // visible; mountedSlides only keeps the outgoing slide alive for the fade.
-  const imageIndexes = new Set(mountedSlides);
-  imageIndexes.add(activeIndex);
-
   return (
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the carousel is a composite widget: the handlers implement drag and arrow-key paging, and it is focusable and labelled for exactly that role
     <section
@@ -213,56 +285,13 @@ export function HeroCarousel({ items }: { items: Media[] }) {
       onMouseUp={handleMouseUp}
       className="relative h-[76svh] min-h-[440px] max-h-[780px] w-full cursor-grab select-none overflow-hidden bg-background focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-signal active:cursor-grabbing sm:min-h-[520px]"
     >
-      <div className="pointer-events-none absolute inset-0">
-        {items.map((item, i) => {
-          const image = slideImage(item);
-          const isCurrent = i === activeIndex;
-          // Next/Image rejects `preload` combined with `loading="lazy"`. Keep
-          // the LCP preload only while the first slide is current; after a
-          // transition the retained slide falls back to a normal lazy image.
-          const shouldPreload = i === 0 && isCurrent;
-
-          // Every slide wrapper stays mounted so any dot jump crossfades
-          // through CSS opacity; only the current/outgoing images exist.
-          return (
-            <div
-              key={item.id}
-              aria-hidden={!isCurrent}
-              className="absolute inset-0 transition-opacity duration-[1400ms] ease-out"
-              style={{ opacity: isCurrent ? 1 : 0 }}
-            >
-              {image && imageIndexes.has(i) && (
-                <div
-                  className={`relative h-full w-full ${
-                    isCurrent && !reducedMotion ? "animate-cinematic-scale" : ""
-                  }`}
-                >
-                  <Image
-                    src={image}
-                    alt=""
-                    fill
-                    {...(shouldPreload
-                      ? { preload: true }
-                      : { loading: isCurrent ? ("eager" as const) : ("lazy" as const) })}
-                    fetchPriority={isCurrent ? "high" : "auto"}
-                    sizes="100vw"
-                    className="object-cover object-[50%_28%]"
-                  />
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-background via-background/55 to-background/5" />
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-background/75 via-transparent to-transparent" />
-
-      <div className="absolute inset-x-0 bottom-0 z-20 pb-16 sm:pb-20 lg:pb-24">
-        <div className="mx-auto w-full max-w-[1760px] px-4 sm:px-7 lg:px-10">
-          <HeroInfo key={media.id} media={media} />
-        </div>
-      </div>
+      <HeroVisual
+        items={items}
+        activeIndex={activeIndex}
+        mountedSlides={mountedSlides}
+        reducedMotion={reducedMotion}
+        media={media}
+      />
 
       <div className="absolute inset-x-0 bottom-5 z-30 sm:bottom-7">
         <div className="mx-auto flex w-full max-w-[1760px] items-center gap-5 px-4 sm:px-7 lg:px-10">

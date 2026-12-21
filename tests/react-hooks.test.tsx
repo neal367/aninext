@@ -4,7 +4,7 @@ import { renderToString } from "react-dom/server";
 import { useAsyncSearch } from "@/features/anime/hooks/use-async-search";
 import { useDebouncedCallback } from "@/features/anime/hooks/use-debounced-callback";
 import { useInfiniteScroll } from "@/features/anime/hooks/use-infinite-scroll";
-import { useNow } from "@/features/anime/hooks/use-now";
+import { useNow, useNowSelector } from "@/features/anime/hooks/use-now";
 import { useSearchInput } from "@/features/anime/hooks/use-search-input";
 
 import { installDom } from "./dom";
@@ -65,6 +65,36 @@ describe("useNow", () => {
     expect(first.container.textContent).toBe(lateSeconds);
     first.unmount();
     late.unmount();
+  });
+
+  test("useNowSelector re-renders only when the selected value changes", () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date("2026-01-01T00:00:00Z"));
+    let renders = 0;
+
+    function MinuteProbe() {
+      renders += 1;
+      const minute = useNowSelector((now) => Math.floor(now / 60), 0);
+      return <output>{minute}</output>;
+    }
+
+    const view = rtl.render(<MinuteProbe />);
+    const firstText = view.container.textContent;
+    expect(renders).toBe(1);
+
+    // 30s updates the shared clock but not the selected minute bucket.
+    rtl.act(() => {
+      jest.advanceTimersByTime(30_000);
+    });
+    expect(renders).toBe(1);
+    expect(view.container.textContent).toBe(firstText);
+
+    rtl.act(() => {
+      jest.advanceTimersByTime(30_000);
+    });
+    expect(renders).toBe(2);
+    expect(view.container.textContent).not.toBe(firstText);
+    view.unmount();
   });
 });
 

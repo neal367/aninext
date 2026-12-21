@@ -50,11 +50,35 @@ const TIMEZONE_SENSITIVE_PATHS = new Set([
   "/anime/collections/seasonal",
 ]);
 
+function seasonKey(date: Date): string {
+  return `${date.getUTCFullYear()}-${Math.floor(date.getUTCMonth() / 3)}`;
+}
+
 /**
- * Routes whose rendered data changes with the visitor's offset: airing day
- * windows/band hours, the current-season collection, and the homepage's
- * "This season" rail. Other routes only need the cookie stored for later.
+ * Whether the route needs a server refresh after the timezone cookie syncs.
+ *
+ * Most paths read the offset directly at request time, so a changed cookie
+ * must refresh them. The homepage only uses the server offset for "This
+ * season": Tonight formats wall-clock times in the browser when the cookie was
+ * missing, so a first visit only needs a refresh when the visitor's local
+ * season differs from the server's UTC season (a few hours around a quarter
+ * boundary instead of every new visitor's whole page tree).
  */
-export function shouldRefreshForTimezone(pathname: string): boolean {
-  return TIMEZONE_SENSITIVE_PATHS.has(pathname) || pathname.startsWith("/airing/");
+export function shouldRefreshForTimezone(
+  pathname: string,
+  options: {
+    offsetMinutes?: number | undefined;
+    previousCookie?: string | undefined;
+    now?: Date | undefined;
+  } = {},
+): boolean {
+  const sensitive = TIMEZONE_SENSITIVE_PATHS.has(pathname) || pathname.startsWith("/airing/");
+  if (!sensitive) return false;
+  if (pathname !== "/") return true;
+  if (options.previousCookie !== undefined) return true;
+  if (options.offsetMinutes === undefined) return true;
+  const now = options.now ?? new Date();
+  const offsetMinutes = Number.isFinite(options.offsetMinutes) ? options.offsetMinutes : 0;
+  const local = new Date(now.getTime() + offsetMinutes * 60_000);
+  return seasonKey(local) !== seasonKey(now);
 }

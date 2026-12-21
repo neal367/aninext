@@ -51,4 +51,25 @@ describe("timezone cookie helpers", () => {
       expect(shouldRefreshForTimezone(path)).toBe(false);
     }
   });
+
+  test("homepage first visits skip refresh unless the local season differs", () => {
+    const midSeason = new Date("2026-12-21T00:00:00Z");
+    expect(shouldRefreshForTimezone("/", { offsetMinutes: 420, now: midSeason })).toBe(false);
+    expect(shouldRefreshForTimezone("/", { offsetMinutes: -300, now: midSeason })).toBe(false);
+
+    const boundary = new Date("2026-12-31T20:00:00Z");
+    expect(shouldRefreshForTimezone("/", { offsetMinutes: 420, now: boundary })).toBe(true);
+    expect(shouldRefreshForTimezone("/", { offsetMinutes: 0, now: boundary })).toBe(false);
+
+    // A stale cookie means the server rendered the wall-clock in the old zone,
+    // so the homepage still needs a refresh even within one season.
+    expect(
+      shouldRefreshForTimezone("/", {
+        offsetMinutes: 420,
+        previousCookie: "0",
+        now: midSeason,
+      }),
+    ).toBe(true);
+    expect(shouldRefreshForTimezone("/airing", { offsetMinutes: 420, now: midSeason })).toBe(true);
+  });
 });

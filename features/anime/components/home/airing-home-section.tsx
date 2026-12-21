@@ -6,14 +6,35 @@ import { useMemo } from "react";
 import { LocalTime } from "@/components/ui/local-time";
 import { MediaImage } from "@/components/ui/media-image";
 import { ViewAllLink } from "@/components/ui/view-all-link";
-import { formatCountdown, getAiringPhase, getTitle } from "@/features/anime/lib/media-helpers";
+import { formatCountdown, getTitle } from "@/features/anime/lib/media-helpers";
 import { animeHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
-import { useNow } from "../../hooks/use-now";
+import { useNowSelector } from "../../hooks/use-now";
 import { SectionHeader } from "../shared/section-header";
 
 import type { AiringScheduleNode } from "@/features/anime/types/anime";
+
+/** Updates only the countdown text, not the card around it. */
+function TonightCountdown({ airingAt, initialNow }: { airingAt: number; initialNow: number }) {
+  "use memo";
+  const label = useNowSelector((now) => {
+    const countdown = formatCountdown(airingAt, now);
+    if (!countdown) return "";
+    return airingAt - now < 3600 ? `in ${countdown}` : countdown;
+  }, initialNow);
+  const isSoon = label.startsWith("in ");
+  return (
+    <span
+      className={cn(
+        "font-mono text-[0.6875rem] uppercase tracking-[0.1em] tabular-nums",
+        isSoon ? "text-signal" : "text-muted-foreground",
+      )}
+    >
+      {label}
+    </span>
+  );
+}
 
 export function AiringHomeSection({
   schedules,
@@ -25,20 +46,24 @@ export function AiringHomeSection({
   offsetMinutes?: number | undefined;
 }) {
   "use memo";
-  // `initialNow` comes from the Server Component request clock so hydration
-  // matches the server markup; useNow then ticks on the shared browser clock.
-  const now = useNow(initialNow);
-
-  const upcoming = useMemo(
-    () =>
-      schedules
-        .filter((schedule) => schedule.airingAt > now)
-        .sort((a, b) => a.airingAt - b.airingAt)
-        .slice(0, 6),
-    [schedules, now],
+  // Sort once by airtime; the selected list is represented by an index key
+  // from the shared clock, so this section only re-renders when an episode
+  // enters or leaves the visible six instead of every 30s tick.
+  const ordered = useMemo(
+    () => [...schedules].sort((a, b) => a.airingAt - b.airingAt),
+    [schedules],
   );
+  const upcomingIndexes = useNowSelector((now) => {
+    const indexes: number[] = [];
+    for (let index = 0; index < ordered.length && indexes.length < 6; index += 1) {
+      const schedule = ordered[index];
+      if (schedule && schedule.airingAt > now) indexes.push(index);
+    }
+    return indexes.join(",");
+  }, initialNow);
 
-  if (upcoming.length === 0) return null;
+  if (!upcomingIndexes) return null;
+  const upcoming = upcomingIndexes.split(",").map((index) => ordered[Number(index)]);
 
   return (
     <section aria-labelledby="tonight" className="rounded-[3px] bg-surface-1/40 p-5 sm:p-7">
@@ -50,11 +75,8 @@ export function AiringHomeSection({
       />
       <ol className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {upcoming.map((item) => {
-          if (!item.media) return null;
+          if (!item?.media) return null;
           const title = getTitle(item.media.title);
-          const phase = getAiringPhase(item.airingAt, now);
-          const countdown = phase === "upcoming" ? formatCountdown(item.airingAt, now) : "";
-          const isSoon = phase === "upcoming" && item.airingAt - now < 3600;
 
           return (
             <li key={`${item.media.id}-${item.episode}`}>
@@ -66,14 +88,7 @@ export function AiringHomeSection({
                   <span className="font-mono text-[0.9375rem] tabular-nums text-foreground">
                     <LocalTime timestamp={item.airingAt} offsetMinutes={offsetMinutes} />
                   </span>
-                  <span
-                    className={cn(
-                      "font-mono text-[0.6875rem] uppercase tracking-[0.1em] tabular-nums",
-                      isSoon ? "text-signal" : "text-muted-foreground",
-                    )}
-                  >
-                    {isSoon ? `in ${countdown}` : countdown}
-                  </span>
+                  <TonightCountdown airingAt={item.airingAt} initialNow={initialNow} />
                 </span>
                 <span className="relative aspect-[2/3] w-11 shrink-0 overflow-hidden rounded-[2px] bg-surface-2">
                   {item.media.coverImage.medium && (
